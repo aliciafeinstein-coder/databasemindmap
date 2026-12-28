@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Audio Player - Vinyl style</title>
+    <link rel="stylesheet" href="./style.css">
+
+  </head>
+    
+  <body>
+  <!-- Work in Chrome, probably not in Firefox or IE -->
+
+<!-- Design inspiration : http://365psd.com/day/4-95/ -->
+<!-- Mp3 from : http://jonathan.vincent.free.fr/ -->
+<!-- Cover from : http://zztop.blog.hu/ -->
+
+<section id="container">
+  <section id="cover">
+    <a href="#" class="play" onclick="vinyl.playPause()">
+      <section id="play"></section>
+      <section id="pause"></section>
+    </a>
+  </section>
+  
+  <section id="vinyl">
+    <section class="light"></section>
+    <section class="noise"></section>
+    <section class="inner">
+      <section class="light"></section>
+      <section class="noise"></section>
+    </section>
+  </section>
+
+  <section class="shadow"></section>
+</section>
+    <script src='//cdnjs.cloudflare.com/ajax/libs/jquery/2.1.3/jquery.min.js'></script><script  src="./script.js"></script>
+
+  </body>
+  
+</html>

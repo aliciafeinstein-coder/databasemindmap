@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Toolbar Iteration 05 — First 3D Carousel (Infinite Loop, Hover Zones)</title>
+  <style>
+    :root {
+      --ink: #0f1115;
+      --ink-muted: #525866;
+      --ink-soft: #858d9e;
+      --surface: #ffffff;
+      --surface-subtle: #f4f5f7;
+      --border: rgba(15, 17, 21, 0.1);
+      --border-subtle: rgba(15, 17, 21, 0.08);
+      --border-strong: rgba(15, 17, 21, 0.18);
+      --danger: #dc2626;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      font-family: var(--font-sans);
+      color: var(--ink);
+      overflow: hidden;
+    }
+
+    #text-selection-toolbar {
+      position: fixed;
+      top: 28px;
+      z-index: 120;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 5px 8px;
+      background: rgba(255, 255, 255, 0.98);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(15, 17, 21, 0.11);
+      border-radius: 999px;
+      box-shadow: 0 14px 36px rgba(15, 17, 21, 0.14), 0 2px 6px rgba(15, 17, 21, 0.06);
+      max-width: calc(100vw - 24px);
+      flex-wrap: nowrap;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #text-selection-toolbar.is-drawer-handoff { transition: left 420ms cubic-bezier(0.32, 0.72, 0, 1); }
+    .sel-tb-group { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
+    .sel-tb-btn {
+      height: 28px; min-width: 28px; padding: 0 6px; border: none; border-radius: 9px;
+      background: transparent; color: var(--ink); font-family: var(--font-sans); font-size: 12.5px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 3px; cursor: pointer;
+      transition: background 110ms var(--ease), color 110ms var(--ease);
+    }
+    .sel-tb-btn:hover { background: rgba(15, 17, 21, 0.06); }
+    .sel-tb-btn.active { background: #0f1115; color: #ffffff; }
+    .sel-tb-btn svg { width: 14px; height: 14px; display: block; }
+    .sel-tb-sep { width: 1px; height: 16px; background: rgba(15, 17, 21, 0.1); margin: 0 3px; flex-shrink: 0; }
+    .sel-tb-caps-btn { width: 28px; min-width: 28px; height: 28px; padding: 0; border-radius: 999px; margin-left: 2px; }
+    .sel-tb-caps-btn .caps-ico-normal { display: none; }
+    .sel-tb-caps-btn.active .caps-ico-upper { display: none; }
+    .sel-tb-caps-btn.active .caps-ico-normal { display: block; }
+
+    /* Base 2D inline drawers (Font & Size) */
+    .sel-inline-drawer { display: inline-flex; align-items: center; position: relative; height: 28px; border-radius: 999px; }
+    .sel-drawer-slot {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 0px; height: 32px; margin-left: 0px; overflow: hidden; opacity: 0; pointer-events: none; flex-shrink: 0;
+      transition: width 400ms cubic-bezier(0.32, 0.72, 0, 1), margin-left 400ms cubic-bezier(0.32, 0.72, 0, 1), opacity 170ms ease;
+    }
+    .sel-drawer-slot.is-anchor { width: 28px; opacity: 1; pointer-events: auto; }
+    .sel-inline-drawer.is-open .sel-drawer-slot { width: 28px; opacity: 1; pointer-events: auto; }
+    .sel-drawer-clip { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex-shrink: 0; }
+    .sel-drawer-slot .sel-tb-btn { width: 28px; min-width: 28px; height: 28px; padding: 0; border-radius: 999px; }
+    #sel-align-drawer:not(.is-open) .sel-drawer-slot .sel-tb-btn.active { background: transparent; color: var(--ink); box-shadow: none; }
+
+    /* Font & Size 2D drawers */
+    #sel-font-drawer.is-open .sel-font-trigger-slot { width: 0px; opacity: 0; pointer-events: none; }
+    #sel-font-drawer .sel-font-name-slot .sel-drawer-clip { width: 132px; }
+    #sel-font-drawer.is-open .sel-font-name-slot { width: 132px; }
+    #sel-tb-font { width: 132px; height: 28px; padding: 0 10px; border: none; border-radius: 999px; background: transparent; color: var(--ink); font-size: 12px; font-weight: 500; cursor: pointer; }
+    #sel-tb-font:hover { background: rgba(15, 17, 21, 0.05); }
+    #sel-size-drawer.is-open .sel-size-trigger-slot { width: 0px; opacity: 0; pointer-events: none; }
+    #sel-size-drawer.is-open .sel-size-ctrl-slot { width: 26px; }
+    #sel-size-drawer.is-open .sel-size-input-slot { width: 34px; }
+    #sel-size-drawer.is-open .sel-size-ctrl-slot + .sel-size-ctrl-slot { margin-left: 3px; }
+    #sel-size-drawer .sel-size-ctrl-slot .sel-drawer-clip { width: 26px; }
+    #sel-size-drawer .sel-size-input-slot .sel-drawer-clip { width: 34px; }
+    #sel-size-drawer .sel-size-ctrl-slot .sel-tb-btn { width: 26px; min-width: 26px; height: 26px; }
+    #sel-size-drawer .sel-tb-size-select { width: 34px; height: 26px; border: none; border-radius: 999px; background: transparent; color: var(--ink); font-size: 12px; font-weight: 600; text-align: center; outline: none; }
+
+    /* Iteration 05: First 3D Cover-Flow Carousel (Infinite Loop, Discrete CSS Snapping via Hover Zones) */
+    .sel-carousel-drawer {
+      width: 28px;
+      height: 28px;
+      overflow: visible;
+      perspective: 260px;
+      transform-style: preserve-3d;
+      flex-shrink: 0;
+      transition: width 440ms cubic-bezier(0.32, 0.72, 0, 1);
+    }
+    .sel-carousel-drawer.is-open { width: 82px; }
+    .sel-carousel-drawer .sel-drawer-slot {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 28px !important;
+      height: 28px;
+      margin: -14px 0 0 -14px !important;
+      overflow: visible;
+      transform-style: preserve-3d;
+      transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1), opacity 240ms ease !important;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate3d(0, 0, -24px) scale(0.55);
+      z-index: 1;
+    }
+    .sel-carousel-drawer:not(.is-open) .sel-drawer-slot[data-c-offset="0"] {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate3d(0, 0, 0) scale(1);
+      z-index: 10;
+    }
+    .sel-carousel-drawer.is-open .sel-drawer-slot[data-c-offset="0"] {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate3d(0, 0, 26px) rotateY(0deg) scale(1.06);
+      z-index: 12;
+    }
+    .sel-carousel-drawer.is-open .sel-drawer-slot[data-c-offset="-1"] {
+      opacity: 0.78;
+      pointer-events: auto;
+      transform: translate3d(-25px, 0, -6px) rotateY(22deg) scale(0.82);
+      z-index: 6;
+    }
+    .sel-carousel-drawer.is-open .sel-drawer-slot[data-c-offset="1"] {
+      opacity: 0.78;
+      pointer-events: auto;
+      transform: translate3d(25px, 0, -6px) rotateY(-22deg) scale(0.82);
+      z-index: 6;
+    }
+    .sel-carousel-drawer.is-open .sel-drawer-slot[data-c-offset="-2"] {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate3d(-34px, 0, -34px) rotateY(34deg) scale(0.62);
+      z-index: 2;
+    }
+    .sel-carousel-drawer.is-open .sel-drawer-slot[data-c-offset="2"] {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate3d(34px, 0, -34px) rotateY(-34deg) scale(0.62);
+      z-index: 2;
+    }
+    .sel-carousel-drawer.is-open .sel-drawer-slot[data-c-offset="0"] .sel-tb-btn:not(.active) {
+      background: #ffffff;
+      color: var(--ink);
+      box-shadow: 0 3px 10px rgba(15, 17, 21, 0.14), 0 0 0 1px rgba(15, 17, 21, 0.08);
+    }
+    .sel-carousel-drawer.is-open .sel-drawer-slot:not([data-c-offset="0"]) .sel-tb-btn:not(.active) {
+      background: rgba(244, 246, 250, 0.96);
+      color: rgba(15, 17, 21, 0.72);
+      box-shadow: 0 1px 4px rgba(15, 17, 21, 0.08), 0 0 0 1px rgba(15, 17, 21, 0.06);
+    }
+
+    .sel-color-glyph { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; gap: 1.5px; }
+    .sel-color-glyph-letter { font-size: 12px; font-weight: 650; line-height: 1; }
+    .sel-color-glyph-bar { width: 12px; height: 2.5px; border-radius: 999px; background: currentColor; }
+
+    #font-dropdown, .dd-panel {
+      position: fixed; z-index: 125; background: rgba(255, 255, 255, 0.97); border: 1px solid var(--border);
+      border-radius: 16px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12); display: none;
+    }
+    #font-dropdown { width: 252px; max-height: 260px; flex-direction: column; }
+    #font-dropdown.open { display: flex; }
+    .dd-panel.open { display: block; }
+    #font-dropdown::before, .sel-under-tray::before { content: ''; position: absolute; left: -8px; right: -8px; top: -14px; height: 16px; background: transparent; }
+    .font-dd-head { display: flex; align-items: center; gap: 5px; padding: 8px; border-bottom: 1px solid var(--border-subtle); }
+    .font-dd-search { flex: 1; height: 28px; padding: 0 8px; border: none; border-radius: 8px; background: rgba(15, 17, 21, 0.05); font-size: 12px; outline: none; }
+    .font-dd-list { overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+    .font-dd-row { padding: 6px 10px; border: none; border-radius: 8px; background: transparent; text-align: left; font-size: 13px; cursor: pointer; color: var(--ink); }
+    .font-dd-row:hover { background: var(--surface-subtle); }
+    .font-dd-row.active { background: #0f1115; color: #ffffff; }
+    #sel-color-submenu { padding: 7px 10px; border-radius: 999px; }
+    .sel-color-tray-row { display: none; align-items: center; gap: 6px; white-space: nowrap; }
+    .sel-color-tray-row.active { display: inline-flex; }
+    .sel-swatch { width: 20px; height: 20px; border-radius: 999px; border: 1.5px solid rgba(15, 17, 21, 0.14); cursor: pointer; padding: 0; }
+    .sel-swatch.active { box-shadow: 0 0 0 2px #ffffff, 0 0 0 3.5px #0f1115; }
+    .sel-swatch-clear { background: linear-gradient(135deg, #ffffff 44%, #dc2626 48%, #dc2626 52%, #ffffff 56%); }
+    .ctx-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; border: none; border-radius: 8px; background: transparent; color: var(--ink); font-size: 12.5px; cursor: pointer; }
+    .ctx-btn:hover { background: var(--surface-subtle); }
+    .ctx-btn.danger { color: var(--danger); }
+    .ctx-sep { height: 1px; background: var(--border-subtle); margin: 4px 6px; }
+  </style>
+</head>
+<body>
+  <div id="text-selection-toolbar" role="toolbar" aria-label="Content formatting toolbar">
+    <div class="sel-tb-group">
+      <div id="sel-font-drawer" class="sel-inline-drawer" data-inline-drawer="font">
+        <span class="sel-drawer-slot sel-font-trigger-slot is-anchor"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" title="Font family"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 3.2v9.6"/><path d="M3.6 3.2h7.8v1.9"/><path d="M5.2 8h4.8"/><path d="M10 6.8v2.4"/><path d="M3.6 12.8h3.4"/></svg></button></span></span>
+        <span class="sel-drawer-slot sel-font-name-slot"><span class="sel-drawer-clip"><button id="sel-tb-font" type="button"><span id="sel-tb-font-label">Inter</span></button></span></span>
+      </div>
+    </div>
+    <div class="sel-tb-sep"></div>
+    <div class="sel-tb-group">
+      <div id="sel-size-drawer" class="sel-inline-drawer" data-inline-drawer="size">
+        <span class="sel-drawer-slot sel-size-trigger-slot is-anchor"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" title="Text size"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7.5h4.8M4.4 7.5V13"/><path d="M8.4 3.5h5.8M11.3 3.5V13"/></svg></button></span></span>
+        <span class="sel-drawer-slot sel-size-ctrl-slot"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-size-step="-1">−</button></span></span>
+        <span class="sel-drawer-slot sel-size-ctrl-slot sel-size-input-slot"><span class="sel-drawer-clip"><input id="sel-tb-size" type="text" inputmode="numeric" class="sel-tb-size-select" value="14" /></span></span>
+        <span class="sel-drawer-slot sel-size-ctrl-slot"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-size-step="1">+</button></span></span>
+      </div>
+    </div>
+    <div class="sel-tb-sep"></div>
+    <div class="sel-tb-group">
+      <div id="sel-format-drawer" class="sel-inline-drawer sel-carousel-drawer" data-inline-drawer="format">
+        <span class="sel-drawer-slot is-anchor" data-drawer-slot="bold"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-cmd="bold" title="Bold"><strong>B</strong></button></span></span>
+        <span class="sel-drawer-slot" data-drawer-slot="italic"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-cmd="italic" title="Italic"><em>I</em></button></span></span>
+        <span class="sel-drawer-slot" data-drawer-slot="underline"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-cmd="underline" title="Underline"><span style="text-decoration:underline;text-underline-offset:2px;">U</span></button></span></span>
+        <span class="sel-drawer-slot" data-drawer-slot="strikeThrough"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-cmd="strikeThrough" title="Strikethrough"><span style="text-decoration:line-through;">S</span></button></span></span>
+      </div>
+      <button id="btn-sel-allcaps" type="button" class="sel-tb-btn sel-tb-caps-btn" title="All caps">
+        <svg class="caps-ico-upper" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 12.2 4.6 4.2l2.8 8M2.7 9.8h3.8"/><path d="M8.6 12.2 11.4 4.2l2.8 8M9.5 9.8h3.8"/></svg>
+        <svg class="caps-ico-normal" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 12.4 5 4.2l2.8 8.2M3.1 10h3.8"/><path d="M9.8 8.6c.45-.48 1.1-.72 1.85-.72 1.05 0 1.75.52 1.75 1.58v2.94"/><path d="M13.4 10.2c-.38-.2-1-.32-1.65-.32-1.08 0-1.85.52-1.85 1.32 0 .78.7 1.28 1.65 1.28.8 0 1.48-.38 1.85-1"/></svg>
+      </button>
+    </div>
+    <div class="sel-tb-sep"></div>
+    <div class="sel-tb-group">
+      <div id="sel-color-drawer" class="sel-inline-drawer sel-carousel-drawer" data-inline-drawer="color">
+        <span class="sel-drawer-slot is-anchor" data-drawer-slot="forecolor"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn active" data-sel-color-mode="forecolor" title="Text color"><span class="sel-color-glyph"><span class="sel-color-glyph-letter">A</span><span id="sel-color-bar" class="sel-color-glyph-bar"></span></span></button></span></span>
+        <span class="sel-drawer-slot" data-drawer-slot="hilite"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-color-mode="hilite" title="Text highlight"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 2.5 4 4-6.5 6.5H3V9L9.5 2.5Z"/><path id="sel-hilite-bar" d="M2.5 14h11" stroke="#eab308" stroke-width="2.1"/></svg></button></span></span>
+        <span class="sel-drawer-slot" data-drawer-slot="underline"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-color-mode="underline" title="Underline color"><span class="sel-color-glyph"><span class="sel-color-glyph-letter">U</span><span id="sel-underline-bar" class="sel-color-glyph-bar" style="background:#2563eb;"></span></span></button></span></span>
+      </div>
+    </div>
+    <div class="sel-tb-sep"></div>
+    <div class="sel-tb-group">
+      <div id="sel-align-drawer" class="sel-inline-drawer sel-carousel-drawer" data-inline-drawer="align">
+        <span class="sel-drawer-slot is-anchor" data-drawer-slot="left"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn active" data-sel-align="left" title="Align left"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h7.5M2.5 12h9.5"/></svg></button></span></span>
+        <span class="sel-drawer-slot" data-drawer-slot="center"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-align="center" title="Align center"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M4.2 8h7.6M3.2 12h9.6"/></svg></button></span></span>
+        <span class="sel-drawer-slot" data-drawer-slot="right"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-align="right" title="Align right"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M6 8h7.5M4 12h9.5"/></svg></button></span></span>
+      </div>
+    </div>
+    <div class="sel-tb-sep"></div>
+    <div class="sel-tb-group">
+      <div id="sel-list-drawer" class="sel-inline-drawer sel-carousel-drawer" data-inline-drawer="lists">
+        <span class="sel-drawer-slot" data-drawer-slot="check"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-list="check" title="Checklist"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="4.4" height="4.4" rx="1"/><path d="m3.2 4.8 1 1 1.6-1.8" stroke-width="1.3"/><path d="M8.4 4.7h5.6"/><rect x="2" y="9.1" width="4.4" height="4.4" rx="1"/><path d="M8.4 11.3h5.6"/></svg></button></span></span>
+        <span class="sel-drawer-slot is-anchor" data-drawer-slot="bullet"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-list="bullet" title="Bullet list"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="3.2" cy="4.2" r="1.15" fill="currentColor" stroke="none"/><path d="M6.4 4.2h7.4"/><circle cx="3.2" cy="8.2" r="1.15" fill="currentColor" stroke="none"/><path d="M6.4 8.2h7.4"/><circle cx="3.2" cy="12.2" r="1.15" fill="currentColor" stroke="none"/><path d="M6.4 12.2h7.4"/></svg></button></span></span>
+        <span class="sel-drawer-slot" data-drawer-slot="number"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-list="number" title="Numbered list"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 3.5 3.6 2.8v3.4M2.4 9.5c.4-.5 1.6-.6 1.8.1.2.6-.5 1.1-1.8 2h2M6.8 4.4h7M6.8 8.3h7M6.8 12.2h7"/></svg></button></span></span>
+      </div>
+    </div>
+    <div class="sel-tb-sep"></div>
+    <div class="sel-tb-group">
+      <button id="btn-sel-clear-fmt" type="button" class="sel-tb-btn" title="Clear formatting"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 3.5h9M8.5 3.5 6.8 12.5M3 13 13 3"/></svg></button>
+      <button id="btn-sel-more" type="button" class="sel-tb-btn" title="More options"><svg viewBox="0 0 16 16" fill="currentColor"><circle cx="3.8" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="12.2" cy="8" r="1.2"/></svg></button>
+    </div>
+  </div>
+
+  <div id="font-dropdown">
+    <div class="font-dd-head"><input id="font-dd-search" class="font-dd-search" type="text" placeholder="Search fonts…" /></div>
+    <div id="font-dropdown-list" class="font-dd-list"></div>
+  </div>
+  <div id="sel-color-submenu" class="dd-panel sel-under-tray">
+    <div class="sel-color-tray-row active" data-color-tray="forecolor">
+      <button type="button" class="sel-swatch sel-swatch-clear" data-sel-forecolor=""></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#0f1115" style="background:#0f1115;"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#dc2626" style="background:#dc2626;"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#d97706" style="background:#d97706;"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#059669" style="background:#059669;"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#2563eb" style="background:#2563eb;"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#7c3aed" style="background:#7c3aed;"></button>
+    </div>
+    <div class="sel-color-tray-row" data-color-tray="hilite">
+      <button type="button" class="sel-swatch sel-swatch-clear" data-sel-hilite="transparent"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#fef08a" style="background:#fef08a;"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#fed7aa" style="background:#fed7aa;"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#bbf7d0" style="background:#bbf7d0;"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#bae6fd" style="background:#bae6fd;"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#fbcfe8" style="background:#fbcfe8;"></button>
+    </div>
+    <div class="sel-color-tray-row" data-color-tray="underline">
+      <button type="button" class="sel-swatch sel-swatch-clear" data-sel-underline=""></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#0f1115" style="background:#0f1115;"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#dc2626" style="background:#dc2626;"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#059669" style="background:#059669;"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#2563eb" style="background:#2563eb;"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#7c3aed" style="background:#7c3aed;"></button>
+    </div>
+  </div>
+  <div id="sel-more-menu" class="dd-panel" style="min-width:176px;padding:6px;">
+    <button type="button" class="ctx-btn">Indent <span>⌘→</span></button>
+    <button type="button" class="ctx-btn">Outdent <span>⌘←</span></button>
+    <div class="ctx-sep"></div>
+    <button type="button" class="ctx-btn">Duplicate</button>
+    <button type="button" class="ctx-btn danger">Delete item</button>
+  </div>
+
+  <script>
+    (() => {
+      const $ = (s, r = document) => r.querySelector(s);
+      const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+      const bar = $('#text-selection-toolbar');
+      const openTimers = new Map();
+      const closeTimers = new Map();
+      const carouselStates = new WeakMap();
+      let handoffTimer = null;
+      let activeColorMode = 'forecolor';
+      let activeFont = 'Inter';
+      const fontList = ['Inter', 'Georgia', 'Helvetica Neue', 'Times New Roman', 'Courier New', 'Palatino'];
+
+      function centerBar() {
+        const w = bar.getBoundingClientRect().width;
+        bar.style.left = `${Math.max(12, Math.round((window.innerWidth - w) / 2))}px`;
+      }
+      centerBar();
+      window.addEventListener('resize', centerBar);
+
+      function renderFonts(q = '') {
+        const list = $('#font-dropdown-list');
+        list.innerHTML = fontList.filter(f => f.toLowerCase().includes(q.toLowerCase()))
+          .map(f => `<button type="button" class="font-dd-row${f === activeFont ? ' active' : ''}" data-fn="${f}">${f}</button>`).join('');
+        $$('.font-dd-row', list).forEach(r => r.addEventListener('click', () => {
+          activeFont = r.dataset.fn;
+          $('#sel-tb-font-label').textContent = activeFont;
+          renderFonts($('#font-dd-search').value);
+        }));
+      }
+      renderFonts();
+      $('#font-dd-search').addEventListener('input', e => renderFonts(e.target.value));
+
+      // Iteration 05: Infinite circular wrap-around offsets
+      function getSlots(drawer) { return $$('.sel-drawer-slot', drawer); }
+      function getAnchorIdx(drawer) {
+        const i = getSlots(drawer).findIndex(s => s.classList.contains('is-anchor'));
+        return i >= 0 ? i : 0;
+      }
+      function getState(drawer) {
+        let st = carouselStates.get(drawer);
+        if (!st) {
+          st = { idx: getAnchorIdx(drawer), zone: 0, timer: null, repeat: null, wheelAt: 0 };
+          carouselStates.set(drawer, st);
+        }
+        return st;
+      }
+      function clearCarouselTimers(drawer) {
+        const st = getState(drawer);
+        if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+        if (st.repeat) { clearInterval(st.repeat); st.repeat = null; }
+      }
+      function applyInfiniteOffsets(drawer, focusIdx) {
+        const slots = getSlots(drawer);
+        const n = slots.length;
+        const focus = ((focusIdx % n) + n) % n;
+        const st = getState(drawer);
+        st.idx = focus;
+        slots.forEach((slot, i) => {
+          let diff = (i - focus) % n;
+          if (diff > n / 2) diff -= n;
+          if (diff < -n / 2) diff += n;
+          if (n === 4 && Math.abs(diff) === 2) diff = 2;
+          slot.dataset.cOffset = String(Math.max(-2, Math.min(2, diff)));
+        });
+      }
+      $$('.sel-carousel-drawer').forEach(d => applyInfiniteOffsets(d, getAnchorIdx(d)));
+
+      function stepInfinite(drawer, dir) {
+        const st = getState(drawer);
+        applyInfiniteOffsets(drawer, st.idx + dir);
+        if (drawer.id === 'sel-color-drawer') {
+          const mode = getSlots(drawer)[st.idx]?.dataset?.drawerSlot;
+          if (mode && mode !== activeColorMode) {
+            activeColorMode = mode;
+            $$('.sel-color-tray-row').forEach(r => r.classList.toggle('active', r.dataset.colorTray === mode));
+            openColorTray();
+          }
+        }
+      }
+
+      function getExtraW(drawer) {
+        if (drawer.id === 'sel-font-drawer') return 104;
+        if (drawer.id === 'sel-size-drawer') return 64;
+        if (drawer.classList.contains('sel-carousel-drawer')) return 54;
+        return 0;
+      }
+      function armHandoff() {
+        if (handoffTimer) clearTimeout(handoffTimer);
+        bar.classList.add('is-drawer-handoff');
+        handoffTimer = setTimeout(() => bar.classList.remove('is-drawer-handoff'), 460);
+      }
+      function openColorTray() {
+        const tray = $('#sel-color-submenu');
+        const d = $('#sel-color-drawer');
+        const dr = d.getBoundingClientRect();
+        const br = bar.getBoundingClientRect();
+        tray.classList.add('open');
+        tray.style.top = `${Math.round(br.bottom + 8)}px`;
+        tray.style.left = `${Math.max(12, Math.min(window.innerWidth - tray.offsetWidth - 12, Math.round(dr.left + dr.width / 2 - tray.offsetWidth / 2)))}px`;
+      }
+      function openFontDd() {
+        const dd = $('#font-dropdown');
+        const br = bar.getBoundingClientRect();
+        dd.classList.add('open');
+        dd.style.top = `${Math.round(br.bottom + 8)}px`;
+        dd.style.left = `${Math.max(12, Math.round(br.left))}px`;
+      }
+      function collapseDrawer(drawer) {
+        if (openTimers.has(drawer)) { clearTimeout(openTimers.get(drawer)); openTimers.delete(drawer); }
+        if (closeTimers.has(drawer)) { clearTimeout(closeTimers.get(drawer)); closeTimers.delete(drawer); }
+        drawer.classList.remove('is-open');
+        if (drawer.classList.contains('sel-carousel-drawer')) {
+          clearCarouselTimers(drawer);
+          applyInfiniteOffsets(drawer, getAnchorIdx(drawer));
+        }
+        if (drawer.id === 'sel-color-drawer') $('#sel-color-submenu').classList.remove('open');
+        if (drawer.id === 'sel-font-drawer') $('#font-dropdown').classList.remove('open');
+      }
+      function openDrawer(drawer) {
+        const openOthers = $$('.sel-inline-drawer.is-open').filter(o => o !== drawer);
+        const tbRect = bar.getBoundingClientRect();
+        const isCar = drawer.classList.contains('sel-carousel-drawer');
+        const targetExtra = !drawer.classList.contains('is-open') ? getExtraW(drawer) : 0;
+        if (openOthers.length) {
+          let leftShrink = 0, totalShrink = 0;
+          openOthers.forEach(o => {
+            const ex = getExtraW(o);
+            totalShrink += ex;
+            if (o.compareDocumentPosition(drawer) & Node.DOCUMENT_POSITION_FOLLOWING) leftShrink += ex;
+          });
+          armHandoff();
+          const projW = Math.max(120, tbRect.width - totalShrink + targetExtra);
+          const nextLeft = Math.max(12, Math.min(window.innerWidth - projW - 12, tbRect.left + leftShrink - (isCar ? Math.round(targetExtra / 2) : 0)));
+          bar.style.left = `${Math.round(nextLeft)}px`;
+        } else if (isCar && targetExtra > 0) {
+          armHandoff();
+          bar.style.left = `${Math.max(12, Math.round(tbRect.left - targetExtra / 2))}px`;
+        }
+        openOthers.forEach(collapseDrawer);
+        if (isCar) applyInfiniteOffsets(drawer, getAnchorIdx(drawer));
+        drawer.classList.add('is-open');
+        if (drawer.id === 'sel-color-drawer') setTimeout(openColorTray, 120);
+        else if (drawer.id === 'sel-font-drawer') setTimeout(openFontDd, 120);
+      }
+      function scheduleClose(drawer, delay = 240) {
+        if (!drawer.classList.contains('is-open')) return;
+        if (closeTimers.has(drawer)) clearTimeout(closeTimers.get(drawer));
+        closeTimers.set(drawer, setTimeout(() => {
+          closeTimers.delete(drawer);
+          if (bar.matches(':hover')) return;
+          collapseDrawer(drawer);
+        }, delay));
+      }
+
+      bar.addEventListener('mouseenter', () => $$('.sel-inline-drawer.is-open').forEach(d => {
+        if (closeTimers.has(d)) { clearTimeout(closeTimers.get(d)); closeTimers.delete(d); }
+      }));
+      bar.addEventListener('mouseleave', e => {
+        if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.sel-under-tray, #font-dropdown')) return;
+        $$('.sel-inline-drawer.is-open').forEach(d => scheduleClose(d, 240));
+      });
+      $$('.sel-under-tray, #font-dropdown').forEach(p => {
+        p.addEventListener('mouseenter', () => $$('.sel-inline-drawer.is-open').forEach(d => {
+          if (closeTimers.has(d)) { clearTimeout(closeTimers.get(d)); closeTimers.delete(d); }
+        }));
+        p.addEventListener('mouseleave', e => {
+          if (e.relatedTarget && bar.contains(e.relatedTarget)) return;
+          $$('.sel-inline-drawer.is-open').forEach(d => scheduleClose(d, 240));
+        });
+      });
+
+      $$('.sel-inline-drawer').forEach(drawer => {
+        const isCar = drawer.classList.contains('sel-carousel-drawer');
+        drawer.addEventListener('mouseenter', () => {
+          if (closeTimers.has(drawer)) { clearTimeout(closeTimers.get(drawer)); closeTimers.delete(drawer); }
+          if (drawer.classList.contains('is-open')) return;
+          const otherOpen = $$('.sel-inline-drawer.is-open').some(o => o !== drawer);
+          if (openTimers.has(drawer)) clearTimeout(openTimers.get(drawer));
+          openTimers.set(drawer, setTimeout(() => { openTimers.delete(drawer); openDrawer(drawer); }, otherOpen ? 185 : 150));
+        });
+        if (isCar) {
+          // Iteration 05: Left/right hover zones (nx < 0.30 / nx > 0.70) with infinite loop
+          drawer.addEventListener('mousemove', e => {
+            if (!drawer.classList.contains('is-open')) return;
+            const r = drawer.getBoundingClientRect();
+            if (r.width < 52) return;
+            const nx = (e.clientX - r.left) / r.width;
+            const zone = nx < 0.30 ? -1 : (nx > 0.70 ? 1 : 0);
+            const st = getState(drawer);
+            if (zone === st.zone) return;
+            st.zone = zone;
+            clearCarouselTimers(drawer);
+            if (zone !== 0) {
+              st.timer = setTimeout(() => {
+                stepInfinite(drawer, zone);
+                st.repeat = setInterval(() => stepInfinite(drawer, zone), 360);
+              }, 110);
+            }
+          });
+          drawer.addEventListener('wheel', e => {
+            if (!drawer.classList.contains('is-open')) return;
+            e.preventDefault();
+            const st = getState(drawer);
+            const now = performance.now();
+            if (now - st.wheelAt < 180) return;
+            st.wheelAt = now;
+            stepInfinite(drawer, (e.deltaX || e.deltaY) > 0 ? 1 : -1);
+          }, { passive: false });
+          drawer.addEventListener('mouseleave', () => {
+            getState(drawer).zone = 0;
+            clearCarouselTimers(drawer);
+          });
+        }
+        drawer.addEventListener('mouseleave', () => {
+          if (openTimers.has(drawer)) { clearTimeout(openTimers.get(drawer)); openTimers.delete(drawer); }
+        });
+      });
+
+      $$('[data-sel-cmd]').forEach(btn => btn.addEventListener('click', () => {
+        btn.classList.toggle('active');
+        const d = $('#sel-format-drawer');
+        $$('.sel-drawer-slot', d).forEach(s => s.classList.toggle('is-anchor', s.contains(btn)));
+        applyInfiniteOffsets(d, getAnchorIdx(d));
+      }));
+      $('#btn-sel-allcaps').addEventListener('click', e => e.currentTarget.classList.toggle('active'));
+      $$('[data-sel-color-mode]').forEach(btn => btn.addEventListener('click', () => {
+        activeColorMode = btn.dataset.selColorMode;
+        const d = $('#sel-color-drawer');
+        $$('[data-sel-color-mode]', d).forEach(b => b.classList.toggle('active', b === btn));
+        $$('.sel-drawer-slot', d).forEach(s => s.classList.toggle('is-anchor', s.contains(btn)));
+        $$('.sel-color-tray-row').forEach(r => r.classList.toggle('active', r.dataset.colorTray === activeColorMode));
+        applyInfiniteOffsets(d, getAnchorIdx(d));
+        openColorTray();
+      }));
+      $$('[data-sel-forecolor]').forEach(sw => sw.addEventListener('click', () => {
+        $$('[data-sel-forecolor]').forEach(x => x.classList.toggle('active', x === sw));
+        $('#sel-color-bar').style.background = sw.dataset.selForecolor || 'currentColor';
+      }));
+      $$('[data-sel-hilite]').forEach(sw => sw.addEventListener('click', () => {
+        $$('[data-sel-hilite]').forEach(x => x.classList.toggle('active', x === sw));
+        $('#sel-hilite-bar').setAttribute('stroke', sw.dataset.selHilite === 'transparent' ? '#eab308' : sw.dataset.selHilite);
+      }));
+      $$('[data-sel-underline]').forEach(sw => sw.addEventListener('click', () => {
+        $$('[data-sel-underline]').forEach(x => x.classList.toggle('active', x === sw));
+        $('#sel-underline-bar').style.background = sw.dataset.selUnderline || '#2563eb';
+      }));
+      $$('[data-sel-align]').forEach(btn => btn.addEventListener('click', () => {
+        const d = $('#sel-align-drawer');
+        $$('[data-sel-align]', d).forEach(b => b.classList.toggle('active', b === btn));
+        $$('.sel-drawer-slot', d).forEach(s => s.classList.toggle('is-anchor', s.contains(btn)));
+        applyInfiniteOffsets(d, getAnchorIdx(d));
+      }));
+      $$('[data-sel-list]').forEach(btn => btn.addEventListener('click', () => {
+        const d = $('#sel-list-drawer');
+        const was = btn.classList.contains('active');
+        $$('[data-sel-list]', d).forEach(b => b.classList.remove('active'));
+        if (!was) btn.classList.add('active');
+        $$('.sel-drawer-slot', d).forEach(s => s.classList.toggle('is-anchor', s.contains(btn)));
+        applyInfiniteOffsets(d, getAnchorIdx(d));
+      }));
+      const sizeInput = $('#sel-tb-size');
+      $$('[data-sel-size-step]').forEach(btn => btn.addEventListener('click', () => {
+        sizeInput.value = String(Math.max(8, Math.min(96, (parseInt(sizeInput.value, 10) || 14) + Number(btn.dataset.selSizeStep))));
+      }));
+      $('#btn-sel-clear-fmt').addEventListener('click', () => {
+        $$('[data-sel-cmd], [data-sel-list], #btn-sel-allcaps').forEach(b => b.classList.remove('active'));
+      });
+      $('#btn-sel-more').addEventListener('click', e => {
+        e.stopPropagation();
+        const m = $('#sel-more-menu');
+        const was = m.classList.contains('open');
+        m.classList.toggle('open', !was);
+        if (!was) {
+          const r = e.currentTarget.getBoundingClientRect();
+          m.style.top = `${Math.round(r.bottom + 8)}px`;
+          m.style.left = `${Math.max(12, Math.round(r.right - m.offsetWidth))}px`;
+        }
+      });
+      document.addEventListener('click', e => {
+        if (!e.target.closest('#sel-more-menu, #btn-sel-more')) $('#sel-more-menu').classList.remove('open');
+      });
+    })();
+  </script>
+</body>
+</html>

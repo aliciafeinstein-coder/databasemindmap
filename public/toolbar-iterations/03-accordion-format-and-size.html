@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Toolbar Iteration 03 — Format & Size Accordions</title>
+  <style>
+    :root {
+      --ink: #0f1115;
+      --ink-muted: #525866;
+      --ink-soft: #858d9e;
+      --surface: #ffffff;
+      --surface-subtle: #f4f5f7;
+      --border: rgba(15, 17, 21, 0.1);
+      --border-subtle: rgba(15, 17, 21, 0.08);
+      --border-strong: rgba(15, 17, 21, 0.18);
+      --danger: #dc2626;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      font-family: var(--font-sans);
+      color: var(--ink);
+      overflow: hidden;
+    }
+
+    #text-selection-toolbar {
+      position: fixed;
+      top: 28px;
+      z-index: 120;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 5px 8px;
+      background: rgba(255, 255, 255, 0.98);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(15, 17, 21, 0.11);
+      border-radius: 999px;
+      box-shadow: 0 14px 36px rgba(15, 17, 21, 0.14), 0 2px 6px rgba(15, 17, 21, 0.06);
+      max-width: calc(100vw - 24px);
+      flex-wrap: nowrap;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .sel-tb-group { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
+    .sel-tb-btn {
+      height: 28px;
+      min-width: 28px;
+      padding: 0 6px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      transition: background 110ms var(--ease), color 110ms var(--ease);
+    }
+    .sel-tb-btn:hover { background: rgba(15, 17, 21, 0.06); }
+    .sel-tb-btn.active { background: #0f1115; color: #ffffff; }
+    .sel-tb-btn svg { width: 14px; height: 14px; display: block; }
+    .sel-tb-sep { width: 1px; height: 16px; background: rgba(15, 17, 21, 0.1); margin: 0 3px; flex-shrink: 0; }
+    .sel-tb-font-btn {
+      height: 28px;
+      padding: 0 7px 0 8px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      max-width: 124px;
+    }
+    .sel-tb-font-btn:hover { background: rgba(15, 17, 21, 0.06); }
+
+    /* Inline 2D Sideways Accordions (Size, Format, Colours, Alignment, Lists) */
+    .sel-inline-drawer { display: inline-flex; align-items: center; position: relative; height: 28px; border-radius: 999px; }
+    .sel-drawer-slot {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 0px; height: 32px; margin-left: 0px; overflow: hidden; opacity: 0; pointer-events: none; flex-shrink: 0;
+      will-change: width, margin-left, opacity;
+      transition: width 400ms cubic-bezier(0.32, 0.72, 0, 1), margin-left 400ms cubic-bezier(0.32, 0.72, 0, 1), opacity 170ms cubic-bezier(0.4, 0, 1, 1);
+    }
+    .sel-drawer-slot.is-anchor { width: 28px; opacity: 1; pointer-events: auto; }
+    .sel-inline-drawer.is-open .sel-drawer-slot {
+      width: 28px; opacity: 1; pointer-events: auto;
+      transition: width 460ms cubic-bezier(0.32, 0.72, 0, 1), margin-left 460ms cubic-bezier(0.32, 0.72, 0, 1), opacity 320ms cubic-bezier(0.25, 0.85, 0.35, 1) 60ms;
+    }
+    .sel-inline-drawer.is-open .sel-drawer-slot + .sel-drawer-slot { margin-left: 4px; }
+    .sel-inline-drawer.is-open .sel-drawer-slot:not(.is-anchor):nth-child(2) { transition-delay: 25ms, 25ms, 85ms; }
+    .sel-inline-drawer.is-open .sel-drawer-slot:not(.is-anchor):nth-child(3) { transition-delay: 55ms, 55ms, 120ms; }
+    .sel-inline-drawer.is-open .sel-drawer-slot:not(.is-anchor):nth-child(4) { transition-delay: 85ms, 85ms, 150ms; }
+    .sel-drawer-clip { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex-shrink: 0; }
+    .sel-drawer-slot .sel-tb-btn {
+      width: 28px; min-width: 28px; height: 28px; padding: 0; border-radius: 999px;
+      transform: scale(0.8) translateX(6px);
+      transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1), background 150ms ease, color 150ms ease, opacity 180ms ease;
+    }
+    .sel-drawer-slot.is-anchor ~ .sel-drawer-slot .sel-tb-btn { transform: scale(0.8) translateX(-6px); }
+    .sel-drawer-slot.is-anchor .sel-tb-btn,
+    .sel-inline-drawer.is-open .sel-drawer-slot .sel-tb-btn {
+      transform: scale(1) translateX(0);
+      transition: transform 440ms cubic-bezier(0.32, 0.72, 0, 1), background 150ms ease, color 150ms ease, opacity 220ms ease;
+    }
+    .sel-inline-drawer.is-open .sel-drawer-slot .sel-tb-btn:not(.active) { opacity: 0.48; }
+    .sel-inline-drawer.is-open .sel-drawer-slot .sel-tb-btn:not(.active):hover { opacity: 1; background: rgba(15, 17, 21, 0.05); }
+    #sel-align-drawer:not(.is-open) .sel-drawer-slot .sel-tb-btn.active { background: transparent; color: var(--ink); }
+    .sel-drawer-slot .sel-tb-btn.active,
+    .sel-drawer-slot .sel-tb-btn.active:hover { opacity: 1; background: #0f1115; color: #ffffff; box-shadow: 0 1px 3px rgba(15, 17, 21, 0.22); }
+
+    /* Font size inline drawer: collapsed 28px (tT icon) <-> expanded 92px (− 14 +) */
+    #sel-size-drawer.is-open .sel-size-trigger-slot {
+      width: 0px; margin-left: 0px; opacity: 0; pointer-events: none;
+      transition: width 420ms cubic-bezier(0.32, 0.72, 0, 1), margin-left 420ms cubic-bezier(0.32, 0.72, 0, 1), opacity 150ms ease;
+    }
+    #sel-size-drawer.is-open .sel-size-ctrl-slot { width: 26px; margin-left: 0px; }
+    #sel-size-drawer.is-open .sel-size-input-slot { width: 34px; }
+    #sel-size-drawer.is-open .sel-size-ctrl-slot + .sel-size-ctrl-slot { margin-left: 3px; }
+    #sel-size-drawer .sel-size-ctrl-slot .sel-drawer-clip { width: 26px; }
+    #sel-size-drawer .sel-size-input-slot .sel-drawer-clip { width: 34px; }
+    #sel-size-drawer .sel-size-ctrl-slot .sel-tb-btn { width: 26px; min-width: 26px; height: 26px; font-size: 13.5px; font-weight: 500; }
+    #sel-size-drawer.is-open .sel-size-ctrl-slot .sel-tb-btn { opacity: 0.82; }
+    #sel-size-drawer.is-open .sel-size-ctrl-slot .sel-tb-btn:hover { opacity: 1; }
+    #sel-size-drawer .sel-tb-size-select {
+      width: 34px; min-width: 34px; height: 26px; border: none; border-radius: 999px;
+      background: transparent; color: var(--ink); font-family: var(--font-sans);
+      font-size: 12px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; outline: none;
+    }
+    #sel-size-drawer .sel-tb-size-select:focus { background: rgba(15, 17, 21, 0.06); }
+
+    #text-selection-toolbar.is-drawer-handoff .sel-inline-drawer .sel-drawer-slot {
+      transition: width 420ms cubic-bezier(0.32, 0.72, 0, 1) 0ms, margin-left 420ms cubic-bezier(0.32, 0.72, 0, 1) 0ms, opacity 150ms ease 0ms !important;
+    }
+    #text-selection-toolbar.is-drawer-handoff .sel-inline-drawer.is-open .sel-drawer-slot {
+      transition: width 420ms cubic-bezier(0.32, 0.72, 0, 1) 0ms, margin-left 420ms cubic-bezier(0.32, 0.72, 0, 1) 0ms, opacity 260ms ease 100ms !important;
+    }
+
+    .sel-color-glyph { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; gap: 1.5px; }
+    .sel-color-glyph-letter { font-size: 12px; font-weight: 650; line-height: 1; }
+    .sel-color-glyph-bar { width: 12px; height: 2.5px; border-radius: 999px; background: currentColor; transition: background 140ms ease; }
+    .sel-drawer-slot .sel-tb-btn.active .sel-color-glyph-bar { box-shadow: 0 0 0 0.75px rgba(255, 255, 255, 0.42); }
+
+    .dd-panel {
+      position: fixed; z-index: 125; background: #ffffff; border: 1px solid var(--border);
+      border-radius: 16px; box-shadow: 0 10px 32px rgba(15, 23, 42, 0.11), 0 2px 6px rgba(15, 23, 42, 0.05);
+      display: none;
+    }
+    .dd-panel.open { display: block; animation: selUnderTrayIn 220ms cubic-bezier(0.32, 0.72, 0, 1); }
+    .sel-under-tray::before { content: ''; position: absolute; left: -8px; right: -8px; top: -14px; height: 16px; background: transparent; pointer-events: auto; }
+    @keyframes selUnderTrayIn { from { opacity: 0; transform: translateY(-4px) scale(0.975); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    #sel-color-submenu { padding: 7px 10px; border-radius: 999px; }
+    .sel-color-tray-row { display: none; align-items: center; gap: 6px; white-space: nowrap; }
+    .sel-color-tray-row.active { display: inline-flex; }
+    .sel-swatch { width: 20px; height: 20px; border-radius: 999px; border: 1.5px solid rgba(15, 17, 21, 0.14); cursor: pointer; padding: 0; transition: transform 140ms ease; }
+    .sel-swatch:hover { transform: scale(1.16); }
+    .sel-swatch.active { box-shadow: 0 0 0 2px #ffffff, 0 0 0 3.5px #0f1115; }
+    .sel-swatch-clear { background: linear-gradient(135deg, #ffffff 44%, #dc2626 48%, #dc2626 52%, #ffffff 56%); }
+    .color-custom-wrap {
+      position: relative; width: 20px; height: 20px; border-radius: 50%; overflow: hidden;
+      border: 1.5px dashed var(--border-strong);
+      background: conic-gradient(#ef4444, #f59e0b, #10b981, #3b82f6, #8b5cf6, #ef4444);
+      cursor: pointer; flex-shrink: 0;
+    }
+    .color-custom-wrap input[type="color"] { position: absolute; inset: -6px; width: 32px; height: 32px; opacity: 0; cursor: pointer; }
+    .list-style-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+    .list-style-opt {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      padding: 7px 4px; border: 1px solid var(--border); border-radius: 10px;
+      background: #ffffff; color: var(--ink); font-size: 10.5px; font-weight: 500; cursor: pointer;
+    }
+    .list-style-opt:hover { background: var(--surface-subtle); }
+    .list-style-opt.active { background: #0f1115; color: #ffffff; border-color: #0f1115; }
+    .ls-glyph { font-size: 13.5px; font-weight: 700; line-height: 1.1; }
+    .ctx-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; border: none; border-radius: 8px; background: transparent; color: var(--ink); font-family: var(--font-sans); font-size: 12.5px; font-weight: 500; cursor: pointer; }
+    .ctx-btn:hover { background: var(--surface-subtle); }
+    .ctx-btn.danger { color: var(--danger); }
+    .ctx-sep { height: 1px; background: var(--border-subtle); margin: 4px 6px; }
+  </style>
+</head>
+<body>
+  <div id="text-selection-toolbar" role="toolbar" aria-label="Content formatting toolbar">
+    <div class="sel-tb-group" role="group" aria-label="Typeface">
+      <button id="sel-tb-font" type="button" class="sel-tb-font-btn" title="Font family">
+        <span id="sel-tb-font-label">Inter</span>
+        <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:10px;height:10px;opacity:0.6;"><path d="m3 4.5 3 3 3-3"/></svg>
+      </button>
+    </div>
+    <div class="sel-tb-sep"></div>
+    <!-- Font Size Inline Accordion Drawer (tT -> − 14 +) -->
+    <div class="sel-tb-group" role="group" aria-label="Text size">
+      <div id="sel-size-drawer" class="sel-inline-drawer" data-inline-drawer="size">
+        <span class="sel-drawer-slot sel-size-trigger-slot is-anchor" data-drawer-slot="trigger">
+          <span class="sel-drawer-clip">
+            <button type="button" class="sel-tb-btn" title="Text size">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7.5h4.8M4.4 7.5V13"/><path d="M8.4 3.5h5.8M11.3 3.5V13"/></svg>
+            </button>
+          </span>
+        </span>
+        <span class="sel-drawer-slot sel-size-ctrl-slot" data-drawer-slot="minus">
+          <span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-size-step="-1">−</button></span>
+        </span>
+        <span class="sel-drawer-slot sel-size-ctrl-slot sel-size-input-slot" data-drawer-slot="input">
+          <span class="sel-drawer-clip"><input id="sel-tb-size" type="text" inputmode="numeric" class="sel-tb-size-select" value="14" aria-label="Text size" /></span>
+        </span>
+        <span class="sel-drawer-slot sel-size-ctrl-slot" data-drawer-slot="plus">
+          <span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-size-step="1">+</button></span>
+        </span>
+      </div>
+    </div>
+    <div class="sel-tb-sep"></div>
+    <!-- Character Formatting Inline Accordion Drawer (B I U S) -->
+    <div class="sel-tb-group" role="group" aria-label="Character formatting">
+      <div id="sel-format-drawer" class="sel-inline-drawer" data-inline-drawer="format">
+        <span class="sel-drawer-slot is-anchor" data-drawer-slot="bold">
+          <span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-cmd="bold" title="Bold"><strong>B</strong></button></span>
+        </span>
+        <span class="sel-drawer-slot" data-drawer-slot="italic">
+          <span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-cmd="italic" title="Italic"><em>I</em></button></span>
+        </span>
+        <span class="sel-drawer-slot" data-drawer-slot="underline">
+          <span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-cmd="underline" title="Underline"><span style="text-decoration:underline;text-underline-offset:2px;">U</span></button></span>
+        </span>
+        <span class="sel-drawer-slot" data-drawer-slot="strikeThrough">
+          <span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-cmd="strikeThrough" title="Strikethrough"><span style="text-decoration:line-through;">S</span></button></span>
+        </span>
+      </div>
+    </div>
+    <div class="sel-tb-sep"></div>
+    <!-- Colour Inline Accordion Drawer -->
+    <div class="sel-tb-group" role="group" aria-label="Text colours">
+      <div id="sel-color-drawer" class="sel-inline-drawer" data-inline-drawer="color">
+        <span class="sel-drawer-slot is-anchor" data-drawer-slot="forecolor">
+          <span class="sel-drawer-clip">
+            <button type="button" class="sel-tb-btn active" data-sel-color-mode="forecolor" title="Text color">
+              <span class="sel-color-glyph"><span class="sel-color-glyph-letter">A</span><span id="sel-color-bar" class="sel-color-glyph-bar"></span></span>
+            </button>
+          </span>
+        </span>
+        <span class="sel-drawer-slot" data-drawer-slot="hilite">
+          <span class="sel-drawer-clip">
+            <button type="button" class="sel-tb-btn" data-sel-color-mode="hilite" title="Text highlight">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 2.5 4 4-6.5 6.5H3V9L9.5 2.5Z"/><path id="sel-hilite-bar" d="M2.5 14h11" stroke="#eab308" stroke-width="2.1"/></svg>
+            </button>
+          </span>
+        </span>
+        <span class="sel-drawer-slot" data-drawer-slot="underline">
+          <span class="sel-drawer-clip">
+            <button type="button" class="sel-tb-btn" data-sel-color-mode="underline" title="Underline color">
+              <span class="sel-color-glyph"><span class="sel-color-glyph-letter">U</span><span id="sel-underline-bar" class="sel-color-glyph-bar" style="background:#2563eb;"></span></span>
+            </button>
+          </span>
+        </span>
+      </div>
+    </div>
+    <div class="sel-tb-sep"></div>
+    <!-- Alignment Inline Accordion Drawer -->
+    <div class="sel-tb-group" role="group" aria-label="Paragraph alignment">
+      <div id="sel-align-drawer" class="sel-inline-drawer" data-inline-drawer="align">
+        <span class="sel-drawer-slot is-anchor" data-drawer-slot="left">
+          <span class="sel-drawer-clip"><button type="button" class="sel-tb-btn active" data-sel-align="left" title="Align left"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h7.5M2.5 12h9.5"/></svg></button></span>
+        </span>
+        <span class="sel-drawer-slot" data-drawer-slot="center">
+          <span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-align="center" title="Align center"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M4.2 8h7.6M3.2 12h9.6"/></svg></button></span>
+        </span>
+        <span class="sel-drawer-slot" data-drawer-slot="right">
+          <span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-align="right" title="Align right"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M6 8h7.5M4 12h9.5"/></svg></button></span>
+        </span>
+      </div>
+    </div>
+    <div class="sel-tb-sep"></div>
+    <!-- Lists Inline Accordion Drawer -->
+    <div class="sel-tb-group" role="group" aria-label="List conversion">
+      <div id="sel-list-drawer" class="sel-inline-drawer" data-inline-drawer="lists">
+        <span class="sel-drawer-slot" data-drawer-slot="check">
+          <span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-list="check" title="Checklist"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="4.4" height="4.4" rx="1"/><path d="m3.2 4.8 1 1 1.6-1.8" stroke-width="1.3"/><path d="M8.4 4.7h5.6"/><rect x="2" y="9.1" width="4.4" height="4.4" rx="1"/><path d="M8.4 11.3h5.6"/></svg></button></span>
+        </span>
+        <span class="sel-drawer-slot is-anchor" data-drawer-slot="bullet">
+          <span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-list="bullet" title="Bullet list"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="3.2" cy="4.2" r="1.15" fill="currentColor" stroke="none"/><path d="M6.4 4.2h7.4"/><circle cx="3.2" cy="8.2" r="1.15" fill="currentColor" stroke="none"/><path d="M6.4 8.2h7.4"/><circle cx="3.2" cy="12.2" r="1.15" fill="currentColor" stroke="none"/><path d="M6.4 12.2h7.4"/></svg></button></span>
+        </span>
+        <span class="sel-drawer-slot" data-drawer-slot="number">
+          <span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-list="number" title="Numbered list"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 3.5 3.6 2.8v3.4M2.4 9.5c.4-.5 1.6-.6 1.8.1.2.6-.5 1.1-1.8 2h2M6.8 4.4h7M6.8 8.3h7M6.8 12.2h7"/></svg></button></span>
+        </span>
+      </div>
+    </div>
+    <div class="sel-tb-sep"></div>
+    <div class="sel-tb-group">
+      <button id="btn-sel-clear-fmt" type="button" class="sel-tb-btn" title="Clear formatting"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 3.5h9M8.5 3.5 6.8 12.5M3 13 13 3"/></svg></button>
+      <button id="btn-sel-more" type="button" class="sel-tb-btn" title="More options"><svg viewBox="0 0 16 16" fill="currentColor"><circle cx="3.8" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="12.2" cy="8" r="1.2"/></svg></button>
+    </div>
+  </div>
+
+  <div id="sel-color-submenu" class="dd-panel sel-under-tray">
+    <div class="sel-color-tray-row active" data-color-tray="forecolor">
+      <button type="button" class="sel-swatch sel-swatch-clear" data-sel-forecolor=""></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#0f1115" style="background:#0f1115;"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#dc2626" style="background:#dc2626;"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#d97706" style="background:#d97706;"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#059669" style="background:#059669;"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#2563eb" style="background:#2563eb;"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#7c3aed" style="background:#7c3aed;"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#db2777" style="background:#db2777;"></button>
+      <label class="color-custom-wrap"><input type="color" value="#0f1115" /></label>
+    </div>
+    <div class="sel-color-tray-row" data-color-tray="hilite">
+      <button type="button" class="sel-swatch sel-swatch-clear" data-sel-hilite="transparent"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#fef08a" style="background:#fef08a;"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#fed7aa" style="background:#fed7aa;"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#bbf7d0" style="background:#bbf7d0;"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#bae6fd" style="background:#bae6fd;"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#fbcfe8" style="background:#fbcfe8;"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#ddd6fe" style="background:#ddd6fe;"></button>
+      <label class="color-custom-wrap"><input type="color" value="#fef08a" /></label>
+    </div>
+    <div class="sel-color-tray-row" data-color-tray="underline">
+      <button type="button" class="sel-swatch sel-swatch-clear" data-sel-underline=""></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#0f1115" style="background:#0f1115;"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#dc2626" style="background:#dc2626;"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#d97706" style="background:#d97706;"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#059669" style="background:#059669;"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#2563eb" style="background:#2563eb;"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#7c3aed" style="background:#7c3aed;"></button>
+      <label class="color-custom-wrap"><input type="color" value="#2563eb" /></label>
+    </div>
+  </div>
+  <div id="bullet-submenu" class="dd-panel sel-under-tray" style="width:236px;padding:10px 12px;">
+    <div class="list-style-grid">
+      <button type="button" class="list-style-opt active"><span class="ls-glyph">•</span><span>Dot</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph">◦</span><span>Ring</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph">▪</span><span>Square</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph">—</span><span>Dash</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph">◆</span><span>Diamond</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph">▸</span><span>Arrow</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph">★</span><span>Star</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph">+</span><span>Plus</span></button>
+    </div>
+  </div>
+  <div id="number-submenu" class="dd-panel sel-under-tray" style="width:228px;padding:10px 12px;">
+    <div class="list-style-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+      <button type="button" class="list-style-opt active"><span class="ls-glyph" style="font-size:12px;">1. 2.</span><span>Decimal</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph" style="font-size:12px;">01.</span><span>Zero</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph" style="font-size:12px;">1) 2)</span><span>Paren</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph" style="font-size:12px;">a. b.</span><span>a, b</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph" style="font-size:12px;">A. B.</span><span>A, B</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph" style="font-size:12px;">i. ii.</span><span>Roman</span></button>
+    </div>
+  </div>
+  <div id="check-submenu" class="dd-panel sel-under-tray" style="width:236px;padding:10px 12px;">
+    <div class="list-style-grid">
+      <button type="button" class="list-style-opt active"><span class="ls-glyph">☑</span><span>Square</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph">◉</span><span>Circle</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph">◆</span><span>Diamond</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph">☒</span><span>Box X</span></button>
+    </div>
+  </div>
+  <div id="sel-more-menu" class="dd-panel" style="min-width:176px;padding:6px;">
+    <button type="button" class="ctx-btn">Indent <span>⌘→</span></button>
+    <button type="button" class="ctx-btn">Outdent <span>⌘←</span></button>
+    <div class="ctx-sep"></div>
+    <button type="button" class="ctx-btn">Duplicate</button>
+    <button type="button" class="ctx-btn danger">Delete item</button>
+  </div>
+
+  <script>
+    (() => {
+      const $ = (s, r = document) => r.querySelector(s);
+      const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+      const bar = $('#text-selection-toolbar');
+      const openTimers = new Map();
+      const closeTimers = new Map();
+      let handoffTimer = null;
+      let activeListType = null;
+      const fonts = ['Inter', 'Georgia', 'Playfair Display', 'JetBrains Mono', 'Lora'];
+      let fontIdx = 0;
+
+      function centerBar() {
+        const w = bar.getBoundingClientRect().width;
+        bar.style.left = `${Math.max(12, Math.round((window.innerWidth - w) / 2))}px`;
+      }
+      centerBar();
+      window.addEventListener('resize', centerBar);
+
+      function closeUnderTrays(exceptId = null) {
+        $$('.sel-under-tray.open').forEach(t => { if (t.id !== exceptId) t.classList.remove('open'); });
+      }
+      function openUnderTrayForDrawer(trayId, drawer) {
+        closeUnderTrays(trayId);
+        const tray = $(`#${trayId}`);
+        if (!tray || !drawer) return;
+        tray.classList.add('open');
+        tray.dataset.ownerDrawer = drawer.id;
+        const dr = drawer.getBoundingClientRect();
+        const br = bar.getBoundingClientRect();
+        const tw = tray.offsetWidth;
+        tray.style.top = `${Math.round(br.bottom + 8)}px`;
+        tray.style.left = `${Math.max(12, Math.min(window.innerWidth - tw - 12, Math.round(dr.left + dr.width / 2 - tw / 2)))}px`;
+      }
+      function clearTimers(drawer) {
+        if (openTimers.has(drawer)) { clearTimeout(openTimers.get(drawer)); openTimers.delete(drawer); }
+        if (closeTimers.has(drawer)) { clearTimeout(closeTimers.get(drawer)); closeTimers.delete(drawer); }
+      }
+      function openDrawer(drawer) {
+        clearTimers(drawer);
+        const openOthers = $$('.sel-inline-drawer.is-open').filter(o => o !== drawer);
+        if (openOthers.length) {
+          if (handoffTimer) clearTimeout(handoffTimer);
+          bar.classList.add('is-drawer-handoff');
+          handoffTimer = setTimeout(() => bar.classList.remove('is-drawer-handoff'), 460);
+        }
+        openOthers.forEach(o => o.classList.remove('is-open'));
+        drawer.classList.add('is-open');
+        if (drawer.id === 'sel-color-drawer') setTimeout(() => openUnderTrayForDrawer('sel-color-submenu', drawer), 120);
+        else if (drawer.id === 'sel-list-drawer' && activeListType) setTimeout(() => openUnderTrayForDrawer(`${activeListType}-submenu`, drawer), 120);
+        else closeUnderTrays();
+      }
+      function collapseDrawer(drawer) {
+        if (document.activeElement && document.activeElement.tagName === 'INPUT' && drawer.contains(document.activeElement)) return;
+        clearTimers(drawer);
+        drawer.classList.remove('is-open');
+        closeUnderTrays();
+      }
+
+      $$('.sel-inline-drawer').forEach(drawer => {
+        drawer.addEventListener('mouseenter', () => {
+          if (closeTimers.has(drawer)) { clearTimeout(closeTimers.get(drawer)); closeTimers.delete(drawer); }
+          if (drawer.classList.contains('is-open')) return;
+          const otherOpen = $$('.sel-inline-drawer.is-open').some(o => o !== drawer);
+          if (openTimers.has(drawer)) clearTimeout(openTimers.get(drawer));
+          openTimers.set(drawer, setTimeout(() => { openTimers.delete(drawer); openDrawer(drawer); }, otherOpen ? 185 : 150));
+        });
+        drawer.addEventListener('mouseleave', e => {
+          if (openTimers.has(drawer)) { clearTimeout(openTimers.get(drawer)); openTimers.delete(drawer); }
+          if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.sel-under-tray')) return;
+          closeTimers.set(drawer, setTimeout(() => { closeTimers.delete(drawer); collapseDrawer(drawer); }, 220));
+        });
+      });
+
+      $$('.sel-under-tray').forEach(tray => {
+        tray.addEventListener('mouseenter', () => {
+          const owner = $(`#${tray.dataset.ownerDrawer}`);
+          if (owner && closeTimers.has(owner)) { clearTimeout(closeTimers.get(owner)); closeTimers.delete(owner); }
+        });
+        tray.addEventListener('mouseleave', e => {
+          const owner = $(`#${tray.dataset.ownerDrawer}`);
+          if (e.relatedTarget && owner && owner.contains(e.relatedTarget)) return;
+          if (owner) closeTimers.set(owner, setTimeout(() => collapseDrawer(owner), 220));
+        });
+      });
+
+      $$('[data-sel-cmd]').forEach(btn => btn.addEventListener('click', () => {
+        btn.classList.toggle('active');
+        const d = $('#sel-format-drawer');
+        $$('.sel-drawer-slot', d).forEach(s => s.classList.toggle('is-anchor', s.contains(btn)));
+      }));
+      $$('[data-sel-color-mode]').forEach(btn => btn.addEventListener('click', () => {
+        const mode = btn.dataset.selColorMode;
+        const d = $('#sel-color-drawer');
+        $$('[data-sel-color-mode]', d).forEach(b => b.classList.toggle('active', b === btn));
+        $$('.sel-drawer-slot', d).forEach(s => s.classList.toggle('is-anchor', s.dataset.drawerSlot === mode));
+        $$('.sel-color-tray-row').forEach(r => r.classList.toggle('active', r.dataset.colorTray === mode));
+        openUnderTrayForDrawer('sel-color-submenu', d);
+      }));
+      $$('[data-sel-forecolor]').forEach(sw => sw.addEventListener('click', () => {
+        $$('[data-sel-forecolor]').forEach(x => x.classList.toggle('active', x === sw));
+        $('#sel-color-bar').style.background = sw.dataset.selForecolor || 'currentColor';
+      }));
+      $$('[data-sel-hilite]').forEach(sw => sw.addEventListener('click', () => {
+        $$('[data-sel-hilite]').forEach(x => x.classList.toggle('active', x === sw));
+        $('#sel-hilite-bar').setAttribute('stroke', sw.dataset.selHilite === 'transparent' ? '#eab308' : sw.dataset.selHilite);
+      }));
+      $$('[data-sel-underline]').forEach(sw => sw.addEventListener('click', () => {
+        $$('[data-sel-underline]').forEach(x => x.classList.toggle('active', x === sw));
+        $('#sel-underline-bar').style.background = sw.dataset.selUnderline || '#2563eb';
+      }));
+      $$('[data-sel-align]').forEach(btn => btn.addEventListener('click', () => {
+        const d = $('#sel-align-drawer');
+        $$('[data-sel-align]', d).forEach(b => b.classList.toggle('active', b === btn));
+        $$('.sel-drawer-slot', d).forEach(s => s.classList.toggle('is-anchor', s.contains(btn)));
+      }));
+      $$('[data-sel-list]').forEach(btn => btn.addEventListener('click', () => {
+        const d = $('#sel-list-drawer');
+        const type = btn.dataset.selList;
+        activeListType = activeListType === type ? null : type;
+        $$('[data-sel-list]', d).forEach(b => b.classList.toggle('active', b.dataset.selList === activeListType));
+        $$('.sel-drawer-slot', d).forEach(s => s.classList.toggle('is-anchor', s.dataset.drawerSlot === type));
+        if (activeListType) openUnderTrayForDrawer(`${activeListType}-submenu`, d);
+        else closeUnderTrays();
+      }));
+      $$('.list-style-opt').forEach(opt => opt.addEventListener('click', () => {
+        opt.parentElement.querySelectorAll('.list-style-opt').forEach(o => o.classList.toggle('active', o === opt));
+      }));
+      $('#sel-tb-font').addEventListener('click', () => { fontIdx = (fontIdx + 1) % fonts.length; $('#sel-tb-font-label').textContent = fonts[fontIdx]; });
+      const sizeInput = $('#sel-tb-size');
+      $$('[data-sel-size-step]').forEach(btn => btn.addEventListener('click', () => {
+        sizeInput.value = String(Math.max(8, Math.min(96, (parseInt(sizeInput.value, 10) || 14) + Number(btn.dataset.selSizeStep))));
+      }));
+      $('#btn-sel-clear-fmt').addEventListener('click', () => {
+        $$('[data-sel-cmd], [data-sel-list]').forEach(b => b.classList.remove('active'));
+        activeListType = null;
+        closeUnderTrays();
+      });
+      $('#btn-sel-more').addEventListener('click', e => {
+        e.stopPropagation();
+        const m = $('#sel-more-menu');
+        const was = m.classList.contains('open');
+        closeUnderTrays();
+        m.classList.toggle('open', !was);
+        if (!was) {
+          const r = e.currentTarget.getBoundingClientRect();
+          m.style.top = `${Math.round(r.bottom + 8)}px`;
+          m.style.left = `${Math.max(12, Math.round(r.right - m.offsetWidth))}px`;
+        }
+      });
+      document.addEventListener('click', e => {
+        if (!e.target.closest('#sel-more-menu, #btn-sel-more')) $('#sel-more-menu').classList.remove('open');
+      });
+    })();
+  </script>
+</body>
+</html>

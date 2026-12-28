@@ -1,0 +1,1854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dimensionelle · Mindspace</title>
+  <meta name="description" content="A standalone, design-first mind-map editor with independent storage mappings, multiple layouts, inline lists and checklists, and live drag reordering." />
+  <meta property="og:title" content="Dimensionelle · Mindspace" />
+  <meta property="og:description" content="A standalone, design-first mind-map editor with independent storage mappings, multiple layouts, inline lists and checklists, and live drag reordering." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600&family=EB+Garamond:wght@400;500;600&family=Figtree:wght@400;500;600&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Instrument+Serif&family=Inter:wght@400;500;600&family=Libre+Baskerville:wght@400;700&family=Lora:wght@400;500;600&family=Manrope:wght@400;500;600&family=Merriweather:wght@400;700&family=Outfit:wght@400;500;600;700;800&family=Playfair+Display:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Bebas+Neue&family=Bodoni+Moda:opsz,wght@6..96,400;6..96,600&family=Caveat:wght@400;600&family=Cinzel:wght@400;600&family=Dancing+Script:wght@400;600&family=Fira+Code:wght@400;500&family=IBM+Plex+Mono:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Kalam:wght@400;700&family=Patrick+Hand&family=Righteous&family=Space+Grotesk:wght@400;500;600&family=Space+Mono:wght@400;700&family=Syne:wght@400;500;600&family=Unbounded:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/main.css" />
+</head>
+<body>
+  <!-- Subtle Top-Left Floating Map Title / Hierarchy Breadcrumb Pill -->
+  <div class="map-pill" aria-label="Current workspace">
+    <button id="btn-maps" class="tb-btn icon-only map-pill-normal" data-dd="maps-popover" aria-expanded="false" aria-label="All maps" data-tip="Maps">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 5.5a1.5 1.5 0 0 1 1.5-1.5h3.2l1.6 1.8h5.8a1.5 1.5 0 0 1 1.5 1.5v7.2a1.5 1.5 0 0 1-1.5 1.5H4.7a1.5 1.5 0 0 1-1.5-1.5V5.5Z"/><path d="M10 9v4M8 11h4"/></svg>
+    </button>
+    <input id="map-title-input" class="map-title-input map-pill-normal" type="text" aria-label="Map title" title="Rename current map" />
+    <div class="studio-crumb" aria-label="Component creator hierarchy">
+      <button id="btn-studio-back" type="button" class="tb-btn icon-only" aria-label="Back to mind map" data-tip="Back to map (Esc)">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 5 7.5 10l5 5"/></svg>
+      </button>
+      <button id="studio-parent-map" type="button" class="studio-parent-btn" title="Return to mind map">Mind Map</button>
+      <span class="studio-crumb-sep" aria-hidden="true">/</span>
+      <svg class="studio-crumb-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.6 13.1 5.7 10 8.8 6.9 5.7Z"/><path d="M10 11.2 13.1 14.3 10 17.4 6.9 14.3Z"/><path d="M5.7 6.9 8.8 10 5.7 13.1 2.6 10Z"/><path d="M14.3 6.9 17.4 10 14.3 13.1 11.2 10Z"/></svg>
+      <input id="studio-name-input" class="studio-name-input" type="text" value="Custom Component" placeholder="Component name…" aria-label="Component template name" />
+    </div>
+  </div>
+
+  <!-- Centered Floating Capsule Permanent Main Toolbar (Whole-map design, Independent libraries, Data & representation, History, Workspace) -->
+  <header class="toolbar" role="toolbar" aria-label="Mindspace main toolbar">
+    <div class="toolbar-row">
+      <!-- Group 1 — Whole-map design (collapsed under single Map trigger) -->
+      <div class="tb-group" data-tb-group="map-design" role="group" aria-label="Whole-map design">
+        <button id="btn-map-design-trigger" class="tb-btn icon-only" data-dd="map-design-menu" data-main-global="1" aria-expanded="false" aria-label="Map tools" data-tip="Map">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="7.5" width="5" height="5" rx="1.2"/><path d="M7.5 10H3.2M12.5 10h4.3M5 5.6H3.2v8.8H5M15 5.6h1.8v8.8H15"/></svg>
+        </button>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Group 2 — Independent libraries (browse / manage / drag) -->
+      <div class="tb-group" data-tb-group="libraries" role="group" aria-label="Independent libraries">
+        <button id="btn-main-font-library" class="tb-btn icon-only tb-priority-low" aria-expanded="false" aria-label="Font library" data-tip="Font library">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.8a1.5 1.5 0 0 1 1.5-1.5h3.3l1.5 1.7h6.2A1.5 1.5 0 0 1 17 7.5v7a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5V5.8Z"/><path d="M8.1 13.2 10 8.5l1.9 4.7M8.7 11.9h2.6"/></svg>
+        </button>
+        <button id="btn-elements-trigger" class="tb-btn icon-only" aria-expanded="false" aria-label="Elements library" data-tip="Elements">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="3.2" width="5.8" height="5.8" rx="1.4"/><rect x="11" y="3.2" width="5.8" height="5.8" rx="2.9"/><rect x="3.2" y="11" width="5.8" height="5.8" rx="1.4"/><path d="M11 13.9h5.8M13.9 11v5.8"/></svg>
+        </button>
+        <button id="btn-card-templates-trigger" class="tb-btn icon-only tb-priority-low" aria-expanded="false" aria-label="Card templates library" data-tip="Card templates">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="3.5" width="13.6" height="13" rx="2.2"/><path d="M3.2 7.8h13.6M8.5 7.8v8.7"/></svg>
+        </button>
+        <button id="btn-component-creator" class="tb-btn icon-only" aria-expanded="false" aria-label="Component creator" data-tip="Component creator">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.6 13.1 5.7 10 8.8 6.9 5.7Z"/><path d="M10 11.2 13.1 14.3 10 17.4 6.9 14.3Z"/><path d="M5.7 6.9 8.8 10 5.7 13.1 2.6 10Z"/><path d="M14.3 6.9 17.4 10 14.3 13.1 11.2 10Z"/></svg>
+        </button>
+        <button id="btn-effects-library-trigger" class="tb-btn icon-only tb-priority-low" aria-expanded="false" aria-label="Effects library" data-tip="Effects library">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="11.5" height="9.5" rx="2"/><path d="M6.2 15.8h8.6a1.8 1.8 0 0 0 1.8-1.8V6.8" stroke-width="2.1"/></svg>
+        </button>
+        <button id="btn-connectors-library-trigger" class="tb-btn icon-only" draggable="false" aria-expanded="false" aria-label="Draggable connector" data-tip="Connector · Click to edit, drag to apply">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 14.5C9.5 14.5 10.5 5.5 16 5.5"/><circle cx="4" cy="14.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="16" cy="5.5" r="1.4" fill="currentColor" stroke="none"/></svg>
+        </button>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Group 3 — History -->
+      <div class="tb-group" data-tb-group="history" role="group" aria-label="History">
+        <button id="btn-undo" class="tb-btn icon-only" aria-label="Undo" data-tip="Undo (⌘Z)">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 6 4 9.5 7.5 13M4.8 9.5h7a4 4 0 0 1 0 8h-1.8"/></svg>
+        </button>
+        <button id="btn-redo" class="tb-btn icon-only" aria-label="Redo" data-tip="Redo (⌘⇧Z)">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 6 16 9.5 12.5 13M15.2 9.5h-7a4 4 0 0 0 0 8h1.8"/></svg>
+        </button>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Group 4 — Workspace -->
+      <div class="tb-group" data-tb-group="workspace" role="group" aria-label="Workspace">
+        <button id="btn-search" class="tb-btn icon-only" aria-label="Search" data-tip="Search (⌘K)">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.5 3.5"/></svg>
+        </button>
+        <button id="btn-help" class="tb-btn icon-only" aria-label="Settings" data-tip="Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Canvas Viewport -->
+  <main id="viewport" aria-label="Mind map canvas">
+    <div id="stage">
+      <svg id="edges"></svg>
+      <div id="nodes"></div>
+    </div>
+    <div id="marquee-box" class="marquee-box" aria-hidden="true"></div>
+  </main>
+
+  <!-- Contextual Card Toolbar (Creation | Layout | Design | Organisation | Actions — NO list controls) -->
+  <div id="node-float-bar" class="float-bar" role="toolbar" aria-label="Selected card actions">
+    <span id="float-sel-count" class="float-sel-count" style="display:none;"></span>
+    <!-- Group 1 — Note (Add child & Add sibling live on the canvas) -->
+    <div class="tb-group" data-float-group="creation">
+      <button class="tb-btn icon-only" data-float="note" data-single-only="1" aria-label="Add note" data-tip="Add note">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5.5h12M4 10h12M4 14.5h8"/></svg>
+      </button>
+    </div>
+    <div class="divider" data-float-div="creation"></div>
+    <!-- Group 2 — Layout -->
+    <div class="tb-group" data-float-group="layout">
+      <button class="tb-btn icon-only" data-float="card-layout" aria-expanded="false" aria-label="Internal card layout" data-tip="Card layout">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="14" height="13" rx="2.2"/><path d="M10 3.5v13M3 9.5h7"/></svg>
+      </button>
+      <button id="float-btn-containers" class="tb-btn icon-only" data-float="containers" data-single-only="1" aria-expanded="false" aria-label="Containers &amp; boxes" data-tip="Containers &amp; boxes">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="14" height="13" rx="2.2"/><rect x="6" y="7" width="8" height="6.2" rx="1.2"/></svg>
+      </button>
+    </div>
+    <div class="divider" data-float-div="layout"></div>
+    <!-- Group 3 — Design -->
+    <div class="tb-group" data-float-group="design">
+      <button class="tb-btn icon-only" data-float="text" aria-expanded="false" aria-label="Card typography" data-tip="Typography">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 5.2V4.2h10.4v1M10 4.2v11.6M7.6 15.8h4.8"/></svg>
+      </button>
+      <button class="tb-btn icon-only" data-float="card" aria-expanded="false" aria-label="Card appearance" data-tip="Card appearance">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="4.2" width="11.5" height="9.5" rx="2.2"/><path d="M6.5 16h8.3a2 2 0 0 0 2-2V7.2"/></svg>
+      </button>
+      <button id="float-btn-line" class="tb-btn icon-only" data-float="line" aria-expanded="false" aria-label="Connector appearance" data-tip="Connector">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 14.5C9.5 14.5 10.5 5.5 16 5.5"/><circle cx="4" cy="14.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="16" cy="5.5" r="1.4" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <button class="tb-btn icon-only" data-float="effects" aria-expanded="false" aria-label="Card effects" data-tip="Effects">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="11.5" height="9.5" rx="2"/><path d="M6.2 15.8h8.6a1.8 1.8 0 0 0 1.8-1.8V6.8" stroke-width="2.1"/></svg>
+      </button>
+    </div>
+    <div class="divider" data-float-div="design"></div>
+    <!-- Group 4 — Organisation -->
+    <div class="tb-group" data-float-group="org">
+      <button class="tb-btn icon-only" data-float="storage" aria-expanded="false" aria-label="Storage mapping" data-tip="Storage mapping">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5 3.6 7 10 10.5 16.4 7 10 3.5Z"/><path d="M3.6 10.2 10 13.7l6.4-3.5M3.6 13.4 10 16.9l6.4-3.5"/></svg>
+      </button>
+    </div>
+    <div class="divider" data-float-div="org"></div>
+    <!-- Group 5 — Actions -->
+    <div class="tb-group" data-float-group="actions">
+      <button id="float-btn-delete" class="tb-btn icon-only danger" data-float="delete" aria-label="Delete" data-tip="Delete (⌫)">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.8h12M7.5 5.8V4.2a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1.6M5.8 5.8l.8 10.2a1.2 1.2 0 0 0 1.2 1.1h4.4a1.2 1.2 0 0 0 1.2-1.1l.8-10.2M8.4 9.2v4.6M11.6 9.2v4.6"/></svg>
+      </button>
+      <button class="tb-btn icon-only" data-float="more" aria-expanded="false" aria-label="More actions" data-tip="More">
+        <svg viewBox="0 0 20 20" fill="currentColor"><circle cx="5.2" cy="10" r="1.4"/><circle cx="10" cy="10" r="1.4"/><circle cx="14.8" cy="10" r="1.4"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Shared Contextual Content Toolbar (Caret | Highlight | Block | Container) -->
+  <div id="text-selection-toolbar" role="toolbar" aria-label="Content formatting toolbar">
+    <!-- Group 1 — Typeface (Inline searchable font combobox showing currently selected font) -->
+    <div class="sel-tb-group font-tb-group" data-sel-group="typeface" role="group" aria-label="Typeface">
+      <div id="sel-font-drawer" class="sel-inline-drawer sel-font-box" data-inline-drawer="font">
+        <div id="sel-tb-font" class="sel-tb-font-field" role="combobox" aria-expanded="false" aria-haspopup="listbox" aria-controls="font-dropdown" title="Font family">
+          <input id="sel-tb-font-input" class="sel-tb-font-input" type="text" value="Inter" autocomplete="off" spellcheck="false" aria-label="Font family" placeholder="Search font…" />
+          <button id="sel-tb-font-caret" type="button" class="sel-tb-font-caret" tabindex="-1" aria-label="Toggle font list" title="Choose font">
+            <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.6 6 7.6l3-3"/></svg>
+          </button>
+          <span id="sel-tb-font-label" hidden>Inter</span>
+        </div>
+      </div>
+    </div>
+    <div class="sel-tb-sep" data-sel-sep="typeface"></div>
+    <!-- Group 2 — Size (Stationary quiet inline stepper: − 14 +, number always dead-center) -->
+    <div class="sel-tb-group sel-tb-size-group" data-sel-group="size" role="group" aria-label="Text size">
+      <div id="sel-size-drawer" class="sel-inline-drawer sel-size-stepper" data-inline-drawer="size">
+        <button type="button" class="sel-tb-btn sel-tb-size-btn" data-sel-size-step="-1" title="Decrease text size" aria-label="Decrease text size"><svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" aria-hidden="true"><line x1="1.8" y1="5" x2="8.2" y2="5"/></svg></button>
+        <input id="sel-tb-size" type="text" inputmode="numeric" class="sel-tb-select sel-tb-size-select" value="14" title="Text size" aria-label="Text size" />
+        <button type="button" class="sel-tb-btn sel-tb-size-btn" data-sel-size-step="1" title="Increase text size" aria-label="Increase text size"><svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" aria-hidden="true"><line x1="1.8" y1="5" x2="8.2" y2="5"/><line x1="5" y1="1.8" x2="5" y2="8.2"/></svg></button>
+      </div>
+    </div>
+    <div class="sel-tb-sep" data-sel-sep="size"></div>
+    <!-- Group 3 — Character style (Navigator of independent ON/OFF toggles: B · I · U · S · AA) -->
+    <div class="sel-tb-group" data-sel-group="char" role="group" aria-label="Character formatting">
+      <div id="sel-format-drawer" class="sel-inline-drawer sel-carousel-drawer" data-inline-drawer="format" data-carousel-mode="nav-toggle" data-carousel-multi="1">
+        <span class="sel-drawer-slot is-anchor" data-drawer-slot="bold">
+          <span class="sel-drawer-clip">
+            <button type="button" class="sel-tb-btn" data-sel-cmd="bold" title="Bold (⌘B)" aria-label="Bold"><strong>B</strong></button>
+          </span>
+        </span>
+        <span class="sel-drawer-slot" data-drawer-slot="italic">
+          <span class="sel-drawer-clip">
+            <button type="button" class="sel-tb-btn" data-sel-cmd="italic" title="Italic (⌘I)" aria-label="Italic"><em>I</em></button>
+          </span>
+        </span>
+        <span class="sel-drawer-slot" data-drawer-slot="underline">
+          <span class="sel-drawer-clip">
+            <button type="button" class="sel-tb-btn" data-sel-cmd="underline" title="Underline (⌘U)" aria-label="Underline"><span style="text-decoration:underline;text-underline-offset:2px;">U</span></button>
+          </span>
+        </span>
+        <span class="sel-drawer-slot" data-drawer-slot="strikeThrough">
+          <span class="sel-drawer-clip">
+            <button type="button" class="sel-tb-btn" data-sel-cmd="strikeThrough" title="Strikethrough" aria-label="Strikethrough"><span style="text-decoration:line-through;">S</span></button>
+          </span>
+        </span>
+        <span class="sel-drawer-slot" data-drawer-slot="allCaps">
+          <span class="sel-drawer-clip">
+            <button id="btn-sel-allcaps" type="button" class="sel-tb-btn sel-tb-caps-btn" data-sel-allcaps="1" title="All caps" aria-label="All caps" aria-pressed="false">
+              <svg class="caps-ico-upper" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 12.2 4.6 4.2l2.8 8M2.7 9.8h3.8"/><path d="M8.6 12.2 11.4 4.2l2.8 8M9.5 9.8h3.8"/></svg>
+              <svg class="caps-ico-normal" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 12.4 5 4.2l2.8 8.2M3.1 10h3.8"/><path d="M9.8 8.6c.45-.48 1.1-.72 1.85-.72 1.05 0 1.75.52 1.75 1.58v2.94"/><path d="M13.4 10.2c-.38-.2-1-.32-1.65-.32-1.08 0-1.85.52-1.85 1.32 0 .78.7 1.28 1.65 1.28.8 0 1.48-.38 1.85-1"/></svg>
+            </button>
+          </span>
+        </span>
+      </div>
+    </div>
+    <div class="sel-tb-sep" data-sel-sep="char"></div>
+    <!-- Group 4 — Text color, highlight & underline (Navigator + swatch tray; turn off Highlight/Underline via tray No colour swatch) -->
+    <div class="sel-tb-group" data-sel-group="color" role="group" aria-label="Text colours">
+      <div id="sel-color-drawer" class="sel-inline-drawer sel-carousel-drawer" data-inline-drawer="color" data-carousel-mode="nav-tray" data-carousel-multi="1">
+        <span class="sel-drawer-slot is-anchor" data-drawer-slot="forecolor">
+          <span class="sel-drawer-clip">
+            <button type="button" class="sel-tb-btn" data-sel-color-mode="forecolor" title="Text colour" aria-label="Text colour">
+              <span class="sel-color-glyph">
+                <span class="sel-color-glyph-letter">A</span>
+                <span id="sel-color-bar" class="sel-color-glyph-bar"></span>
+              </span>
+            </button>
+          </span>
+        </span>
+        <span class="sel-drawer-slot" data-drawer-slot="hilite">
+          <span class="sel-drawer-clip">
+            <button type="button" class="sel-tb-btn" data-sel-color-mode="hilite" title="Text highlight" aria-label="Text highlight" aria-pressed="false">
+              <span class="sel-color-glyph">
+                <svg class="sel-color-glyph-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9.8 2 4 4-6.4 6.4H3.4v-4L9.8 2Z"/></svg>
+                <span id="sel-hilite-bar" class="sel-color-glyph-bar is-empty-color"></span>
+              </span>
+            </button>
+          </span>
+        </span>
+        <span class="sel-drawer-slot" data-drawer-slot="underline">
+          <span class="sel-drawer-clip">
+            <button type="button" class="sel-tb-btn" data-sel-color-mode="underline" title="Underline colour" aria-label="Underline colour" aria-pressed="false">
+              <span class="sel-color-glyph">
+                <span class="sel-color-glyph-letter">U</span>
+                <span id="sel-underline-bar" class="sel-color-glyph-bar is-empty-color"></span>
+              </span>
+            </button>
+          </span>
+        </span>
+      </div>
+    </div>
+    <div class="sel-tb-sep" data-sel-sep="color"></div>
+    <!-- Group 5 — Paragraph alignment (Separate navigation & click-to-select; exactly one active at all times) -->
+    <div class="sel-tb-group" data-sel-group="align" role="group" aria-label="Paragraph alignment">
+      <div id="sel-align-drawer" class="sel-inline-drawer sel-carousel-drawer" data-inline-drawer="align" data-carousel-mode="nav-select">
+        <span class="sel-drawer-slot is-anchor" data-drawer-slot="left">
+          <span class="sel-drawer-clip">
+            <button type="button" class="sel-tb-btn" data-sel-align="left" title="Align left" aria-label="Align left">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h7.5M2.5 12h9.5"/></svg>
+            </button>
+          </span>
+        </span>
+        <span class="sel-drawer-slot" data-drawer-slot="center">
+          <span class="sel-drawer-clip">
+            <button type="button" class="sel-tb-btn" data-sel-align="center" title="Align center" aria-label="Align center">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M4.2 8h7.6M3.2 12h9.6"/></svg>
+            </button>
+          </span>
+        </span>
+        <span class="sel-drawer-slot" data-drawer-slot="right">
+          <span class="sel-drawer-clip">
+            <button type="button" class="sel-tb-btn" data-sel-align="right" title="Align right" aria-label="Align right">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M6 8h7.5M4 12h9.5"/></svg>
+            </button>
+          </span>
+        </span>
+      </div>
+    </div>
+    <div class="sel-tb-sep" data-sel-sep="align"></div>
+    <!-- Group 6 — List conversion (Navigator + ON/OFF toggle + live style tray preview) -->
+    <div class="sel-tb-group" data-sel-group="lists" role="group" aria-label="List conversion">
+      <div id="sel-list-drawer" class="sel-inline-drawer sel-carousel-drawer" data-inline-drawer="lists" data-carousel-mode="nav-tray">
+        <span class="sel-drawer-slot" data-drawer-slot="check">
+          <span class="sel-drawer-clip">
+            <button type="button" class="sel-tb-btn" data-sel-list="check" title="Checklist" aria-label="Checklist">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="4.4" height="4.4" rx="1"/><path d="m3.2 4.8 1 1 1.6-1.8" stroke-width="1.3"/><path d="M8.4 4.7h5.6"/><rect x="2" y="9.1" width="4.4" height="4.4" rx="1"/><path d="M8.4 11.3h5.6"/></svg>
+            </button>
+          </span>
+        </span>
+        <span class="sel-drawer-slot is-anchor" data-drawer-slot="bullet">
+          <span class="sel-drawer-clip">
+            <button type="button" class="sel-tb-btn" data-sel-list="bullet" title="Bullet list" aria-label="Bullet list">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="3.2" cy="4.2" r="1.15" fill="currentColor" stroke="none"/><path d="M6.4 4.2h7.4"/><circle cx="3.2" cy="8.2" r="1.15" fill="currentColor" stroke="none"/><path d="M6.4 8.2h7.4"/><circle cx="3.2" cy="12.2" r="1.15" fill="currentColor" stroke="none"/><path d="M6.4 12.2h7.4"/></svg>
+            </button>
+          </span>
+        </span>
+        <span class="sel-drawer-slot" data-drawer-slot="number">
+          <span class="sel-drawer-clip">
+            <button type="button" class="sel-tb-btn" data-sel-list="number" title="Numbered list" aria-label="Numbered list">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 3.5 3.6 2.8v3.4M2.4 9.5c.4-.5 1.6-.6 1.8.1.2.6-.5 1.1-1.8 2h2M6.8 4.4h7M6.8 8.3h7M6.8 12.2h7"/></svg>
+            </button>
+          </span>
+        </span>
+      </div>
+    </div>
+    <div class="sel-tb-sep" data-sel-sep="actions" hidden></div>
+    <!-- Group 8 — Conditional structural controls (ONLY visible when a block or container is deliberately selected) -->
+    <div class="sel-tb-group" data-sel-group="actions" role="group" aria-label="Additional actions" hidden>
+      <!-- Section 8 Structural controls (ONLY visible when a block or container is deliberately selected) -->
+      <span id="sel-struct-controls" class="sel-tb-group sel-tb-struct-group" hidden>
+        <button id="btn-struct-block-type" type="button" class="sel-tb-btn" data-struct-act="toggle-heading" title="Toggle paragraph / heading" aria-label="Block type" hidden>
+          <span style="font-size:11.5px;font-weight:700;">H</span>
+        </button>
+        <button id="btn-struct-ctr-flow" type="button" class="sel-tb-btn" data-struct-act="toggle-flow" title="Toggle container flow direction" aria-label="Container layout" hidden>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="5" height="11" rx="1.2"/><rect x="9" y="2.5" width="5" height="11" rx="1.2"/></svg>
+        </button>
+        <button id="btn-struct-appear" type="button" class="sel-tb-btn" data-sel-sub="block-appear-submenu" aria-expanded="false" title="Block or container appearance" aria-label="Appearance">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.4" y="3" width="11.2" height="10" rx="2"/><path d="M5.5 10.5 10.5 5.5"/></svg>
+        </button>
+        <button id="btn-struct-wrap" type="button" class="sel-tb-btn" data-struct-act="wrap" title="Wrap in container" aria-label="Wrap in container" hidden>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2" stroke-dasharray="2.5 2"/><rect x="4.8" y="5.5" width="6.4" height="5" rx="1"/></svg>
+        </button>
+        <button id="btn-struct-ungroup" type="button" class="sel-tb-btn" data-struct-act="ungroup" title="Ungroup container" aria-label="Ungroup container" hidden>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5H3a1 1 0 0 0-1 1v2M11 2.5h2a1 1 0 0 1 1 1v2M5 13.5H3a1 1 0 0 1-1-1v-2M11 13.5h2a1 1 0 0 0 1-1v-2"/><path d="M5.5 8h5"/></svg>
+        </button>
+        <button id="btn-struct-delete" type="button" class="sel-tb-btn danger" data-struct-act="delete" title="Delete selected block" aria-label="Delete">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.8h10M6 4.8V3.5a.8.8 0 0 1 .8-.8h2.4a.8.8 0 0 1 .8.8v1.3M4.5 4.8l.6 8a1 1 0 0 0 1 .9h3.8a1 1 0 0 0 1-.9l.6-8"/></svg>
+        </button>
+      </span>
+    </div>
+  </div>
+
+  <!-- Dockable Floating Independent Libraries Drawer (Elements, Card Templates, Icons, Draggable Effects) -->
+  <aside id="elements-drawer" aria-label="Elements, templates and effects library">
+    <div class="el-drawer-head">
+      <span id="el-drawer-title" class="el-drawer-title">Elements</span>
+      <button type="button" id="btn-close-elements" class="tb-btn icon-only sm" aria-label="Close library" title="Close">✕</button>
+    </div>
+    <div id="el-drawer-hint" class="el-drawer-hint">Drag onto any card to place or style</div>
+    <div class="el-drawer-tabs" role="tablist">
+      <button type="button" class="el-drawer-tab active" data-el-tab="elements" aria-label="Elements" data-tip="Elements" title="Elements">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="3.2" width="5.8" height="5.8" rx="1.4"/><rect x="11" y="3.2" width="5.8" height="5.8" rx="2.9"/><rect x="3.2" y="11" width="5.8" height="5.8" rx="1.4"/><path d="M11 13.9h5.8M13.9 11v5.8"/></svg>
+      </button>
+      <button type="button" class="el-drawer-tab" data-el-tab="cards" aria-label="Card templates" data-tip="Templates" title="Card templates">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="3.5" width="13.6" height="13" rx="2.2"/><path d="M3.2 7.8h13.6M8.5 7.8v8.7"/></svg>
+      </button>
+      <button type="button" class="el-drawer-tab" data-el-tab="mine" aria-label="My library" data-tip="My library" title="My library">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a1.6 1.6 0 0 1 1.6-1.6h3.2l1.6 1.8h6A1.6 1.6 0 0 1 17 7.8v6.8a1.6 1.6 0 0 1-1.6 1.6H4.6A1.6 1.6 0 0 1 3 14.6V6Z"/></svg>
+      </button>
+      <button type="button" class="el-drawer-tab" data-el-tab="icons" aria-label="Icons" data-tip="Icons" title="Icons">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.8 11.7 7.3 16.2 9 11.7 10.7 10 15.2 8.3 10.7 3.8 9 8.3 7.3 10 2.8Z"/></svg>
+      </button>
+      <button type="button" class="el-drawer-tab" data-el-tab="effects" aria-label="Effects" data-tip="Effects" title="Effects">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="11.5" height="9.5" rx="2"/><path d="M6.2 15.8h8.6a1.8 1.8 0 0 0 1.8-1.8V6.8" stroke-width="2.1"/></svg>
+      </button>
+    </div>
+    <div class="el-drawer-body">
+      <div id="el-pane-elements" class="el-pane active"></div>
+      <div id="el-pane-cards" class="el-pane"></div>
+      <div id="el-pane-mine" class="el-pane"></div>
+      <div id="el-pane-icons" class="el-pane"></div>
+      <div id="el-pane-effects" class="el-pane"></div>
+    </div>
+  </aside>
+
+  <!-- Focused Component Creator Floating Icon Sub-Toolbar (No sidebars — pure canvas level) -->
+  <div id="studio-subtoolbar" class="studio-subtoolbar" role="toolbar" aria-label="Component creator tools" aria-hidden="true">
+    <button id="btn-studio-starters" type="button" class="tb-btn icon-only" aria-expanded="false" aria-label="Starter layouts" data-tip="Starter layouts">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="6" height="6" rx="1.4"/><rect x="11" y="3" width="6" height="6" rx="1.4"/><rect x="3" y="11" width="6" height="6" rx="1.4"/><rect x="11" y="11" width="6" height="6" rx="1.4"/></svg>
+    </button>
+    <div class="divider"></div>
+    <button type="button" class="tb-btn icon-only" data-studio-add="container" aria-label="Add container" data-tip="Add container">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="3.5" width="13.6" height="13" rx="2.4" stroke-dasharray="3 2.2"/><path d="M10 7.2v5.6M7.2 10h5.6"/></svg>
+    </button>
+    <button type="button" class="tb-btn icon-only" data-studio-add="split-grid" aria-label="Add split grid" data-tip="Add 3-col split grid">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="4" width="14.4" height="12" rx="2"/><path d="M2.8 8h14.4M7.6 4v12M12.4 4v12"/></svg>
+    </button>
+    <button type="button" class="tb-btn icon-only" data-studio-add="textbox" aria-label="Add text box" data-tip="Add text box">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="4" width="13.6" height="12" rx="2"/><path d="M7.2 8h5.6M10 8v5.2"/></svg>
+    </button>
+    <button id="btn-studio-paper" type="button" class="tb-btn icon-only" aria-expanded="false" aria-label="Add paper box" data-tip="Paper box (Dot / Graph / Ruled)">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="3.5" width="13.6" height="13" rx="2.2"/><circle cx="7.4" cy="7.6" r="0.85" fill="currentColor" stroke="none"/><circle cx="10" cy="7.6" r="0.85" fill="currentColor" stroke="none"/><circle cx="12.6" cy="7.6" r="0.85" fill="currentColor" stroke="none"/><circle cx="7.4" cy="10.2" r="0.85" fill="currentColor" stroke="none"/><circle cx="10" cy="10.2" r="0.85" fill="currentColor" stroke="none"/><circle cx="12.6" cy="10.2" r="0.85" fill="currentColor" stroke="none"/><circle cx="7.4" cy="12.8" r="0.85" fill="currentColor" stroke="none"/><circle cx="10" cy="12.8" r="0.85" fill="currentColor" stroke="none"/><circle cx="12.6" cy="12.8" r="0.85" fill="currentColor" stroke="none"/></svg>
+    </button>
+    <button type="button" class="tb-btn icon-only" data-studio-add="image" aria-label="Add image frame" data-tip="Add image frame">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="4" width="13.6" height="12" rx="2"/><circle cx="7.6" cy="8.2" r="1.2"/><path d="m4.2 14.4 3.8-3.6 2.6 2.4 2.2-2 3.2 3.2"/></svg>
+    </button>
+    <button type="button" class="tb-btn icon-only" data-studio-add="table" aria-label="Add table" data-tip="Add table">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="4" width="13.6" height="12" rx="2"/><path d="M3.2 8.2h13.6M3.2 12h13.6M8.6 4v12"/></svg>
+    </button>
+    <div class="divider"></div>
+    <button id="btn-studio-apply" type="button" class="tb-btn icon-only" aria-label="Apply to map card" data-tip="Apply to map card">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="4" width="13.6" height="12" rx="2.2"/><path d="m7.2 10.2 2 2 3.8-4.2"/></svg>
+    </button>
+    <button id="btn-studio-save-pop" type="button" class="studio-sub-save" aria-expanded="false" aria-label="Save as template">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 3.2h9.6a1 1 0 0 1 1 1v10.8L9 11.7l-5.8 3.3V4.2a1 1 0 0 1 1-1Z"/></svg>
+      <span>Save</span>
+    </button>
+  </div>
+
+  <!-- Compact Popover: Starter Layouts -->
+  <div id="studio-starters-popover" class="dd-panel" role="dialog" aria-label="Starter layouts" style="width:236px;padding:9px;">
+    <div class="dd-label">Start from</div>
+    <div class="studio-pop-grid">
+      <button type="button" class="studio-pop-chip" data-studio-preset="blank">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/></svg>
+        Blank
+      </button>
+      <button type="button" class="studio-pop-chip" data-studio-preset="split-grid">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="10" rx="1.8"/><path d="M2 6.5h12M6 3v10M10 3v10"/></svg>
+        Split Grid
+      </button>
+      <button type="button" class="studio-pop-chip" data-studio-preset="story-card">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="10" rx="1.8"/><path d="M8 3v10M4 6h2.5M4 9h2.5"/></svg>
+        Story Card
+      </button>
+      <button type="button" class="studio-pop-chip" data-studio-preset="two-col">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="5.2" height="10" rx="1.4"/><rect x="8.8" y="3" width="5.2" height="10" rx="1.4"/></svg>
+        2-Col Split
+      </button>
+      <button type="button" class="studio-pop-chip" data-studio-preset="ruled-note">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="2.5" width="11" height="11" rx="1.8"/><path d="M4.5 6h7M4.5 8.8h7M4.5 11.5h5"/></svg>
+        Ruled Note
+      </button>
+      <button type="button" class="studio-pop-chip" data-studio-preset="selected-card">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="3.5" width="11" height="9" rx="1.8"/><path d="M8 6v4M6 8h4"/></svg>
+        Map Card
+      </button>
+    </div>
+  </div>
+
+  <!-- Compact Sub-Pill: Paper Pattern Boxes -->
+  <div id="studio-paper-popover" class="dd-panel dd-pill" role="toolbar" aria-label="Paper pattern boxes">
+    <button type="button" class="tb-btn" data-studio-add="dotgrid-box" style="font-size:11.5px;padding:0 10px;">Dot Grid</button>
+    <button type="button" class="tb-btn" data-studio-add="graph-box" style="font-size:11.5px;padding:0 10px;">Graph</button>
+    <button type="button" class="tb-btn" data-studio-add="ruled-box" style="font-size:11.5px;padding:0 10px;">Ruled</button>
+  </div>
+
+  <!-- Compact Popover: Save Template to Personal Library -->
+  <div id="studio-save-popover" class="dd-panel" role="dialog" aria-label="Save template" style="width:264px;padding:12px;display:flex;flex-direction:column;gap:9px;">
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <label for="studio-save-name" class="dd-label" style="margin:0;">Template name</label>
+      <input id="studio-save-name" class="studio-save-input" type="text" value="Custom Component" placeholder="e.g. 3-Col Planner" />
+    </div>
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <span class="dd-label" style="margin:0;">Save as</span>
+      <div class="studio-save-seg" role="group" aria-label="Save template type">
+        <button type="button" class="active" data-studio-save-kind="component">Component</button>
+        <button type="button" data-studio-save-kind="card">Card template</button>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <span class="dd-label" style="margin:0;">Folder</span>
+      <div class="studio-save-row">
+        <select id="studio-folder-select" class="studio-save-select" aria-label="Library folder"></select>
+        <button id="btn-studio-new-folder" type="button" class="tb-btn icon-only" style="width:32px;height:32px;border:1px solid var(--border);border-radius:8px;flex-shrink:0;" aria-label="New folder" title="New folder">+</button>
+      </div>
+      <div id="studio-new-folder-row" class="studio-save-row" style="display:none;margin-top:3px;">
+        <input id="studio-new-folder-input" class="studio-save-input" type="text" placeholder="Folder name…" aria-label="New folder name" />
+        <button id="btn-studio-new-folder-ok" type="button" class="studio-sub-save" style="height:32px;border-radius:8px;padding:0 10px;">Add</button>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:5px;padding-top:2px;">
+      <button id="btn-studio-save-commit" type="button" class="studio-save-primary">Save to Library</button>
+      <button id="btn-studio-open-library" type="button" class="studio-save-link">Browse My Library</button>
+    </div>
+  </div>
+
+  <!-- Bottom Floating Zoom Capsule -->
+  <div class="dock" role="group" aria-label="Canvas zoom controls">
+    <button id="btn-zoom-out" class="tb-btn icon-only" aria-label="Zoom out" data-tip="Zoom out">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4.2 9h9.6" stroke-linecap="round"/></svg>
+    </button>
+    <span id="zoom-val" class="zoom-val">100%</span>
+    <button id="btn-zoom-in" class="tb-btn icon-only" aria-label="Zoom in" data-tip="Zoom in">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 4.2v9.6M4.2 9h9.6" stroke-linecap="round"/></svg>
+    </button>
+    <div class="divider"></div>
+    <button id="btn-fit" class="tb-btn icon-only" aria-label="Fit entire map to screen" data-tip="Fit to view">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 6.5V3.8a.8.8 0 0 1 .8-.8h2.7M11.5 3h2.7a.8.8 0 0 1 .8.8v2.7M15 11.5v2.7a.8.8 0 0 1-.8.8h-2.7M6.5 15H3.8a.8.8 0 0 1-.8-.8v-2.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button id="btn-center" class="tb-btn icon-only" aria-label="Center on root node" data-tip="Center root">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="9" cy="9" r="4.6"/><circle cx="9" cy="9" r="1.2" fill="currentColor" stroke="none"/><path d="M9 2.2v2.1M9 13.7v2.1M2.2 9h2.1M13.7 9h2.1" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+
+  <!-- All Maps Popover -->
+  <div id="maps-popover" class="dd-panel" role="dialog" aria-label="Map library" style="min-width:264px;">
+    <div class="dd-label">Saved maps</div>
+    <div class="maps-list" id="maps-list"></div>
+    <div style="display:flex;gap:6px;padding-top:8px;border-top:1px solid #eef0f4;">
+      <button id="btn-pop-blank" class="tb-btn primary" style="flex:1;justify-content:center;border-radius:999px;">+ Blank</button>
+      <button id="btn-pop-sample" class="tb-btn" style="flex:1;justify-content:center;border-color:var(--border);border-radius:999px;">+ Sample</button>
+    </div>
+  </div>
+
+  <!-- Horizontal Unfolding Capsule: Collapsed Map Tools Tray (Main Toolbar Group 1) -->
+  <div id="map-design-menu" class="dd-panel dd-pill" role="toolbar" aria-label="Map design tools">
+    <button id="btn-layout-trigger" type="button" class="tb-btn icon-only" data-map-tool-dd="layout-menu" data-main-global="1" aria-expanded="false" aria-label="Map structure" data-tip="Map structure">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="7.5" width="5" height="5" rx="1.2"/><path d="M7.5 10H3.2M12.5 10h4.3M5 5.6H3.2v8.8H5M15 5.6h1.8v8.8H15"/></svg>
+    </button>
+    <button id="btn-main-text" type="button" class="tb-btn icon-only" data-map-tool-dd="text-menu" data-main-global="1" aria-expanded="false" aria-label="Map typography" data-tip="Typography">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 5.2V4.2h10.4v1M10 4.2v11.6M7.6 15.8h4.8"/></svg>
+    </button>
+    <button id="btn-main-card" type="button" class="tb-btn icon-only" data-map-tool-dd="card-menu" data-main-global="1" aria-expanded="false" aria-label="Map card design" data-tip="Card design">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="4.2" width="11.5" height="9.5" rx="2.2"/><path d="M6.5 16h8.3a2 2 0 0 0 2-2V7.2"/></svg>
+    </button>
+    <button id="btn-main-line" type="button" class="tb-btn icon-only" data-map-tool-dd="line-menu" data-main-global="1" aria-expanded="false" aria-label="Map connectors" data-tip="Connectors">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 14.5C9.5 14.5 10.5 5.5 16 5.5"/><circle cx="4" cy="14.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="16" cy="5.5" r="1.4" fill="currentColor" stroke="none"/></svg>
+    </button>
+    <button id="btn-templates-trigger" type="button" class="tb-btn icon-only" data-map-tool-dd="templates-popover" data-main-global="1" aria-expanded="false" aria-label="Themes and templates" data-tip="Themes">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.8 11.7 7.3 16.2 9 11.7 10.7 10 15.2 8.3 10.7 3.8 9 8.3 7.3 10 2.8Z"/><path d="M15.2 13.5l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6.6-1.6Z" fill="currentColor" stroke="none"/></svg>
+    </button>
+    <button id="btn-canvas-trigger" type="button" class="tb-btn icon-only" data-map-tool-dd="canvas-popover" data-main-global="1" aria-expanded="false" aria-label="Canvas background and grid" data-tip="Canvas">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="14" height="13" rx="2.4"/><circle cx="7.2" cy="7.6" r="1" fill="currentColor" stroke="none"/><circle cx="12.8" cy="7.6" r="1" fill="currentColor" stroke="none"/><circle cx="7.2" cy="12.4" r="1" fill="currentColor" stroke="none"/><circle cx="12.8" cy="12.4" r="1" fill="currentColor" stroke="none"/></svg>
+    </button>
+  </div>
+
+  <!-- Horizontal Unfolding Capsule: Layout Choices (Whole Map) -->
+  <div id="layout-menu" class="dd-panel dd-pill" role="menu" aria-label="Whole-map structure">
+    <button class="tb-btn icon-only" data-layout="mindmap" aria-label="Two-sided mind map" data-tip="Mind map">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="7.5" width="5" height="5" rx="1.2"/><path d="M7.5 10H3.2M12.5 10h4.3M5 5.6H3.2v8.8H5M15 5.6h1.8v8.8H15"/></svg>
+    </button>
+    <button class="tb-btn icon-only" data-layout="right" aria-label="Rightward tree" data-tip="Rightward tree">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7.5" width="4.4" height="5" rx="1.2"/><path d="M6.9 10H11m0 0V5h6M11 10h6M11 10v5h6"/></svg>
+    </button>
+    <button class="tb-btn icon-only" data-layout="org" aria-label="Organisation chart" data-tip="Org chart">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="2.5" width="5" height="4" rx="1.1"/><rect x="2.2" y="13.2" width="4.2" height="3.8" rx="1"/><rect x="7.9" y="13.2" width="4.2" height="3.8" rx="1"/><rect x="13.6" y="13.2" width="4.2" height="3.8" rx="1"/><path d="M10 6.5V10m-5.7 3.2V10h11.4v3.2M10 10v3.2"/></svg>
+    </button>
+    <button class="tb-btn icon-only" data-layout="outline" aria-label="Vertical outline" data-tip="Outline">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 4.5h11.5M6.2 8.8h10.8M9.4 13.1h7.6M6.2 16.8h10.8"/></svg>
+    </button>
+  </div>
+
+  <!-- Horizontal Unfolding Capsule: Whole-Map Typography (Unified Icon-First Bar) -->
+  <div id="text-menu" class="dd-panel dd-pill" role="toolbar" aria-label="Whole-map typography">
+    <div class="font-tb-group" role="group" aria-label="Map font controls">
+      <button id="btn-font-trigger" type="button" class="dd-pill-font-btn" data-open-font-dropdown="map" aria-expanded="false" aria-label="Choose map font">
+        <span id="font-trigger-label" class="dd-pill-font-name">Fraunces</span>
+        <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m3 4.5 3 3 3-3"/></svg>
+      </button>
+      <button id="btn-font-browser" type="button" class="font-tb-icon-btn" data-open-font-browser="map" aria-label="Font Browser" data-tip="Font Browser" title="Font Browser">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5"/><path d="m12 12 3.5 3.5"/><path d="M6.4 9.5 8 5.6l1.6 3.9M6.9 8.5h2.2"/></svg>
+      </button>
+      <button id="btn-font-library" type="button" class="font-tb-icon-btn" data-open-font-library="map" aria-label="Font Library" data-tip="Font Library" title="Font Library">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.2a1.4 1.4 0 0 1 1.4-1.4h3.2l1.4 1.6h5.6a1.4 1.4 0 0 1 1.4 1.4v6.4a1.4 1.4 0 0 1-1.4 1.4H3.9a1.4 1.4 0 0 1-1.4-1.4V5.2Z"/></svg>
+      </button>
+    </div>
+    <div class="divider"></div>
+    <div class="tb-group">
+      <button id="btn-size-down" class="tb-btn icon-only sm" aria-label="Smaller map text" data-tip="Smaller">−</button>
+      <input id="readout-size" type="text" inputmode="numeric" class="num-readout" value="15" aria-label="Map text size" />
+      <button id="btn-size-up" class="tb-btn icon-only sm" aria-label="Larger map text" data-tip="Larger">+</button>
+    </div>
+    <div class="divider"></div>
+    <div class="tb-group" role="group" aria-label="Map text style">
+      <button type="button" class="tb-btn icon-only sm typo-fmt-btn" data-map-fmt="bold" aria-label="Bold" data-tip="Bold"><strong>B</strong></button>
+      <button type="button" class="tb-btn icon-only sm typo-fmt-btn" data-map-fmt="italic" aria-label="Italic" data-tip="Italic"><em>I</em></button>
+      <button type="button" class="tb-btn icon-only sm typo-fmt-btn" data-map-fmt="underline" aria-label="Underline" data-tip="Underline"><span style="text-decoration:underline;">U</span></button>
+      <button type="button" class="tb-btn icon-only sm typo-fmt-btn" data-map-fmt="strike" aria-label="Strikethrough" data-tip="Strikethrough"><span style="text-decoration:line-through;">S</span></button>
+    </div>
+    <div class="divider"></div>
+    <button id="btn-map-text-color" type="button" class="tb-btn icon-only sm" data-sub-dd="card-text-color-submenu" aria-expanded="false" aria-label="Map default text colour" data-tip="Text colour">
+      <span class="typo-color-ico">
+        <span class="typo-color-a">A</span>
+        <span id="map-text-color-dot" class="typo-color-bar"></span>
+      </span>
+    </button>
+    <div class="divider"></div>
+    <button id="btn-map-align-dd" type="button" class="tb-btn icon-only sm tb-dd-btn" data-sub-dd="card-align-submenu" aria-expanded="false" aria-label="Map text alignment" data-tip="Alignment">
+      <span id="map-align-ico"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M3 5h12M3 9h8.5M3 13h11"/></svg></span>
+      <svg class="dd-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 4.5 3 3 3-3"/></svg>
+    </button>
+    <div class="divider"></div>
+    <button id="btn-map-typo-adv" type="button" class="tb-btn icon-only sm" data-sub-dd="card-typo-adv-submenu" aria-expanded="false" aria-label="Spacing and case" data-tip="Spacing &amp; case">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h12M3 9h8M3 13h12M13.5 7.5v5M12 11l1.5 1.5L15 11"/></svg>
+    </button>
+  </div>
+
+  <!-- Horizontal Unfolding Capsule: Card Typography Panel (Unified Icon-First Bar Matching Text Toolbar) -->
+  <div id="card-text-menu" class="dd-panel dd-pill" role="toolbar" aria-label="Card typography">
+    <!-- Group 1: Typeface -->
+    <div class="font-tb-group" role="group" aria-label="Card font controls">
+      <button id="card-font-trigger" type="button" class="dd-pill-font-btn" data-open-font-dropdown="card" aria-expanded="false" aria-label="Choose card font">
+        <span id="card-font-label" class="dd-pill-font-name">Fraunces</span>
+        <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m3 4.5 3 3 3-3"/></svg>
+      </button>
+      <button id="card-font-browser" type="button" class="font-tb-icon-btn" data-open-font-browser="card" aria-label="Font Browser" data-tip="Font Browser" title="Font Browser">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5"/><path d="m12 12 3.5 3.5"/><path d="M6.4 9.5 8 5.6l1.6 3.9M6.9 8.5h2.2"/></svg>
+      </button>
+      <button id="card-font-library" type="button" class="font-tb-icon-btn" data-open-font-library="card" aria-label="Font Library" data-tip="Font Library" title="Font Library">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.2a1.4 1.4 0 0 1 1.4-1.4h3.2l1.4 1.6h5.6a1.4 1.4 0 0 1 1.4 1.4v6.4a1.4 1.4 0 0 1-1.4 1.4H3.9a1.4 1.4 0 0 1-1.4-1.4V5.2Z"/></svg>
+      </button>
+    </div>
+    <div class="divider"></div>
+    <!-- Group 2: Size -->
+    <div class="tb-group" role="group" aria-label="Card text size">
+      <button id="btn-card-size-down" type="button" class="tb-btn icon-only sm" aria-label="Smaller card text" data-tip="Smaller">−</button>
+      <input id="readout-card-size" type="text" inputmode="numeric" class="num-readout" value="15" aria-label="Card text size" />
+      <button id="btn-card-size-up" type="button" class="tb-btn icon-only sm" aria-label="Larger card text" data-tip="Larger">+</button>
+    </div>
+    <div class="divider"></div>
+    <!-- Group 3: Character Style Icons (B / I / U / S) -->
+    <div class="tb-group" role="group" aria-label="Card text style">
+      <button type="button" class="tb-btn icon-only sm typo-fmt-btn" data-card-fmt="bold" aria-label="Bold" data-tip="Bold"><strong>B</strong></button>
+      <button type="button" class="tb-btn icon-only sm typo-fmt-btn" data-card-fmt="italic" aria-label="Italic" data-tip="Italic"><em>I</em></button>
+      <button type="button" class="tb-btn icon-only sm typo-fmt-btn" data-card-fmt="underline" aria-label="Underline" data-tip="Underline"><span style="text-decoration:underline;">U</span></button>
+      <button type="button" class="tb-btn icon-only sm typo-fmt-btn" data-card-fmt="strike" aria-label="Strikethrough" data-tip="Strikethrough"><span style="text-decoration:line-through;">S</span></button>
+    </div>
+    <div class="divider"></div>
+    <!-- Group 4: Colour -->
+    <button id="btn-card-text-color" type="button" class="tb-btn icon-only sm" data-sub-dd="card-text-color-submenu" aria-expanded="false" aria-label="Card text colour" data-tip="Text colour">
+      <span class="typo-color-ico">
+        <span class="typo-color-a">A</span>
+        <span id="card-text-color-dot" class="typo-color-bar"></span>
+      </span>
+    </button>
+    <div class="divider"></div>
+    <!-- Group 5: Alignment (collapsed dropdown sub-toolbar) -->
+    <button id="btn-card-align-dd" type="button" class="tb-btn icon-only sm tb-dd-btn" data-sub-dd="card-align-submenu" aria-expanded="false" aria-label="Card text alignment" data-tip="Alignment">
+      <span id="card-align-ico"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M3 5h12M3 9h8.5M3 13h11"/></svg></span>
+      <svg class="dd-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 4.5 3 3 3-3"/></svg>
+    </button>
+    <div class="divider"></div>
+    <!-- Group 6: Spacing & Case -->
+    <button id="btn-card-typo-adv" type="button" class="tb-btn icon-only sm" data-sub-dd="card-typo-adv-submenu" aria-expanded="false" aria-label="Spacing and case" data-tip="Spacing &amp; case">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h12M3 9h8M3 13h12M13.5 7.5v5M12 11l1.5 1.5L15 11"/></svg>
+    </button>
+    <div class="divider" id="card-typo-scope-divider"></div>
+    <!-- Group 7: Scope Icons (Card / Branch) -->
+    <div id="card-typo-scope-seg" class="scope-seg" role="group" aria-label="Typography scope">
+      <button type="button" class="scope-seg-btn icon-scope active" data-card-typo-scope="node" aria-label="This card" data-tip="This card">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="11" height="9" rx="2"/></svg>
+      </button>
+      <button type="button" class="scope-seg-btn icon-scope" data-card-typo-scope="branch" aria-label="Whole branch" data-tip="Whole branch">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5.5" width="4.2" height="5" rx="1"/><rect x="10" y="2.5" width="4" height="4" rx="1"/><rect x="10" y="9.5" width="4" height="4" rx="1"/><path d="M6.2 8H8m0 0V4.5h2M8 8v3.5h2"/></svg>
+      </button>
+    </div>
+    <div class="divider"></div>
+    <!-- Group 8: Reset typography -->
+    <button id="btn-card-typo-reset" type="button" class="tb-btn icon-only sm" aria-label="Reset typography" data-tip="Reset typography">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 7.5A5.3 5.3 0 1 1 5.6 13"/><path d="M4 4.2v3.5h3.5"/></svg>
+    </button>
+  </div>
+
+  <!-- Sub-toolbar: Card / Map Text Alignment -->
+  <div id="card-align-submenu" class="dd-panel dd-pill dd-sub" role="menu" aria-label="Text alignment">
+    <button type="button" class="tb-btn icon-only sm" data-typo-align="left" aria-label="Align left" data-tip="Align left">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M3 5h12M3 9h8.5M3 13h11"/></svg>
+    </button>
+    <button type="button" class="tb-btn icon-only sm" data-typo-align="center" aria-label="Align center" data-tip="Align center">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M3 5h12M4.8 9h8.4M3.6 13h10.8"/></svg>
+    </button>
+    <button type="button" class="tb-btn icon-only sm" data-typo-align="right" aria-label="Align right" data-tip="Align right">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M3 5h12M6.5 9H15M4 13h11"/></svg>
+    </button>
+  </div>
+
+  <!-- Submenu: Default Card / Map Text Colour -->
+  <div id="card-text-color-submenu" class="dd-panel dd-pill dd-sub" role="menu" aria-label="Default text colour" style="gap:6px;padding:7px 11px;">
+    <button type="button" class="color-swatch swatch-auto" data-card-text-color="" title="Automatic ink"></button>
+    <button type="button" class="color-swatch" data-card-text-color="#0f1115" style="background:#0f1115;" title="Ink black"></button>
+    <button type="button" class="color-swatch" data-card-text-color="#475569" style="background:#475569;" title="Slate"></button>
+    <button type="button" class="color-swatch" data-card-text-color="#dc2626" style="background:#dc2626;" title="Crimson"></button>
+    <button type="button" class="color-swatch" data-card-text-color="#d97706" style="background:#d97706;" title="Amber"></button>
+    <button type="button" class="color-swatch" data-card-text-color="#059669" style="background:#059669;" title="Emerald"></button>
+    <button type="button" class="color-swatch" data-card-text-color="#2563eb" style="background:#2563eb;" title="Cobalt"></button>
+    <button type="button" class="color-swatch" data-card-text-color="#7c3aed" style="background:#7c3aed;" title="Violet"></button>
+    <button type="button" class="color-swatch" data-card-text-color="#ffffff" style="background:#ffffff;" title="Pure white"></button>
+    <label class="color-custom-wrap" title="Custom text colour"><input id="custom-card-text-color-input" type="color" value="#0f1115" aria-label="Custom text colour" /></label>
+  </div>
+
+  <!-- Submenu: Advanced Card / Map Typography (Letter spacing, Line height, Text case) -->
+  <div id="card-typo-adv-submenu" class="dd-panel dd-sub" role="dialog" aria-label="Advanced typography" style="width:242px;padding:10px 12px;">
+    <div class="widget-sec">
+      <div class="widget-sec-title">Letter spacing</div>
+      <div class="widget-chip-row">
+        <button type="button" class="widget-chip" data-letter-spacing="tight">Tight</button>
+        <button type="button" class="widget-chip" data-letter-spacing="normal">Normal</button>
+        <button type="button" class="widget-chip" data-letter-spacing="wide">Wide</button>
+      </div>
+    </div>
+    <div class="widget-sec">
+      <div class="widget-sec-title">Line height</div>
+      <div class="widget-chip-row">
+        <button type="button" class="widget-chip" data-line-height="compact">Compact</button>
+        <button type="button" class="widget-chip" data-line-height="normal">Normal</button>
+        <button type="button" class="widget-chip" data-line-height="relaxed">Relaxed</button>
+      </div>
+    </div>
+    <div class="widget-sec">
+      <div class="widget-sec-title">Text case</div>
+      <div class="widget-chip-row">
+        <button type="button" class="widget-chip" data-text-transform="none">Normal</button>
+        <button type="button" class="widget-chip" data-text-transform="uppercase">UPPER</button>
+        <button type="button" class="widget-chip" data-text-transform="capitalize">Title</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Submenu: Internal Card Layout (Card Toolbar Group 2) -->
+  <div id="card-layout-menu" class="dd-panel" role="dialog" aria-label="Internal card layout" style="width:236px;padding:10px 12px;">
+    <div class="widget-sec">
+      <div class="widget-sec-title">Card padding</div>
+      <div class="widget-chip-row">
+        <button type="button" class="widget-chip" data-card-padding="compact">Compact</button>
+        <button type="button" class="widget-chip" data-card-padding="normal">Normal</button>
+        <button type="button" class="widget-chip" data-card-padding="airy">Airy</button>
+      </div>
+    </div>
+    <div class="widget-sec">
+      <div class="widget-sec-title">Columns &amp; sizing</div>
+      <div class="dd-row" style="flex-direction:column;align-items:stretch;gap:5px;">
+        <button type="button" id="btn-card-add-cols" class="tb-btn" style="height:30px;justify-content:flex-start;border-color:var(--border);border-radius:10px;">
+          <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><rect x="2.5" y="3.5" width="5.5" height="11" rx="1.4"/><rect x="10" y="3.5" width="5.5" height="11" rx="1.4"/></svg>
+          <span>Add 2-column row</span>
+        </button>
+        <button type="button" id="btn-card-reset-size" class="tb-btn" style="height:30px;justify-content:flex-start;border-color:var(--border);border-radius:10px;">
+          <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 7.5A5.3 5.3 0 1 1 5.6 13"/><path d="M4 4.2v3.5h3.5"/></svg>
+          <span>Reset auto size</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Submenu: Containers & Boxes (Card Toolbar Group 2) -->
+  <div id="card-containers-menu" class="dd-panel" role="dialog" aria-label="Containers and boxes" style="width:276px;max-height:76vh;overflow-y:auto;padding:10px 12px;">
+    <div class="widget-sec">
+      <div class="widget-chip-row">
+        <button type="button" class="widget-chip" data-cm-studio="open" style="flex:1;font-weight:600;">Focus in Creator</button>
+        <button type="button" class="widget-chip" data-cm-studio="save" style="flex:1;font-weight:600;">Save as Template…</button>
+      </div>
+    </div>
+    <div class="widget-sec">
+      <div class="widget-sec-title">Add to card</div>
+      <div class="widget-chip-row">
+        <button type="button" class="widget-chip" data-cm-insert="container">+ Container</button>
+        <button type="button" class="widget-chip" data-cm-insert="split-grid">+ Split Grid</button>
+        <button type="button" class="widget-chip" data-cm-insert="textbox">+ Text Box</button>
+      </div>
+    </div>
+    <div class="widget-sec">
+      <div class="widget-sec-title">Select container or box</div>
+      <div id="ctr-menu-targets" style="display:flex;flex-direction:column;gap:3px;max-height:132px;overflow-y:auto;"></div>
+    </div>
+    <div id="ctr-menu-controls" style="display:none;">
+      <div id="cm-ctr-actions-sec" class="widget-sec">
+        <div class="widget-sec-title">Container layout &amp; actions</div>
+        <div class="widget-chip-row" style="margin-bottom:5px;">
+          <button type="button" class="widget-chip" data-cm-flow="vertical">Vertical</button>
+          <button type="button" class="widget-chip" data-cm-flow="horizontal">Horizontal</button>
+          <button type="button" class="widget-chip" id="cm-lock-btn" data-cm-lock="1">🔓 Unlocked</button>
+        </div>
+        <div class="widget-chip-row">
+          <button type="button" class="widget-chip" id="cm-add-item-btn" data-cm-act="add-item">+ Add Item</button>
+          <button type="button" class="widget-chip" id="cm-collapse-btn" data-cm-act="collapse">Collapse</button>
+          <button type="button" class="widget-chip" data-cm-act="ungroup" style="color:#dc2626;">Ungroup</button>
+        </div>
+      </div>
+      <div id="cm-tb-actions-sec" class="widget-sec" style="display:none;">
+        <div class="widget-sec-title">Text box height &amp; actions</div>
+        <div class="widget-chip-row">
+          <button type="button" class="widget-chip" data-cm-overflow="grow">Grow</button>
+          <button type="button" class="widget-chip" data-cm-overflow="scroll">Scroll</button>
+          <button type="button" class="widget-chip" data-cm-act="delete" style="color:#dc2626;">Delete</button>
+        </div>
+      </div>
+      <div id="cm-img-actions-sec" class="widget-sec" style="display:none;">
+        <div class="widget-sec-title">Image actions</div>
+        <div class="widget-chip-row">
+          <button type="button" class="widget-chip" data-cm-act="img-pick">Upload / Replace</button>
+          <button type="button" class="widget-chip" data-cm-act="delete" style="color:#dc2626;">Delete</button>
+        </div>
+      </div>
+      <div class="widget-sec">
+        <div class="widget-sec-title">Fill / Background</div>
+        <div class="dd-row" style="gap:5px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="sel-swatch sel-swatch-none" data-cm-bg="" title="Transparent / Default" aria-label="Default background"></button>
+          <button type="button" class="sel-swatch" data-cm-bg="#ffffff" style="background:#ffffff;border:1px solid rgba(15,17,21,0.18);" title="White" aria-label="White background"></button>
+          <button type="button" class="sel-swatch" data-cm-bg="glass" style="background:linear-gradient(135deg,rgba(255,255,255,0.9),rgba(226,232,240,0.65));border:1px solid rgba(15,17,21,0.16);" title="Soft glass" aria-label="Glass background"></button>
+          <button type="button" class="sel-swatch" data-cm-bg="#fef9ef" style="background:#fef9ef;border:1px solid rgba(15,17,21,0.14);" title="Cream" aria-label="Cream background"></button>
+          <button type="button" class="sel-swatch" data-cm-bg="#fce7f3" style="background:#fce7f3;" title="Blush" aria-label="Blush background"></button>
+          <button type="button" class="sel-swatch" data-cm-bg="#eff6ff" style="background:#eff6ff;" title="Sky" aria-label="Sky background"></button>
+          <button type="button" class="sel-swatch" data-cm-bg="#f0fdf4" style="background:#f0fdf4;" title="Mint" aria-label="Mint background"></button>
+          <button type="button" class="sel-swatch" data-cm-bg="#1e2430" style="background:#1e2430;" title="Charcoal" aria-label="Charcoal background"></button>
+          <label class="color-custom-wrap" title="Custom fill colour"><input id="cm-custom-bg-input" type="color" value="#ffffff" aria-label="Custom fill colour" /></label>
+        </div>
+      </div>
+      <div class="widget-sec">
+        <div class="widget-sec-title">Border</div>
+        <div class="widget-chip-row" style="margin-bottom:5px;">
+          <button type="button" class="widget-chip" data-cm-border="none">None</button>
+          <button type="button" class="widget-chip" data-cm-border="subtle">Subtle</button>
+          <button type="button" class="widget-chip" data-cm-border="ink">Ink</button>
+          <button type="button" class="widget-chip" data-cm-border="solid">Solid</button>
+          <button type="button" class="widget-chip" data-cm-border="dashed">Dashed</button>
+        </div>
+        <div class="dd-row" style="gap:5px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="sel-swatch sel-swatch-none" data-cm-border-color="" title="Default border colour" aria-label="Default border colour"></button>
+          <button type="button" class="sel-swatch" data-cm-border-color="#2b2f36" style="background:#2b2f36;" title="Ink" aria-label="Ink border"></button>
+          <button type="button" class="sel-swatch" data-cm-border-color="#94a3b8" style="background:#94a3b8;" title="Slate" aria-label="Slate border"></button>
+          <button type="button" class="sel-swatch" data-cm-border-color="#e98a75" style="background:#e98a75;" title="Coral" aria-label="Coral border"></button>
+          <button type="button" class="sel-swatch" data-cm-border-color="#2563eb" style="background:#2563eb;" title="Blue" aria-label="Blue border"></button>
+          <button type="button" class="sel-swatch" data-cm-border-color="#059669" style="background:#059669;" title="Emerald" aria-label="Emerald border"></button>
+          <label class="color-custom-wrap" title="Custom border colour"><input id="cm-custom-bd-input" type="color" value="#2b2f36" aria-label="Custom border colour" /></label>
+        </div>
+      </div>
+      <div class="widget-sec">
+        <div class="widget-sec-title">Corners</div>
+        <div class="widget-chip-row">
+          <button type="button" class="widget-chip" data-cm-radius="sharp">Sharp</button>
+          <button type="button" class="widget-chip" data-cm-radius="soft">Soft</button>
+          <button type="button" class="widget-chip" data-cm-radius="round">Round</button>
+          <button type="button" class="widget-chip" data-cm-radius="pill">Pill</button>
+        </div>
+      </div>
+      <div id="cm-pattern-sec" class="widget-sec">
+        <div class="widget-sec-title">Paper pattern</div>
+        <div class="widget-chip-row">
+          <button type="button" class="widget-chip" data-cm-pattern="none">Plain</button>
+          <button type="button" class="widget-chip" data-cm-pattern="dotgrid">Dot Grid</button>
+          <button type="button" class="widget-chip" data-cm-pattern="graph">Graph</button>
+          <button type="button" class="widget-chip" data-cm-pattern="ruled">Ruled</button>
+        </div>
+      </div>
+      <div id="cm-ctr-style-sec">
+        <div class="widget-sec">
+          <div class="widget-sec-title">Container header</div>
+          <div class="widget-chip-row" style="margin-bottom:5px;">
+            <button type="button" class="widget-chip" data-cm-header="default">Default</button>
+            <button type="button" class="widget-chip" data-cm-header="hidden">Hidden</button>
+            <button type="button" class="widget-chip" data-cm-header="bar">Bar</button>
+            <button type="button" class="widget-chip" data-cm-header="num-cell">Num Cell</button>
+          </div>
+          <div class="dd-row" style="gap:5px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="sel-swatch" data-cm-accent="#e98a75" style="background:#e98a75;" title="Coral accent" aria-label="Coral accent"></button>
+            <button type="button" class="sel-swatch" data-cm-accent="#f59e0b" style="background:#f59e0b;" title="Amber accent" aria-label="Amber accent"></button>
+            <button type="button" class="sel-swatch" data-cm-accent="#3b82f6" style="background:#3b82f6;" title="Blue accent" aria-label="Blue accent"></button>
+            <button type="button" class="sel-swatch" data-cm-accent="#10b981" style="background:#10b981;" title="Emerald accent" aria-label="Emerald accent"></button>
+            <button type="button" class="sel-swatch" data-cm-accent="#8b5cf6" style="background:#8b5cf6;" title="Violet accent" aria-label="Violet accent"></button>
+            <button type="button" class="sel-swatch" data-cm-accent="#2b2f36" style="background:#2b2f36;" title="Ink accent" aria-label="Ink accent"></button>
+            <label class="color-custom-wrap" title="Custom accent colour"><input id="cm-custom-acc-input" type="color" value="#e98a75" aria-label="Custom accent colour" /></label>
+          </div>
+        </div>
+        <div class="widget-sec">
+          <div class="widget-sec-title">Padding &amp; child dividers</div>
+          <div class="widget-chip-row" style="margin-bottom:5px;">
+            <button type="button" class="widget-chip" data-cm-pad="none">None</button>
+            <button type="button" class="widget-chip" data-cm-pad="compact">Compact</button>
+            <button type="button" class="widget-chip" data-cm-pad="normal">Normal</button>
+            <button type="button" class="widget-chip" data-cm-pad="spacious">Spacious</button>
+          </div>
+          <div class="widget-chip-row">
+            <button type="button" class="widget-chip" data-cm-dividers="0">No dividers</button>
+            <button type="button" class="widget-chip" data-cm-dividers="1">Split dividers</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Submenu: Text Color / Highlight / Underline Color (Underneath #sel-color-drawer) -->
+  <div id="sel-color-submenu" class="dd-panel dd-sub sel-under-tray" role="dialog" aria-label="Text color options">
+    <div class="sel-color-tray-row active" data-color-tray="forecolor">
+      <button type="button" class="sel-swatch" data-sel-forecolor="#0f1115" style="background:#0f1115;" title="Ink"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#475569" style="background:#475569;" title="Slate"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#dc2626" style="background:#dc2626;" title="Crimson"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#d97706" style="background:#d97706;" title="Amber"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#059669" style="background:#059669;" title="Emerald"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#2563eb" style="background:#2563eb;" title="Cobalt"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#7c3aed" style="background:#7c3aed;" title="Violet"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#db2777" style="background:#db2777;" title="Rose"></button>
+      <label class="color-custom-wrap" title="Custom text colour"><input id="custom-sel-forecolor-input" type="color" value="#0f1115" aria-label="Custom text colour" /></label>
+    </div>
+    <div class="sel-color-tray-row" data-color-tray="hilite">
+      <button type="button" class="sel-swatch sel-swatch-none" data-sel-hilite-none="1" title="No highlight" aria-label="No highlight"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#fef08a" style="background:#fef08a;" title="Lemon"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#fed7aa" style="background:#fed7aa;" title="Peach"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#bbf7d0" style="background:#bbf7d0;" title="Mint"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#bae6fd" style="background:#bae6fd;" title="Sky"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#fbcfe8" style="background:#fbcfe8;" title="Blush"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#ddd6fe" style="background:#ddd6fe;" title="Lavender"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#e2e8f0" style="background:#e2e8f0;" title="Mist"></button>
+      <label class="color-custom-wrap" title="Custom highlight colour"><input id="custom-sel-hilite-input" type="color" value="#fef08a" aria-label="Custom highlight colour" /></label>
+    </div>
+    <div class="sel-color-tray-row" data-color-tray="underline">
+      <button type="button" class="sel-swatch sel-swatch-none" data-sel-underline-none="1" title="No underline" aria-label="No underline"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#0f1115" style="background:#0f1115;" title="Ink underline"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#dc2626" style="background:#dc2626;" title="Crimson underline"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#d97706" style="background:#d97706;" title="Amber underline"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#059669" style="background:#059669;" title="Emerald underline"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#2563eb" style="background:#2563eb;" title="Cobalt underline"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#7c3aed" style="background:#7c3aed;" title="Violet underline"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#db2777" style="background:#db2777;" title="Rose underline"></button>
+      <label class="color-custom-wrap" title="Custom underline colour"><input id="custom-sel-underline-input" type="color" value="#2563eb" aria-label="Custom underline colour" /></label>
+    </div>
+  </div>
+
+  <!-- Submenu: Bullet Style & Colour (Underneath #sel-list-drawer) -->
+  <div id="bullet-submenu" class="dd-panel dd-sub sel-under-tray" role="dialog" aria-label="Bullet style" style="width:248px;padding:10px 12px;">
+    <div class="list-style-grid" id="bullet-style-grid">
+      <button type="button" class="list-style-opt" data-bullet-style="disc"><span class="ls-glyph">•</span><span>Dot</span></button>
+      <button type="button" class="list-style-opt" data-bullet-style="circle"><span class="ls-glyph">◦</span><span>Ring</span></button>
+      <button type="button" class="list-style-opt" data-bullet-style="square"><span class="ls-glyph">▪</span><span>Square</span></button>
+      <button type="button" class="list-style-opt" data-bullet-style="dash"><span class="ls-glyph">—</span><span>Dash</span></button>
+      <button type="button" class="list-style-opt" data-bullet-style="diamond"><span class="ls-glyph">◆</span><span>Diamond</span></button>
+      <button type="button" class="list-style-opt" data-bullet-style="arrow"><span class="ls-glyph">▸</span><span>Arrow</span></button>
+      <button type="button" class="list-style-opt" data-bullet-style="star"><span class="ls-glyph">★</span><span>Star</span></button>
+      <button type="button" class="list-style-opt" data-bullet-style="plus"><span class="ls-glyph">+</span><span>Plus</span></button>
+    </div>
+    <div class="swatch-grid" style="justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid var(--border-subtle);">
+      <button type="button" class="color-swatch swatch-auto" data-bullet-color="" title="Match text colour"></button>
+      <button type="button" class="color-swatch" data-bullet-color="#0f1115" style="background:#0f1115;" title="Ink"></button>
+      <button type="button" class="color-swatch" data-bullet-color="#dc2626" style="background:#dc2626;" title="Crimson"></button>
+      <button type="button" class="color-swatch" data-bullet-color="#d97706" style="background:#d97706;" title="Amber"></button>
+      <button type="button" class="color-swatch" data-bullet-color="#059669" style="background:#059669;" title="Emerald"></button>
+      <button type="button" class="color-swatch" data-bullet-color="#2563eb" style="background:#2563eb;" title="Cobalt"></button>
+      <button type="button" class="color-swatch" data-bullet-color="#7c3aed" style="background:#7c3aed;" title="Violet"></button>
+      <label class="color-custom-wrap" title="Custom bullet colour"><input id="custom-bullet-color-input" type="color" value="#0f1115" aria-label="Custom bullet colour" /></label>
+    </div>
+  </div>
+
+  <!-- Submenu: Numbering Style & Colour (Underneath #sel-list-drawer) -->
+  <div id="number-submenu" class="dd-panel dd-sub sel-under-tray" role="dialog" aria-label="Numbering style" style="width:248px;padding:10px 12px;">
+    <div class="list-style-grid" id="number-style-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+      <button type="button" class="list-style-opt" data-number-style="decimal"><span class="ls-glyph" style="font-size:12px;">1. 2.</span><span>Decimal</span></button>
+      <button type="button" class="list-style-opt" data-number-style="leading-zero"><span class="ls-glyph" style="font-size:12px;">01.</span><span>Zero</span></button>
+      <button type="button" class="list-style-opt" data-number-style="paren"><span class="ls-glyph" style="font-size:12px;">1) 2)</span><span>Paren</span></button>
+      <button type="button" class="list-style-opt" data-number-style="lower-alpha"><span class="ls-glyph" style="font-size:12px;">a. b.</span><span>a, b</span></button>
+      <button type="button" class="list-style-opt" data-number-style="upper-alpha"><span class="ls-glyph" style="font-size:12px;">A. B.</span><span>A, B</span></button>
+      <button type="button" class="list-style-opt" data-number-style="lower-roman"><span class="ls-glyph" style="font-size:12px;">i. ii.</span><span>Roman</span></button>
+      <button type="button" class="list-style-opt" data-number-style="pastel-slots"><span class="ls-glyph" style="font-size:10px;background:#fff69e;border:1px solid #2b2f36;padding:0 5px;font-weight:700;color:#111;">1.</span><span>Slots</span></button>
+      <button type="button" class="list-style-opt" data-number-style="blush-dotted"><span class="ls-glyph" style="font-size:10px;background:#fad4d2;border-radius:99px;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;color:#4b4e3d;">1</span><span>Blush</span></button>
+      <button type="button" class="list-style-opt" data-number-style="sparkle-dashed"><span class="ls-glyph" style="font-size:10px;font-weight:700;color:#181818;">01✦</span><span>Sparkle</span></button>
+    </div>
+    <div class="swatch-grid" style="justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid var(--border-subtle);">
+      <button type="button" class="color-swatch swatch-auto" data-number-color="" title="Match text colour"></button>
+      <button type="button" class="color-swatch" data-number-color="#0f1115" style="background:#0f1115;" title="Ink"></button>
+      <button type="button" class="color-swatch" data-number-color="#dc2626" style="background:#dc2626;" title="Crimson"></button>
+      <button type="button" class="color-swatch" data-number-color="#d97706" style="background:#d97706;" title="Amber"></button>
+      <button type="button" class="color-swatch" data-number-color="#059669" style="background:#059669;" title="Emerald"></button>
+      <button type="button" class="color-swatch" data-number-color="#2563eb" style="background:#2563eb;" title="Cobalt"></button>
+      <button type="button" class="color-swatch" data-number-color="#7c3aed" style="background:#7c3aed;" title="Violet"></button>
+      <label class="color-custom-wrap" title="Custom number colour"><input id="custom-number-color-input" type="color" value="#0f1115" aria-label="Custom number colour" /></label>
+    </div>
+  </div>
+
+  <!-- Submenu: Block / Container Appearance (Content Toolbar Group 8 — Structural Only) -->
+  <div id="block-appear-submenu" class="dd-panel dd-sub" role="dialog" aria-label="Block or container appearance" style="width:276px;padding:8px 11px;max-height:76vh;overflow-y:auto;">
+    <div class="widget-sec">
+      <div class="widget-sec-title">Background</div>
+      <div class="swatch-grid" style="justify-content:flex-start;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="color-swatch swatch-auto" data-block-bg="" title="Transparent"></button>
+        <button type="button" class="color-swatch" data-block-bg="#ffffff" style="background:#ffffff;border:1px solid #cbd5e1;" title="Pure White"></button>
+        <button type="button" class="color-swatch" data-block-bg="glass" style="background:linear-gradient(135deg,rgba(255,255,255,0.92),rgba(226,232,240,0.55));border:1px solid #cbd5e1;" title="Translucent Glass"></button>
+        <button type="button" class="color-swatch" data-block-bg="#fbfaf5" style="background:#fbfaf5;border:1px solid #d6d3c8;" title="Warm Cream"></button>
+        <button type="button" class="color-swatch" data-block-bg="#f8fafc" style="background:#f8fafc;" title="Mist"></button>
+        <button type="button" class="color-swatch" data-block-bg="#fefce8" style="background:#fefce8;" title="Butter"></button>
+        <button type="button" class="color-swatch" data-block-bg="#f0fdf4" style="background:#f0fdf4;" title="Sage"></button>
+        <button type="button" class="color-swatch" data-block-bg="#eff6ff" style="background:#eff6ff;" title="Sky"></button>
+        <button type="button" class="color-swatch" data-block-bg="#fdf2f8" style="background:#fdf2f8;" title="Rose"></button>
+        <label class="color-swatch" title="Custom background color" style="position:relative;overflow:hidden;cursor:pointer;background:conic-gradient(#f87171,#fbbf24,#34d399,#60a5fa,#a78bfa,#f87171);">
+          <input id="custom-block-bg-input" type="color" value="#ffffff" style="position:absolute;inset:-4px;opacity:0;cursor:pointer;width:200%;height:200%;" aria-label="Custom background color" />
+        </label>
+      </div>
+    </div>
+    <div class="widget-sec">
+      <div class="widget-sec-title">Border</div>
+      <div class="widget-chip-row" style="flex-wrap:wrap;">
+        <button type="button" class="widget-chip" data-block-border="none">None</button>
+        <button type="button" class="widget-chip" data-block-border="subtle">Subtle</button>
+        <button type="button" class="widget-chip" data-block-border="ink">Ink</button>
+        <button type="button" class="widget-chip" data-block-border="solid">Solid</button>
+        <button type="button" class="widget-chip" data-block-border="dashed">Dashed</button>
+      </div>
+      <div class="swatch-grid" style="margin-top:6px;gap:5px;justify-content:flex-start;">
+        <button type="button" class="color-swatch swatch-auto" data-block-border-color="" title="Default border ink"></button>
+        <button type="button" class="color-swatch" data-block-border-color="#2b2f36" style="background:#2b2f36;" title="Charcoal ink"></button>
+        <button type="button" class="color-swatch" data-block-border-color="#64748b" style="background:#64748b;" title="Slate"></button>
+        <button type="button" class="color-swatch" data-block-border-color="#e98a75" style="background:#e98a75;" title="Coral"></button>
+        <button type="button" class="color-swatch" data-block-border-color="#3b6cb7" style="background:#3b6cb7;" title="Cobalt"></button>
+        <button type="button" class="color-swatch" data-block-border-color="#ffffff" style="background:#ffffff;border:1px solid #cbd5e1;" title="White"></button>
+        <label class="color-swatch" title="Custom border color" style="position:relative;overflow:hidden;cursor:pointer;background:conic-gradient(#f87171,#fbbf24,#34d399,#60a5fa,#a78bfa,#f87171);">
+          <input id="custom-block-border-color-input" type="color" value="#2b2f36" style="position:absolute;inset:-4px;opacity:0;cursor:pointer;width:200%;height:200%;" aria-label="Custom border color" />
+        </label>
+      </div>
+    </div>
+    <div class="widget-sec">
+      <div class="widget-sec-title">Corners</div>
+      <div class="widget-chip-row">
+        <button type="button" class="widget-chip" data-block-radius="sharp">Sharp</button>
+        <button type="button" class="widget-chip" data-block-radius="soft">Soft</button>
+        <button type="button" class="widget-chip" data-block-radius="round">Round</button>
+        <button type="button" class="widget-chip" data-block-radius="pill">Pill</button>
+      </div>
+    </div>
+    <div class="widget-sec" id="block-appear-pattern-sec">
+      <div class="widget-sec-title">Paper pattern</div>
+      <div class="widget-chip-row">
+        <button type="button" class="widget-chip" data-block-pattern="none">Plain</button>
+        <button type="button" class="widget-chip" data-block-pattern="dotgrid">Dot Grid</button>
+        <button type="button" class="widget-chip" data-block-pattern="graph">Graph</button>
+        <button type="button" class="widget-chip" data-block-pattern="ruled">Ruled</button>
+      </div>
+    </div>
+    <div class="widget-sec" id="block-appear-overflow-sec" style="display:none;">
+      <div class="widget-sec-title">Text box height</div>
+      <div class="widget-chip-row">
+        <button type="button" class="widget-chip" data-block-overflow="grow">Grow</button>
+        <button type="button" class="widget-chip" data-block-overflow="scroll">Scroll</button>
+      </div>
+    </div>
+    <div id="block-appear-ctr-sec">
+      <div class="widget-sec">
+        <div class="widget-sec-title">Container header</div>
+        <div class="widget-chip-row">
+          <button type="button" class="widget-chip" data-container-header="default">Default</button>
+          <button type="button" class="widget-chip" data-container-header="hidden">Hidden</button>
+          <button type="button" class="widget-chip" data-container-header="bar">Bar</button>
+          <button type="button" class="widget-chip" data-container-header="num-cell">Numbered</button>
+        </div>
+        <div class="swatch-grid" style="margin-top:6px;gap:5px;justify-content:flex-start;">
+          <button type="button" class="color-swatch" data-container-accent="#e98a75" style="background:#e98a75;" title="Coral accent"></button>
+          <button type="button" class="color-swatch" data-container-accent="#2b2f36" style="background:#2b2f36;" title="Ink accent"></button>
+          <button type="button" class="color-swatch" data-container-accent="#3b6cb7" style="background:#3b6cb7;" title="Cobalt accent"></button>
+          <button type="button" class="color-swatch" data-container-accent="#5c9b8a" style="background:#5c9b8a;" title="Sage accent"></button>
+          <button type="button" class="color-swatch" data-container-accent="#7c3aed" style="background:#7c3aed;" title="Violet accent"></button>
+          <label class="color-swatch" title="Custom badge/header accent" style="position:relative;overflow:hidden;cursor:pointer;background:conic-gradient(#f87171,#fbbf24,#34d399,#60a5fa,#a78bfa,#f87171);">
+            <input id="custom-ctr-accent-input" type="color" value="#e98a75" style="position:absolute;inset:-4px;opacity:0;cursor:pointer;width:200%;height:200%;" aria-label="Custom container accent" />
+          </label>
+        </div>
+      </div>
+      <div class="widget-sec" id="block-appear-pad-sec">
+        <div class="widget-sec-title">Container padding</div>
+        <div class="widget-chip-row">
+          <button type="button" class="widget-chip" data-container-pad="none">Flush</button>
+          <button type="button" class="widget-chip" data-container-pad="compact">Compact</button>
+          <button type="button" class="widget-chip" data-container-pad="normal">Normal</button>
+          <button type="button" class="widget-chip" data-container-pad="spacious">Spacious</button>
+        </div>
+      </div>
+      <div class="widget-sec">
+        <div class="widget-sec-title">Child dividers</div>
+        <div class="widget-chip-row">
+          <button type="button" class="widget-chip" data-container-dividers="0">Spaced</button>
+          <button type="button" class="widget-chip" data-container-dividers="1">Split Grid</button>
+        </div>
+      </div>
+      <div class="widget-sec">
+        <div class="widget-sec-title">Layout &amp; lock</div>
+        <div class="widget-chip-row">
+          <button type="button" class="widget-chip" data-container-add-item="1">+ Add Item</button>
+          <button type="button" class="widget-chip" data-container-lock="0">🔓 Unlocked</button>
+          <button type="button" class="widget-chip" data-container-lock="1">🔒 Locked</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Submenu: Shared Content Toolbar More Actions -->
+  <div id="sel-more-menu" class="dd-panel dd-sub sel-more-panel" role="menu" aria-label="More content actions">
+    <button type="button" class="ctx-btn" data-sel-more="indent">Indent <span>⌘→</span></button>
+    <button type="button" class="ctx-btn" data-sel-more="outdent">Outdent <span>⌘←</span></button>
+    <div class="ctx-sep"></div>
+    <button type="button" class="ctx-btn" data-sel-more="duplicate">Duplicate</button>
+    <button type="button" class="ctx-btn" data-sel-more="toggle-lock" id="sel-more-lock-btn" style="display:none;">Lock layout</button>
+    <button type="button" class="ctx-btn" data-sel-more="toggle-collapse" id="sel-more-collapse-btn" style="display:none;">Collapse / expand</button>
+    <button type="button" class="ctx-btn" data-sel-more="wrap" id="sel-more-wrap-btn">Wrap in container</button>
+    <div class="ctx-sep"></div>
+    <button type="button" class="ctx-btn danger" data-sel-more="delete">Delete item</button>
+  </div>
+
+  <!-- 1. Quick Font Dropdown (Search + Browse/Library icons at top, Favourites -> Recents -> All A–Z) -->
+  <div id="font-dropdown" role="listbox" aria-label="Choose font family">
+    <div class="font-dd-head">
+      <div class="font-dd-search-wrap">
+        <svg class="font-dd-search-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.2" cy="7.2" r="4.5"/><path d="m10.7 10.7 3.1 3.1"/></svg>
+        <input id="font-dd-search" class="font-dd-search" type="text" placeholder="Search fonts…" autocomplete="off" spellcheck="false" aria-label="Search fonts" />
+        <button type="button" id="font-dd-search-clear" class="font-dd-search-clear" title="Clear search" aria-label="Clear search">
+          <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m3.5 3.5 7 7M10.5 3.5l-7 7"/></svg>
+        </button>
+      </div>
+      <div class="font-dd-head-actions">
+        <button type="button" id="font-dd-open-browser" class="font-dd-head-btn" title="Browse all fonts" aria-label="Browse all fonts">
+          <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="2.8" width="5" height="5" rx="1.2"/><rect x="10.2" y="2.8" width="5" height="5" rx="1.2"/><rect x="2.8" y="10.2" width="5" height="5" rx="1.2"/><rect x="10.2" y="10.2" width="5" height="5" rx="1.2"/></svg>
+        </button>
+        <button type="button" id="font-dd-open-library" class="font-dd-head-btn" title="Font Library" aria-label="Font Library">
+          <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.2a1.4 1.4 0 0 1 1.4-1.4h3.2l1.4 1.6h5.6a1.4 1.4 0 0 1 1.4 1.4v6.4a1.4 1.4 0 0 1-1.4 1.4H3.9a1.4 1.4 0 0 1-1.4-1.4V5.2Z"/></svg>
+        </button>
+      </div>
+    </div>
+    <div id="font-dropdown-list" class="font-dd-list"></div>
+  </div>
+
+  <!-- Bookmark Chooser Popover (Save to Unsorted or Choose folders...) -->
+  <div id="font-bookmark-popover" role="dialog" aria-label="Bookmark font">
+    <div class="fbm-head">
+      <span id="fbm-font-title" class="fbm-title">Bookmark font</span>
+      <button type="button" id="fbm-close-btn" class="font-icon-btn sm" aria-label="Close" title="Close">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg>
+      </button>
+    </div>
+    <div id="fbm-saved-wrap"></div>
+    <button type="button" id="fbm-unsorted-btn" class="fbm-btn">
+      <span class="fbm-btn-left">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 3.2h9a1 1 0 0 1 1 1v10.8l-5.5-3.4-5.5 3.4V4.2a1 1 0 0 1 1-1Z"/></svg>
+        <span id="fbm-unsorted-label">Save to Unsorted</span>
+      </span>
+      <span id="fbm-unsorted-state" style="font-size:11px;"></span>
+    </button>
+    <button type="button" id="fbm-choose-folders-btn" class="fbm-btn">
+      <span class="fbm-btn-left">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.2a1.4 1.4 0 0 1 1.4-1.4h3.2l1.4 1.6h5.6a1.4 1.4 0 0 1 1.4 1.4v6.4a1.4 1.4 0 0 1-1.4 1.4H3.9a1.4 1.4 0 0 1-1.4-1.4V5.2Z"/></svg>
+        <span>Choose folders…</span>
+      </span>
+      <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m5 3 4 4-4 4"/></svg>
+    </button>
+  </div>
+
+  <!-- 2. Font Browser Draggable & Resizable Popup -->
+  <div id="font-browser-popup" class="font-window" role="dialog" aria-label="Font Browser">
+    <div class="font-win-head" data-win-drag="font-browser-popup">
+      <div class="font-win-title-wrap">
+        <span class="font-win-title">Font Browser</span>
+        <span id="fb-count-badge" class="font-count-badge"></span>
+      </div>
+      <div class="font-win-head-actions">
+        <button type="button" id="fb-open-library-btn" class="font-icon-btn" aria-label="Open Font Library" title="Font Library">
+          <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.2a1.4 1.4 0 0 1 1.4-1.4h3.2l1.4 1.6h5.6a1.4 1.4 0 0 1 1.4 1.4v6.4a1.4 1.4 0 0 1-1.4 1.4H3.9a1.4 1.4 0 0 1-1.4-1.4V5.2Z"/></svg>
+        </button>
+        <button type="button" id="btn-close-font-browser" class="font-icon-btn" aria-label="Close Font Browser" title="Close">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="fb-controls">
+      <div class="fb-input-row">
+        <div class="font-search-wrap">
+          <svg class="font-search-ico" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5"/><path d="m12 12 3.5 3.5"/></svg>
+          <input id="fb-search-input" class="font-search" type="search" placeholder="Search fonts or styles…" aria-label="Search Font Browser" />
+          <button type="button" id="fb-toggle-sample-btn" class="fb-sample-toggle-btn" aria-label="Toggle custom preview text" title="Custom preview text">Aa</button>
+        </div>
+      </div>
+      <div id="fb-sample-row" class="fb-sample-row">
+        <div class="fb-sample-wrap">
+          <svg class="font-search-ico" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h10M9 4.5v9.5M6.5 14h5"/></svg>
+          <input id="fb-sample-input" class="fb-sample-input" type="text" value="Design with clarity and rhythm" placeholder="Type preview text…" aria-label="Sample text" />
+        </div>
+      </div>
+      <div class="font-cats" id="fb-cats" role="tablist" aria-label="Font style categories">
+        <button type="button" class="font-cat-btn active" data-fb-cat="all">All</button>
+        <button type="button" class="font-cat-btn" data-fb-cat="modern">Modern</button>
+        <button type="button" class="font-cat-btn" data-fb-cat="classic">Classic</button>
+        <button type="button" class="font-cat-btn" data-fb-cat="elegant">Elegant</button>
+        <button type="button" class="font-cat-btn" data-fb-cat="handwritten">Handwritten</button>
+        <button type="button" class="font-cat-btn" data-fb-cat="script">Script</button>
+        <button type="button" class="font-cat-btn" data-fb-cat="bold">Bold</button>
+        <button type="button" class="font-cat-btn" data-fb-cat="playful">Playful</button>
+        <button type="button" class="font-cat-btn" data-fb-cat="retro">Retro</button>
+        <button type="button" class="font-cat-btn" data-fb-cat="mono">Mono</button>
+      </div>
+    </div>
+    <div id="fb-list" class="fb-list"></div>
+    <div class="font-win-resize" data-win-resize="font-browser-popup" title="Drag to resize">
+      <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M10 4 4 10M10 8 8 10"/></svg>
+    </div>
+  </div>
+
+  <!-- 3. Font Library Draggable & Resizable Popup -->
+  <div id="font-library-popup" class="font-window" role="dialog" aria-label="Font Library" tabindex="-1">
+    <div class="font-win-head" data-win-drag="font-library-popup">
+      <div class="font-win-title-wrap">
+        <span id="fl-win-title" class="font-win-title">Font Library</span>
+        <span id="fl-count-badge" class="font-count-badge"></span>
+      </div>
+      <div class="font-win-head-actions">
+        <button type="button" id="fl-open-browser-btn" class="font-icon-btn" aria-label="Open Font Browser" title="Font Browser">
+          <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5"/><path d="m12 12 3.5 3.5"/><path d="M6.4 9.5 8 5.6l1.6 3.9M6.9 8.5h2.2"/></svg>
+        </button>
+        <button type="button" id="btn-close-font-library" class="font-icon-btn" aria-label="Close Font Library" title="Close">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg>
+        </button>
+      </div>
+    </div>
+    <div id="fl-bookmark-banner" class="fl-bookmark-banner">
+      <span id="fl-bm-banner-text">Choose folders for <strong>Font</strong></span>
+      <button type="button" id="fl-bm-unsorted-toggle" class="fl-bm-toggle">Unsorted</button>
+    </div>
+    <div id="fl-breadcrumbs" class="fl-breadcrumbs" aria-label="Folder path"></div>
+    <div class="fl-toolbar">
+      <div class="font-search-wrap">
+        <svg class="font-search-ico" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5"/><path d="m12 12 3.5 3.5"/></svg>
+        <input id="fl-search-input" class="font-search" type="search" placeholder="Search folder…" aria-label="Search Font Library" />
+      </div>
+      <div class="fl-tb-actions">
+        <button type="button" id="fl-btn-new-folder" class="font-icon-btn" aria-label="New folder" title="New folder">
+          <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.2a1.4 1.4 0 0 1 1.4-1.4h3.2l1.4 1.6h5.6a1.4 1.4 0 0 1 1.4 1.4v6.4a1.4 1.4 0 0 1-1.4 1.4H3.9a1.4 1.4 0 0 1-1.4-1.4V5.2Z"/><path d="M9 8v4M7 10h4"/></svg>
+        </button>
+        <button type="button" id="fl-btn-select-mode" class="font-icon-btn" aria-label="Select items" title="Select items">
+          <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="12" height="12" rx="3"/><path d="m6.4 9.2 1.8 1.9 3.6-4"/></svg>
+        </button>
+        <span class="fl-tb-sep" id="fl-tb-sep"></span>
+        <button type="button" id="fl-btn-undo" class="font-icon-btn" title="Undo (⌘Z)" aria-label="Undo Library change">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 6 4 9.5 7.5 13M4.8 9.5h7a4 4 0 0 1 0 8h-1.8"/></svg>
+        </button>
+        <button type="button" id="fl-btn-redo" class="font-icon-btn" title="Redo (⌘⇧Z)" aria-label="Redo Library change">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 6 16 9.5 12.5 13M15.2 9.5h-7a4 4 0 0 0 0 8h1.8"/></svg>
+        </button>
+        <button type="button" id="fl-btn-bin" class="font-icon-btn bin-btn" title="Remove selected or drop here" aria-label="Remove">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.8h12M7.5 5.8V4.2a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1.6M5.8 5.8l.8 10.2a1.2 1.2 0 0 0 1.2 1.1h4.4a1.2 1.2 0 0 0 1.2-1.1l.8-10.2"/></svg>
+        </button>
+      </div>
+    </div>
+    <div id="fl-sel-bar" class="fl-sel-bar">
+      <span id="fl-sel-count">0 selected</span>
+      <div class="fl-sel-bar-actions">
+        <button type="button" id="fl-sel-all-btn" class="fl-tb-btn" style="height:26px;font-size:11.5px;">All</button>
+        <button type="button" id="fl-sel-remove-btn" class="fl-tb-btn" style="height:26px;font-size:11.5px;color:#dc2626;background:#fef2f2;">Remove</button>
+        <button type="button" id="fl-sel-clear-btn" class="fl-tb-btn" style="height:26px;font-size:11.5px;">Done</button>
+      </div>
+    </div>
+    <div id="fl-grid-wrap" class="fl-grid-wrap">
+      <div id="fl-grid" class="fl-grid"></div>
+    </div>
+    <div id="fl-bookmark-footer" class="fl-bookmark-footer">
+      <div id="fl-bm-chips" class="fl-bm-chips"></div>
+      <div class="fl-bm-foot-row">
+        <button type="button" id="fl-bm-save-here-btn" class="fl-tb-btn" style="display:none;">Save in this folder</button>
+        <div class="fl-bm-actions" style="margin-left:auto;">
+          <button type="button" id="fl-bm-cancel-btn" class="fl-tb-btn">Cancel</button>
+          <button type="button" id="fl-bm-confirm-btn" class="fl-btn-primary">Save</button>
+        </div>
+      </div>
+    </div>
+    <div class="font-win-resize" data-win-resize="font-library-popup" title="Drag to resize">
+      <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M10 4 4 10M10 8 8 10"/></svg>
+    </div>
+  </div>
+
+  <!-- Font Library Right-Click Context Menu -->
+  <div id="font-lib-ctx-menu" role="menu" aria-label="Font Library item actions"></div>
+
+  <!-- Font Library Drag Ghost -->
+  <div id="font-drag-ghost" aria-hidden="true"></div>
+
+  <!-- Sub-Dropdown: Checkbox Styles, Effects & Accent Color (Underneath #sel-list-drawer) -->
+  <div id="check-submenu" class="dd-panel dd-sub sel-under-tray" role="dialog" aria-label="Checkbox style" style="width:292px;padding:10px 12px;">
+    <div class="check-grid" id="check-style-grid">
+      <button type="button" class="check-opt" data-check-style="square" title="Rounded square"><span class="check-ico"></span><span>Square</span></button>
+      <button type="button" class="check-opt" data-check-style="circle" title="Filled circle"><span class="check-ico"></span><span>Circle</span></button>
+      <button type="button" class="check-opt" data-check-style="sharp" title="Sharp square"><span class="check-ico"></span><span>Sharp</span></button>
+      <button type="button" class="check-opt" data-check-style="squircle" title="Soft squircle"><span class="check-ico"></span><span>Soft</span></button>
+      <button type="button" class="check-opt" data-check-style="square-open" title="Open corner box with bold tick"><span class="check-ico"></span><span>Open</span></button>
+      <button type="button" class="check-opt" data-check-style="circle-open" title="Open arc circle with bold tick"><span class="check-ico"></span><span>Arc</span></button>
+      <button type="button" class="check-opt" data-check-style="brush" title="Calligraphic brush tick"><span class="check-ico"></span><span>Brush</span></button>
+      <button type="button" class="check-opt" data-check-style="diamond" title="Editorial diamond"><span class="check-ico"></span><span>Diamond</span></button>
+      <button type="button" class="check-opt" data-check-style="outline-check" title="Hollow square with tick"><span class="check-ico"></span><span>Line</span></button>
+      <button type="button" class="check-opt" data-check-style="circle-outline" title="Hollow circle with tick"><span class="check-ico"></span><span>Ring</span></button>
+      <button type="button" class="check-opt" data-check-style="square-x" title="Square with cross mark"><span class="check-ico"></span><span>Box X</span></button>
+      <button type="button" class="check-opt" data-check-style="circle-x" title="Circle with cross mark"><span class="check-ico"></span><span>Ring X</span></button>
+      <button type="button" class="check-opt" data-check-style="dotted-check" title="Square checkbox with dotted rule"><span class="check-ico"></span><span>Dotted</span></button>
+    </div>
+    <div class="check-effect-row" id="check-effect-row">
+      <button type="button" class="check-effect-opt" data-check-effect="none" title="No effect"><span class="check-ico"></span><span>Plain</span></button>
+      <button type="button" class="check-effect-opt" data-check-effect="offset" title="Hard offset shadow"><span class="check-ico"></span><span>Shadow</span></button>
+      <button type="button" class="check-effect-opt" data-check-effect="soft" title="Soft floating shadow"><span class="check-ico"></span><span>Soft</span></button>
+      <button type="button" class="check-effect-opt" data-check-effect="double" title="Offset double outline"><span class="check-ico"></span><span>Double</span></button>
+      <button type="button" class="check-effect-opt" data-check-effect="dashed" title="Stitched dashed rim"><span class="check-ico"></span><span>Dashed</span></button>
+    </div>
+    <div class="swatch-grid" style="justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid #eef0f4;">
+      <button type="button" class="color-swatch swatch-auto" data-check-color="" title="Match text color"></button>
+      <button type="button" class="color-swatch" data-check-color="#0f1115" style="background:#0f1115;" title="Crisp ink"></button>
+      <button type="button" class="color-swatch" data-check-color="#16a34a" style="background:#16a34a;" title="Leaf green"></button>
+      <button type="button" class="color-swatch" data-check-color="#dc2626" style="background:#dc2626;" title="Crimson"></button>
+      <button type="button" class="color-swatch" data-check-color="#d97706" style="background:#d97706;" title="Amber"></button>
+      <button type="button" class="color-swatch" data-check-color="#2563eb" style="background:#2563eb;" title="Cobalt"></button>
+      <button type="button" class="color-swatch" data-check-color="#7c3aed" style="background:#7c3aed;" title="Violet"></button>
+      <button type="button" class="color-swatch" data-check-color="#db2777" style="background:#db2777;" title="Rose"></button>
+      <label class="color-custom-wrap" title="Custom check color"><input id="custom-check-color-input" type="color" value="#16a34a" aria-label="Custom check color" /></label>
+    </div>
+  </div>
+
+  <!-- Horizontal Unfolding Capsule: Connector Lines -->
+  <div id="line-menu" class="dd-panel dd-pill" role="toolbar" aria-label="Connector line formatting">
+    <button id="btn-curve-trigger" type="button" class="tb-btn icon-only" data-sub-dd="curve-submenu" aria-expanded="false" aria-label="Line shape" data-tip="Line shape">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 13.5C8 13.5 10 4.5 15 4.5"/></svg>
+    </button>
+    <button id="btn-pattern-trigger" type="button" class="tb-btn icon-only" data-sub-dd="pattern-submenu" aria-expanded="false" aria-label="Line type" data-tip="Line type">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 9h12" stroke-linecap="round"/></svg>
+    </button>
+    <button id="btn-arrow-trigger" type="button" class="tb-btn icon-only" data-sub-dd="arrow-submenu" aria-expanded="false" aria-label="Line ending" data-tip="Line ending">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h11M11 5.5 14.8 9 11 12.5"/></svg>
+    </button>
+    <div class="divider"></div>
+    <div class="tb-group">
+      <button id="btn-width-down" class="tb-btn icon-only sm" aria-label="Thinner line" data-tip="Thinner">−</button>
+      <span id="readout-width" class="num-readout">2px</span>
+      <button id="btn-width-up" class="tb-btn icon-only sm" aria-label="Thicker line" data-tip="Thicker">+</button>
+    </div>
+    <div class="divider"></div>
+    <button id="btn-line-color-trigger" type="button" class="tb-btn icon-only" data-sub-dd="line-color-submenu" aria-expanded="false" aria-label="Line color" data-tip="Line color">
+      <span id="line-color-dot" class="swatch-dot-ind" style="background:#141414;"></span>
+    </button>
+    <div class="divider" data-scope-divider="1"></div>
+    <button type="button" class="scope-cycle-btn" data-cycle-scope="1" title="Switch scope">Card</button>
+  </div>
+
+  <!-- Cascading Capsule: Line Shape Choices -->
+  <div id="curve-submenu" class="dd-panel dd-pill dd-sub" role="menu" aria-label="Line shapes">
+    <button class="tb-btn icon-only" data-curve="curved" aria-label="Curved lines" data-tip="Curved">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 13.5C8 13.5 10 4.5 15 4.5"/></svg>
+    </button>
+    <button class="tb-btn icon-only" data-curve="straight" aria-label="Straight lines" data-tip="Straight">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 13.5 14.5 4.5"/></svg>
+    </button>
+    <button class="tb-btn icon-only" data-curve="elbow" aria-label="Elbow lines" data-tip="Elbow">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13.5h6V4.5h6"/></svg>
+    </button>
+    <button class="tb-btn icon-only" data-curve="wave" aria-label="Wave lines" data-tip="Wave">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M2.5 10.5C5 4.5 7 14 9.5 9s4.5-4.5 6 0"/></svg>
+    </button>
+    <button class="tb-btn icon-only" data-curve="loop" aria-label="Curly loop lines" data-tip="Curly loop">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="M2.5 11.5C6.5 11.5 11 10.5 10.6 7.4C10.3 5.2 7.4 5.4 7.5 7.7C7.6 10.2 11.5 10.8 15.5 6.8"/></svg>
+    </button>
+  </div>
+
+  <!-- Cascading Capsule: Line Type / Pattern Choices -->
+  <div id="pattern-submenu" class="dd-panel dd-pill dd-sub" role="menu" aria-label="Line types">
+    <button class="tb-btn icon-only" data-pattern="solid" aria-label="Solid line" data-tip="Solid">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 9h12" stroke-linecap="round"/></svg>
+    </button>
+    <button class="tb-btn icon-only" data-pattern="dashed" aria-label="Dashed line" data-tip="Dashed">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 9h3.2M7.8 9h2.8M12.2 9H15" stroke-linecap="round"/></svg>
+    </button>
+    <button class="tb-btn icon-only" data-pattern="dotted" aria-label="Dotted line" data-tip="Dotted">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3.5 9h.1M7.2 9h.1M10.8 9h.1M14.5 9h.1" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+
+  <!-- Cascading Capsule: Line Ending / Arrowhead Choices -->
+  <div id="arrow-submenu" class="dd-panel dd-pill dd-sub" role="menu" aria-label="Line endings">
+    <button class="tb-btn icon-only" data-arrow="none" aria-label="Plain end" data-tip="Plain">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 9h12" stroke-linecap="round"/></svg>
+    </button>
+    <button class="tb-btn icon-only" data-arrow="arrow" aria-label="Filled arrow" data-tip="Arrow">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 9h8.5"/><polygon points="15.5,9 10.5,5.8 10.5,12.2" fill="currentColor" stroke="none"/></svg>
+    </button>
+    <button class="tb-btn icon-only" data-arrow="open-arrow" aria-label="Open sketch arrow" data-tip="Open arrow">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h11.5M10.8 5.4 14.8 9l-4 3.6"/></svg>
+    </button>
+    <button class="tb-btn icon-only" data-arrow="dot" aria-label="Pin dot end" data-tip="Pin dot">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 9h9"/><circle cx="13.4" cy="9" r="2.3" fill="currentColor" stroke="none"/></svg>
+    </button>
+  </div>
+
+  <!-- Cascading Capsule: Line Color Choices -->
+  <div id="line-color-submenu" class="dd-panel dd-pill dd-sub" role="menu" aria-label="Line colors" style="gap:6px;padding:7px 11px;">
+    <button type="button" class="color-swatch swatch-auto" data-line-color="" title="Default line color"></button>
+    <button type="button" class="color-swatch" data-line-color="#111111" style="background:#111111;" title="Ink black"></button>
+    <button type="button" class="color-swatch" data-line-color="#64748b" style="background:#64748b;" title="Slate"></button>
+    <button type="button" class="color-swatch" data-line-color="#dc2626" style="background:#dc2626;" title="Crimson"></button>
+    <button type="button" class="color-swatch" data-line-color="#d97706" style="background:#d97706;" title="Amber"></button>
+    <button type="button" class="color-swatch" data-line-color="#059669" style="background:#059669;" title="Emerald"></button>
+    <button type="button" class="color-swatch" data-line-color="#2563eb" style="background:#2563eb;" title="Cobalt"></button>
+    <button type="button" class="color-swatch" data-line-color="#7c3aed" style="background:#7c3aed;" title="Violet"></button>
+    <button type="button" class="color-swatch" data-line-color="#e5e7eb" style="background:#e5e7eb;" title="Chalk white"></button>
+    <label class="color-custom-wrap" title="Custom line color"><input id="custom-line-color-input" type="color" value="#111111" aria-label="Custom line color" /></label>
+  </div>
+
+  <!-- Horizontal Unfolding Capsule: Card Style -->
+  <div id="card-menu" class="dd-panel dd-pill" role="toolbar" aria-label="Card style">
+    <button id="btn-fill-trigger" type="button" class="tb-btn icon-only" data-sub-dd="fill-submenu" aria-expanded="false" aria-label="Card fill color" data-tip="Fill">
+      <span id="fill-trigger-dot" class="swatch-dot-ind" style="background:#ffffff;"></span>
+    </button>
+    <button id="btn-outline-trigger" type="button" class="tb-btn icon-only" data-sub-dd="outline-submenu" aria-expanded="false" aria-label="Card outline" data-tip="Outline">
+      <span id="outline-trigger-ring" class="outline-ring-ind" style="border-color:#0f1115;"></span>
+    </button>
+    <button id="btn-shape-trigger" type="button" class="tb-btn icon-only" data-sub-dd="shape-submenu" aria-expanded="false" aria-label="Card shape" data-tip="Shape">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4.5" width="14" height="11" rx="3"/></svg>
+    </button>
+    <button id="btn-shadow-trigger" type="button" class="tb-btn icon-only" data-sub-dd="shadow-submenu" data-map-only-fx="1" aria-expanded="false" aria-label="Card effects" data-tip="Effects">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="11.5" height="9.5" rx="2"/><path id="shadow-trigger-offset" d="M6.2 15.8h8.6a1.8 1.8 0 0 0 1.8-1.8V6.8" stroke-width="2.2"/></svg>
+    </button>
+    <button id="btn-widget-trigger" type="button" class="tb-btn icon-only" data-sub-dd="widget-submenu" aria-expanded="false" aria-label="Card widgets" data-tip="Widgets">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="3"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><path d="M11 14h6M14 11v6"/></svg>
+    </button>
+    <div class="divider" data-scope-divider="1"></div>
+    <button type="button" class="scope-cycle-btn" data-cycle-scope="1" title="Switch scope">Card</button>
+  </div>
+
+  <!-- Cascading Capsule: Fill Swatches -->
+  <div id="fill-submenu" class="dd-panel dd-pill dd-sub" role="menu" aria-label="Fill colors" style="gap:6px;padding:7px 11px;">
+    <button type="button" class="color-swatch" data-fill="#ffffff" style="background:#ffffff;" title="Pure white"></button>
+    <button type="button" class="color-swatch" data-fill="#faf8f3" style="background:#faf8f3;" title="Warm paper"></button>
+    <button type="button" class="color-swatch" data-fill="#f1f3f6" style="background:#f1f3f6;" title="Soft fog"></button>
+    <button type="button" class="color-swatch" data-fill="#fef2f2" style="background:#fef2f2;" title="Blush"></button>
+    <button type="button" class="color-swatch" data-fill="#fde047" style="background:#fde047;" title="Editorial yellow"></button>
+    <button type="button" class="color-swatch" data-fill="#bef264" style="background:#bef264;" title="Graphic lime"></button>
+    <button type="button" class="color-swatch" data-fill="#f0fdf4" style="background:#f0fdf4;" title="Sage mist"></button>
+    <button type="button" class="color-swatch" data-fill="#eff6ff" style="background:#eff6ff;" title="Sky tint"></button>
+    <button type="button" class="color-swatch" data-fill="#f5f3ff" style="background:#f5f3ff;" title="Lavender"></button>
+    <button type="button" class="color-swatch" data-fill="#111111" style="background:#111111;" title="Ink black"></button>
+    <label class="color-custom-wrap" title="Custom fill color"><input id="custom-fill-input" type="color" value="#ffffff" aria-label="Custom fill color" /></label>
+  </div>
+
+  <!-- Cascading Capsule: Outline Color, Style & Weight -->
+  <div id="outline-submenu" class="dd-panel dd-sub" role="dialog" aria-label="Card outline options" style="width:274px;padding:10px 12px;">
+    <div class="swatch-grid" style="margin-bottom:9px;">
+      <button type="button" class="color-swatch" data-border-color="#d4d8e0" style="background:#d4d8e0;" title="Default gray"></button>
+      <button type="button" class="color-swatch" data-border-color="#0f1115" style="background:#0f1115;" title="Crisp black"></button>
+      <button type="button" class="color-swatch" data-border-color="#64748b" style="background:#64748b;" title="Slate"></button>
+      <button type="button" class="color-swatch" data-border-color="#dc2626" style="background:#dc2626;" title="Crimson"></button>
+      <button type="button" class="color-swatch" data-border-color="#d97706" style="background:#d97706;" title="Amber"></button>
+      <button type="button" class="color-swatch" data-border-color="#059669" style="background:#059669;" title="Emerald"></button>
+      <button type="button" class="color-swatch" data-border-color="#2563eb" style="background:#2563eb;" title="Cobalt"></button>
+      <button type="button" class="color-swatch" data-border-color="#7c3aed" style="background:#7c3aed;" title="Violet"></button>
+      <label class="color-custom-wrap" title="Custom outline color"><input id="custom-border-input" type="color" value="#0f1115" aria-label="Custom outline color" /></label>
+    </div>
+    <div class="dd-row" style="justify-content:space-between;margin-bottom:7px;">
+      <button class="tb-btn icon-only sm" style="flex:1;" data-border-style="solid" aria-label="Solid outline" data-tip="Solid">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 9h12" stroke-linecap="round"/></svg>
+      </button>
+      <button class="tb-btn icon-only sm" style="flex:1;" data-border-style="dashed" aria-label="Dashed outline" data-tip="Dashed">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 9h3.2M7.8 9h2.8M12.2 9H15" stroke-linecap="round"/></svg>
+      </button>
+      <button class="tb-btn icon-only sm" style="flex:1;" data-border-style="dotted" aria-label="Dotted outline" data-tip="Dotted">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3.5 9h.1M7.2 9h.1M10.8 9h.1M14.5 9h.1" stroke-linecap="round"/></svg>
+      </button>
+      <button class="tb-btn icon-only sm" style="flex:1;" data-border-style="none" aria-label="No outline" data-tip="None">
+        <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="9" cy="9" r="5.5"/><path d="M5.2 12.8 12.8 5.2"/></svg>
+      </button>
+    </div>
+    <div class="dd-row" style="justify-content:space-between;">
+      <button class="tb-btn" style="flex:1;height:26px;font-size:11px;justify-content:center;border-radius:999px;" data-border-width="1">1px</button>
+      <button class="tb-btn" style="flex:1;height:26px;font-size:11px;justify-content:center;border-radius:999px;" data-border-width="2">2px</button>
+      <button class="tb-btn" style="flex:1;height:26px;font-size:11px;justify-content:center;border-radius:999px;" data-border-width="3">3px</button>
+    </div>
+  </div>
+
+  <!-- Cascading Capsule: Pure Card & Cloud Shapes (24 curated shapes) -->
+  <div id="shape-submenu" class="dd-panel dd-sub" role="menu" aria-label="Card shapes" style="width:292px;padding:10px 12px;">
+    <div class="shape-grid" style="grid-template-columns:repeat(4, minmax(0, 1fr));gap:5px;max-height:290px;overflow-y:auto;padding-right:2px;">
+      <button type="button" class="shape-opt" data-shape="rounded"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="22" height="14" rx="4"/></svg><span>Round</span></button>
+      <button type="button" class="shape-opt" data-shape="sharp"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="22" height="14"/></svg><span>Sharp</span></button>
+      <button type="button" class="shape-opt" data-shape="pill"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="22" height="14" rx="7"/></svg><span>Pill</span></button>
+      <button type="button" class="shape-opt" data-shape="oval"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="14" cy="10" rx="11" ry="7"/></svg><span>Oval</span></button>
+      <button type="button" class="shape-opt" data-shape="notched"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.6"><polygon points="7,3 21,3 25,7 25,13 21,17 7,17 3,13 3,7"/></svg><span>Cut</span></button>
+      <button type="button" class="shape-opt" data-shape="hexagon"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="7.5,3 20.5,3 25.5,10 20.5,17 7.5,17 2.5,10"/></svg><span>Hex</span></button>
+      <button type="button" class="shape-opt" data-shape="parallelogram"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="6.5,3.5 25,3.5 21.5,16.5 3,16.5"/></svg><span>Slant</span></button>
+      <button type="button" class="shape-opt" data-shape="leaf"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 10A7 7 0 0 1 10 3h15v7a7 7 0 0 1-7 7H3v-7Z"/></svg><span>Leaf</span></button>
+      <button type="button" class="shape-opt" data-shape="banner"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><polygon points="3,3 19.5,3 25.5,10 19.5,17 3,17"/></svg><span>Tag</span></button>
+      <button type="button" class="shape-opt" data-shape="ribbon"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"><polygon points="2.5,4 25.5,4 22.5,10 25.5,16 2.5,16 5.5,10"/></svg><span>Ribbon</span></button>
+      <button type="button" class="shape-opt" data-shape="folder"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"><path d="M3 5.5A2 2 0 0 1 5 3.5h5.2l2 2.2H23a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-10Z"/></svg><span>Folder</span></button>
+      <button type="button" class="shape-opt" data-shape="tab-top"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="6" width="22" height="11.5" rx="2.5"/><rect x="8.5" y="2.8" width="11" height="4.2" rx="2.1" fill="currentColor" stroke="none"/></svg><span>Tab</span></button>
+      <button type="button" class="shape-opt" data-shape="notebook"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="3" width="21" height="14" rx="2"/><path d="M2.5 6.5h3M2.5 10h3M2.5 13.5h3" stroke-linecap="round"/><path d="M9.5 7.5h12M9.5 11.5h10" stroke-width="1.1" opacity="0.55"/></svg><span>Note</span></button>
+      <button type="button" class="shape-opt" data-shape="torn"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3.5 3.5h21v12l-2.6 1.5-2.6-1.6-2.7 1.7-2.6-1.6-2.7 1.6-2.6-1.6-2.6 1.6-2.6-1.6v-12Z"/></svg><span>Torn</span></button>
+      <button type="button" class="shape-opt" data-shape="bracket"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3.5H4.5v13H9M19 3.5h4.5v13H19"/></svg><span>Bracket</span></button>
+      <button type="button" class="shape-opt" data-shape="chevron-bracket"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter"><path d="M7.5 3.5H21.5V7.5L25 10L21.5 12.5V16.5H4.5"/></svg><span>Chevron</span></button>
+      <button type="button" class="shape-opt" data-shape="speech"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h15A2.5 2.5 0 0 1 24 5.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4 3v-3H6.5A2.5 2.5 0 0 1 4 12.5v-7Z"/></svg><span>Speech</span></button>
+      <button type="button" class="shape-opt" data-shape="blob"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6.5 4.8C10 2.2 19 2.4 22.8 5.4c3.4 2.7 3 8.4-.4 10.6-3.8 2.4-12.5 2.2-16.5-.2C2.3 13.6 2.8 7.6 6.5 4.8Z"/></svg><span>Blob</span></button>
+      <button type="button" class="shape-opt" data-shape="brush"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 8.2c6.5-2.6 15.5-2.5 22-.8M4.5 12.8c6-1.8 14-1.5 20.5.3" stroke-width="3.6" opacity="0.32"/><path d="M4 10.2c6.5-1.9 14.5-1.8 20.2-.3" stroke-width="1.6"/></svg><span>Brush</span></button>
+      <button type="button" class="shape-opt" data-shape="wiggle"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"><path d="M4 5.5Q7 2.8 10 4.8T16 4.5T22 4.8Q25.2 6.5 24.5 10T24 15Q21 17.5 18 15.5T12 15.5T6 15.2Q2.8 13.5 3.6 10T4 5.5Z"/></svg><span>Wiggle</span></button>
+      <button type="button" class="shape-opt" data-shape="burst"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"><path d="M14 2.2Q16 5.6 19.8 3.6Q19.5 7 24.4 6.6Q21.6 9.8 25.4 12.6Q21 13.6 22.4 17.2Q17.8 15.2 14 18Q10.2 15.2 5.6 17.2Q7 13.6 2.6 12.6Q6.4 9.8 3.6 6.6Q8.5 7 8.2 3.6Q12 5.6 14 2.2Z"/></svg><span>Burst</span></button>
+      <button type="button" class="shape-opt" data-shape="cloud"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M7.5 15.2a3.3 3.3 0 0 1-2.2-5.7 3.6 3.6 0 0 1 4.2-4.6 4.4 4.4 0 0 1 8.1-.2 3.8 3.8 0 0 1 4.9 4.5 3.3 3.3 0 0 1-1.9 6.0 3.6 3.6 0 0 1-5.8.7 3.8 3.8 0 0 1-7.3-.7Z"/></svg><span>Fluffy</span></button>
+      <button type="button" class="shape-opt" data-shape="cloud-flat"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M6.8 16H21.2a3.4 3.4 0 0 0 .5-6.7 3.8 3.8 0 0 0-3.7-3.4 4.8 4.8 0 0 0-8.6.5 3.5 3.5 0 0 0-3.3 3.0A3.3 3.3 0 0 0 6.8 16Z"/></svg><span>Classic</span></button>
+      <button type="button" class="shape-opt" data-shape="cloud-fluffy"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"><path d="M6 16a2.3 2.3 0 0 1-2-3.5 2.3 2.3 0 0 1 0-4.4A2.3 2.3 0 0 1 6.5 4.2a2.4 2.4 0 0 1 4.2 0 2.4 2.4 0 0 1 4.4 0 2.4 2.4 0 0 1 4.4 0 2.3 2.3 0 0 1 2.5 3.9 2.3 2.3 0 0 1 0 4.4A2.3 2.3 0 0 1 19.5 16a2.4 2.4 0 0 1-4.4 0 2.4 2.4 0 0 1-4.5 0A2.4 2.4 0 0 1 6 16Z"/></svg><span>Scallop</span></button>
+      <button type="button" class="shape-opt" data-shape="thought"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.45"><path d="M8.5 13.6h11a3.5 3.5 0 0 0 .7-6.9A4.6 4.6 0 0 0 11.4 4.6a3.7 3.7 0 0 0-5.1 3.1A3.1 3.1 0 0 0 8.5 13.6Z"/><circle cx="7.4" cy="16.8" r="1.3"/><circle cx="4.5" cy="18.6" r=".8"/></svg><span>Thought</span></button>
+      <button type="button" class="shape-opt" data-shape="ticket"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.45"><path d="M3 5a2 2 0 0 1 2-2h18a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4V5Z"/><path d="M9.5 4v12" stroke-dasharray="1.5 2"/></svg><span>Ticket</span></button>
+      <button type="button" class="shape-opt" data-shape="folder-clip"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"><path d="M3 5.5A2 2 0 0 1 5 3.5h5.2l1.8 2H23a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-10Z"/><path d="M20.5 3v6a1.6 1.6 0 0 1-3.2 0V4.5a.9.9 0 0 1 1.8 0V8"/></svg><span>Clip</span></button>
+      <button type="button" class="shape-opt" data-shape="speech-pop"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4 6a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H11.5L7 18.2V15H7a3 3 0 0 1-3-3V6Z"/><circle cx="20.5" cy="6.2" r="1" fill="currentColor" stroke="none"/><circle cx="18" cy="6.2" r=".7" fill="currentColor" stroke="none"/></svg><span>Pop Talk</span></button>
+      <button type="button" class="shape-opt" data-shape="taped-note"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="4" y="4" width="20" height="13" rx="1"/><path d="M2.5 5.5 6.5 2.5M21.5 2.5 25.5 5.5" stroke-width="2.3"/><path d="M8.5 9h11M8.5 12.5h9" stroke-width="1" opacity="0.5"/></svg><span>Taped</span></button>
+      <button type="button" class="shape-opt" data-shape="browser-window"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.45"><rect x="3" y="3" width="22" height="14" rx="2.5"/><path d="M3 7.5h22"/><circle cx="5.8" cy="5.3" r=".8" fill="currentColor" stroke="none"/><circle cx="8.2" cy="5.3" r=".8" fill="currentColor" stroke="none"/></svg><span>Browser</span></button>
+      <button type="button" class="shape-opt" data-shape="stamp"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.35"><rect x="3.5" y="3.5" width="21" height="13" stroke-dasharray="2 1.6"/><rect x="6.2" y="6.2" width="15.6" height="7.6"/></svg><span>Stamp</span></button>
+      <button type="button" class="shape-opt" data-shape="offset-blush"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="6" y="6" width="19" height="11.5" rx="2.8" fill="currentColor" fill-opacity="0.18" stroke="none"/><rect x="3.5" y="3.5" width="19" height="11.5" rx="2.8"/></svg><span>Offset</span></button>
+      <button type="button" class="shape-opt" data-shape="washi-box"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.35"><rect x="4" y="4" width="20" height="12" rx="1.2"/><path d="M2 6 7 2M21 18 26 14" stroke-width="2.4"/></svg><span>Washi</span></button>
+      <button type="button" class="shape-opt" data-shape="sparkle-cloud"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M6.5 16h15a3.5 3.5 0 0 0 .4-6.9A4.2 4.2 0 0 0 18 5.2a4.6 4.6 0 0 0-8.2.6A3.6 3.6 0 0 0 6.5 16Z"/><path d="M23.5 2l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2Z" fill="currentColor" stroke="none"/></svg><span>Sparkle</span></button>
+      <button type="button" class="shape-opt" data-shape="scallop-box"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="3.5" y="3.5" width="21" height="13" rx="2.5" stroke-dasharray="2.5 1.3"/></svg><span>Ruffle</span></button>
+      <button type="button" class="shape-opt" data-shape="double-frame"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3" y="3" width="22" height="14" rx="1"/><rect x="5.5" y="5.5" width="17" height="9" rx=".6"/></svg><span>Double</span></button>
+      <button type="button" class="shape-opt" data-shape="pin-banner"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M3 6h22l-2 4 2 4H3l2-4-2-4Z"/><circle cx="14" cy="3.2" r="1.5"/></svg><span>Pinned</span></button>
+      <button type="button" class="shape-opt" data-shape="corner-bracket"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="4" y="3.5" width="20" height="13" stroke-dasharray="2 2"/><path d="M3 7V3h4M25 7V3h-4M3 13v4h4M25 13v4h-4" stroke-width="2"/></svg><span>Corners</span></button>
+      <button type="button" class="shape-opt" data-shape="pastel-ribbon"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 7h4l1-2h14l1 2h4l-2 3 2 3h-4l-1-2H7l-1 2H2l2-3-2-3Z"/></svg><span>Ribbon</span></button>
+      <button type="button" class="shape-opt" data-shape="bow-cloud"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="3" y="5.5" width="22" height="9.5" rx="4.8"/><path d="M21 4.2l2 1.8-2 1.8M25 4.2L23 6l2 1.8"/></svg><span>Bow Bar</span></button>
+      <button type="button" class="shape-opt" data-shape="torn-clip"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M4 5.5 7 5l4 .6 5-.5 5 .5 3-.4v9.5l-4 .5-5-.6-5 .5-6-.4V5.5Z"/><path d="M8.5 3v6a1.4 1.4 0 0 0 2.8 0V4.5"/></svg><span>Clipped</span></button>
+      <button type="button" class="shape-opt" data-shape="washi-curl"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M4 5h20v8l-3 3H4V5Z"/><path d="M21 16v-3h3"/></svg><span>Curled</span></button>
+      <button type="button" class="shape-opt" data-shape="flower-stitch"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.25"><rect x="3.5" y="4.5" width="19" height="11" stroke-dasharray="2 1.5"/><circle cx="22.5" cy="11.5" r="2.8"/></svg><span>Blossom</span></button>
+      <button type="button" class="shape-opt" data-shape="wave-hearts"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M3 6.5q6-2.5 11 0t11 0l-2 3.5 2 3.5q-6 2.5-11 0t-11 0l2-3.5-2-3.5Z"/></svg><span>Wave</span></button>
+      <button type="button" class="shape-opt" data-shape="filmstrip"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="3" y="3.5" width="22" height="13"/><path d="M7 3.5v13M21 3.5v13"/></svg><span>Film</span></button>
+      <button type="button" class="shape-opt" data-shape="pastel-ticket"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M3 5h22v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4V5Z"/><path d="M19 5v10" stroke-dasharray="1.8 1.6"/></svg><span>Stub</span></button>
+      <button type="button" class="shape-opt" data-shape="doodle-offset"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="19" height="11.5"/><rect x="3.5" y="3.5" width="19" height="11.5" fill="#fff"/></svg><span>Doodle</span></button>
+      <button type="button" class="shape-opt" data-shape="idea-bulb"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M4 8.5h13M21 8.5h3a1.5 1.5 0 0 1 1.5 1.5v5.5A1.5 1.5 0 0 1 24 17H4a1.5 1.5 0 0 1-1.5-1.5V10A1.5 1.5 0 0 1 4 8.5Z"/><circle cx="19" cy="4.8" r="2.5"/></svg><span>Idea</span></button>
+      <button type="button" class="shape-opt" data-shape="dotted-pill"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3" y="5.5" width="22" height="10" rx="4.5"/><path d="M9 3h13" stroke-dasharray="1 2.4" stroke-width="1.8"/></svg><span>Dot Pill</span></button>
+      <button type="button" class="shape-opt" data-shape="arc-info"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M6 4.5h12a5.5 5.5 0 0 1 0 11H6"/><circle cx="21" cy="5.5" r="2.4" fill="currentColor" stroke="none"/></svg><span>Arc</span></button>
+      <button type="button" class="shape-opt" data-shape="organic-blob"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M6 5.5C9.5 2 20 2.5 23 6.5c3 4 .5 10-5 11-5.5 1-13-1-14.5-5C2 8.5 3.5 7 6 5.5Z"/></svg><span>Organic</span></button>
+      <button type="button" class="shape-opt" data-shape="scoop-card"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 3h20v8.5A5.5 5.5 0 0 1 18.5 17H4V3Z"/></svg><span>Scoop</span></button>
+      <button type="button" class="shape-opt" data-shape="orbit-circle"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.35"><circle cx="14" cy="10" r="7.5"/><path d="M19 4a7.5 7.5 0 0 1-5 13.5" stroke-width="2"/></svg><span>Orbit</span></button>
+      <button type="button" class="shape-opt" data-shape="geo-hex"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.35"><polygon points="8,3 20,3 25,10 20,17 8,17 3,10"/><path d="M21 5l5 5-5 5" stroke-dasharray="3 2"/></svg><span>Geo Hex</span></button>
+      <button type="button" class="shape-opt" data-shape="geo-tri"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.35"><polygon points="14,3 25,17 3,17"/><path d="M16 4l9 13" stroke-dasharray="3 2"/></svg><span>Geo Tri</span></button>
+      <button type="button" class="shape-opt" data-shape="geo-rect"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.35"><rect x="3" y="3" width="20" height="13"/><path d="M25 5v13H6" stroke-dasharray="4 2"/></svg><span>Geo Box</span></button>
+      <button type="button" class="shape-opt" data-shape="geo-diamond-back"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="6" y="4" width="16" height="12" opacity="0.45"/><polygon points="14,2 24,10 14,18 4,10"/></svg><span>Layered</span></button>
+      <button type="button" class="shape-opt" data-shape="geo-speech"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M3 3h20v14l-5-3H3Z"/><path d="M25 5v12" stroke-dasharray="3 2"/></svg><span>Geo Talk</span></button>
+      <button type="button" class="shape-opt" data-shape="geo-diamond"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.35"><polygon points="14,2 24,10 14,18 4,10"/><path d="M16 3l9 7-9 7" stroke-dasharray="3 2"/></svg><span>Geo Gem</span></button>
+      <button type="button" class="shape-opt" data-shape="memo-dotgrid"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="4" y="3" width="20" height="14" rx="1"/><circle cx="10" cy="10" r="0.8" fill="currentColor"/><circle cx="14" cy="10" r="0.8" fill="currentColor"/><circle cx="18" cy="10" r="0.8" fill="currentColor"/></svg><span>Dot Grid</span></button>
+      <button type="button" class="shape-opt" data-shape="memo-graph"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="4" y="3" width="20" height="14" rx="1"/><path d="M11 3v14M17 3v14M4 10h20" opacity="0.5"/></svg><span>Graph</span></button>
+      <button type="button" class="shape-opt" data-shape="clock-card"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="4" y="2.5" width="20" height="15" rx="1"/><circle cx="14" cy="10" r="5.5"/><circle cx="14" cy="10" r="0.9" fill="currentColor"/></svg><span>Clock</span></button>
+      <button type="button" class="shape-opt" data-shape="story-note"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.25"><rect x="4" y="2.5" width="20" height="15" rx="1"/><rect x="7" y="4.5" width="14" height="5" rx="1.5"/><path d="M7 12.5h14M7 15h14"/></svg><span>Story</span></button>
+      <button type="button" class="shape-opt" data-shape="series-spread"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="1.25"><rect x="3" y="3" width="22" height="14" rx="1"/><line x1="14" y1="3" x2="14" y2="17" stroke-dasharray="1.8 1.5"/><rect x="16.5" y="5" width="6.5" height="8" rx="0.5"/></svg><span>Spread</span></button>
+    </div>
+  </div>
+
+  <!-- Cascading Capsule: Card Effects (16 Shadows & Frame Treatments) -->
+  <div id="shadow-submenu" class="dd-panel dd-sub" role="dialog" aria-label="Card effects and accent color" style="width:316px;padding:10px 12px;">
+    <div style="display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:5px;margin-bottom:9px;">
+      <button type="button" class="shadow-opt" style="padding:6px 3px;border-radius:10px;" data-shadow="none"><span class="shadow-demo"></span><span>None</span></button>
+      <button type="button" class="shadow-opt" style="padding:6px 3px;border-radius:10px;" data-shadow="soft"><span class="shadow-demo demo-soft"></span><span>Soft</span></button>
+      <button type="button" class="shadow-opt" style="padding:6px 3px;border-radius:10px;" data-shadow="offset"><span class="shadow-demo demo-offset"></span><span>Offset</span></button>
+      <button type="button" class="shadow-opt" style="padding:6px 3px;border-radius:10px;" data-shadow="layered"><span class="shadow-demo demo-layered"></span><span>Stack</span></button>
+      <button type="button" class="shadow-opt" style="padding:6px 3px;border-radius:10px;" data-shadow="hatch"><span class="shadow-demo demo-hatch"></span><span>Hatch</span></button>
+      <button type="button" class="shadow-opt" style="padding:6px 3px;border-radius:10px;" data-shadow="extrude"><span class="shadow-demo demo-extrude"></span><span>3D</span></button>
+      <button type="button" class="shadow-opt" style="padding:6px 3px;border-radius:10px;" data-shadow="shift"><svg class="effect-ico" viewBox="0 0 28 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><rect x="2.5" y="4.5" width="19.5" height="11.5" rx="3" fill="currentColor" fill-opacity="0.18" stroke="none"/><path d="M7.5 2.5h10M20.5 2.5h1.5A2.5 2.5 0 0 1 24.5 5v6.5a2.5 2.5 0 0 1-2.5 2.5h-3M15.5 14h-8A2.5 2.5 0 0 1 5 11.5V5a2.5 2.5 0 0 1 2.5-2.5"/></svg><span>Shift</span></button>
+      <button type="button" class="shadow-opt" style="padding:6px 3px;border-radius:10px;" data-shadow="quote"><svg class="effect-ico" viewBox="0 0 28 18" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"><path d="M10.5 2.8h11A2.5 2.5 0 0 1 24 5.3v6M17.5 15.2h-11A2.5 2.5 0 0 1 4 12.7v-5.5"/><path d="M4.2 1.8h2v2.2l-.8 1.1h-1l.6-1.1h-.8V1.8Zm3 0h2v2.2l-.8 1.1h-1l.6-1.1h-.8V1.8Zm12.4 10.6h2v2.2l-.8 1.1h-1l.6-1.1h-.8v-2.2Zm3 0h2v2.2l-.8 1.1h-1l.6-1.1h-.8v-2.2Z" fill="currentColor" stroke="none"/></svg><span>Quote</span></button>
+      <button type="button" class="shadow-opt" style="padding:6px 3px;border-radius:10px;" data-shadow="dual"><svg class="effect-ico" viewBox="0 0 28 18" fill="none" stroke="currentColor" stroke-width="1.35"><rect x="6.5" y="4.8" width="18" height="11" rx="2.6" opacity="0.45"/><rect x="3.5" y="2" width="18" height="11" rx="2.6"/></svg><span>Dual</span></button>
+      <button type="button" class="shadow-opt" style="padding:6px 3px;border-radius:10px;" data-shadow="stitch"><svg class="effect-ico" viewBox="0 0 28 18" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3" y="2.2" width="22" height="13.6" rx="3.5"/><rect x="6" y="4.8" width="16" height="8.4" rx="2" stroke-width="1.1" stroke-dasharray="2.4 2"/></svg><span>Stitch</span></button>
+      <button type="button" class="shadow-opt" style="padding:6px 3px;border-radius:10px;" data-shadow="tape"><svg class="effect-ico" viewBox="0 0 28 18" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="4" y="4.5" width="20" height="11.5" rx="2"/><rect x="9.5" y="1.4" width="9" height="4.4" rx="0.8" transform="rotate(-4 14 3.6)" fill="currentColor" fill-opacity="0.28"/></svg><span>Tape</span></button>
+      <button type="button" class="shadow-opt" style="padding:6px 3px;border-radius:10px;" data-shadow="sparkle"><svg class="effect-ico" viewBox="0 0 28 18" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="4" y="3.5" width="19" height="11" rx="3"/><path d="M5 1.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2ZM22.5 11.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z" fill="currentColor" stroke="none"/></svg><span>Sparkle</span></button>
+      <button type="button" class="shadow-opt" style="padding:6px 3px;border-radius:10px;" data-shadow="dotted-halo"><svg class="effect-ico" viewBox="0 0 28 18" fill="none" stroke="currentColor" stroke-width="1.35"><rect x="2" y="1.5" width="24" height="15" rx="4.2" stroke-dasharray="1.8 2.4" opacity="0.72"/><rect x="5" y="4" width="18" height="10" rx="2.5"/></svg><span>Halo</span></button>
+      <button type="button" class="shadow-opt" style="padding:6px 3px;border-radius:10px;" data-shadow="hud"><svg class="effect-ico" viewBox="0 0 28 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><rect x="4.5" y="3.5" width="19" height="11" rx="1.8"/><path d="M2 5.5V2h3.5M26 5.5V2h-3.5M2 12.5V16h3.5M26 12.5V16h-3.5"/></svg><span>HUD</span></button>
+      <button type="button" class="shadow-opt" style="padding:6px 3px;border-radius:10px;" data-shadow="blob-back"><svg class="effect-ico" viewBox="0 0 28 18" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5 3.5c4-2.5 15-2 19 1.5 3 2.5 2 9-2.5 11-5 2-15 1.5-18-2C1.2 11 1.5 5.6 5 3.5Z" fill="currentColor" fill-opacity="0.2" stroke="none"/><rect x="5" y="3.5" width="18" height="11" rx="2.8" fill="#ffffff"/></svg><span>Aura</span></button>
+      <button type="button" class="shadow-opt" style="padding:6px 3px;border-radius:10px;" data-shadow="tilt"><svg class="effect-ico" viewBox="0 0 28 18" fill="none" stroke="currentColor" stroke-width="1.35"><rect x="5" y="3.5" width="18" height="11" rx="2.4" transform="rotate(-4.5 14 9)" fill="currentColor" fill-opacity="0.16"/><rect x="5" y="3.5" width="18" height="11" rx="2.4" fill="#ffffff"/></svg><span>Tilt</span></button>
+    </div>
+    <div class="swatch-grid" style="justify-content:space-between;padding-top:8px;border-top:1px solid #eef0f4;">
+      <button type="button" class="color-swatch" data-shadow-color="#0f1115" style="background:#0f1115;" title="Black effect"></button>
+      <button type="button" class="color-swatch" data-shadow-color="#94a3b8" style="background:#94a3b8;" title="Soft gray effect"></button>
+      <button type="button" class="color-swatch" data-shadow-color="#dc2626" style="background:#dc2626;" title="Crimson red effect"></button>
+      <button type="button" class="color-swatch" data-shadow-color="#f59e0b" style="background:#f59e0b;" title="Amber gold effect"></button>
+      <button type="button" class="color-swatch" data-shadow-color="#0f766e" style="background:#0f766e;" title="Teal effect"></button>
+      <button type="button" class="color-swatch" data-shadow-color="#2563eb" style="background:#2563eb;" title="Cobalt effect"></button>
+      <button type="button" class="color-swatch" data-shadow-color="#059669" style="background:#059669;" title="Emerald effect"></button>
+      <button type="button" class="color-swatch" data-shadow-color="#7c3aed" style="background:#7c3aed;" title="Violet effect"></button>
+      <label class="color-custom-wrap" title="Custom effect color"><input id="custom-shadow-input" type="color" value="#dc2626" aria-label="Custom effect color" /></label>
+    </div>
+  </div>
+
+  <!-- Cascading Capsule: Card Widgets (Step Badges, Icons, Header Accents, Progress/Rating) -->
+  <div id="widget-submenu" class="dd-panel dd-sub" role="dialog" aria-label="Card widgets" style="width:316px;padding:10px 12px;">
+    <div class="widget-sec">
+      <div class="widget-sec-title">Step Badge</div>
+      <div class="widget-chip-row" style="margin-bottom:5px;">
+        <button type="button" class="widget-chip" data-badge-mode="none">Off</button>
+        <button type="button" class="widget-chip" data-badge-mode="plain">1 · 2</button>
+        <button type="button" class="widget-chip" data-badge-mode="num">01 · 02</button>
+        <button type="button" class="widget-chip" data-badge-mode="alpha">A · B</button>
+        <button type="button" class="widget-chip" data-badge-mode="step">Prefix + #</button>
+      </div>
+      <div class="widget-chip-row" id="badge-style-row">
+        <button type="button" class="widget-chip" data-badge-style="corner">Corner</button>
+        <button type="button" class="widget-chip" data-badge-style="circle">Medal</button>
+        <button type="button" class="widget-chip" data-badge-style="pill">Pill</button>
+        <button type="button" class="widget-chip" data-badge-style="strip">Spine</button>
+        <button type="button" class="widget-chip" data-badge-style="overhang">Overhang</button>
+        <button type="button" class="widget-chip" data-badge-style="duotone">Duotone</button>
+        <button type="button" class="widget-chip" data-badge-style="corner-circle">Corner O</button>
+        <button type="button" class="widget-chip" data-badge-style="pill-cap">Pill Cap</button>
+        <button type="button" class="widget-chip" data-badge-style="arc-medal">Arc #</button>
+        <button type="button" class="widget-chip" data-badge-style="cutout-num">Cutout #</button>
+        <button type="button" class="widget-chip" data-badge-style="inline">Inline</button>
+      </div>
+      <div class="widget-prefix-row">
+        <label for="badge-prefix-input">Prefix (siblings):</label>
+        <input id="badge-prefix-input" class="widget-prefix-input" type="text" maxlength="14" placeholder="STEP / IDEA / PHASE" value="STEP" />
+      </div>
+    </div>
+    <div class="widget-sec">
+      <div class="widget-sec-title">Icon Emblem</div>
+      <div id="widget-icon-grid" class="icon-picker-grid"></div>
+      <div class="widget-chip-row" style="margin-top:6px;">
+        <button type="button" class="widget-chip" data-icon-pos="inline">Inline</button>
+        <button type="button" class="widget-chip" data-icon-pos="right">Right Side</button>
+        <button type="button" class="widget-chip" data-icon-pos="left">Left Side</button>
+        <button type="button" class="widget-chip" data-icon-pos="top-right">Top Corner</button>
+        <button type="button" class="widget-chip" data-icon-pos="left-medallion">Medallion</button>
+        <button type="button" class="widget-chip" data-icon-style="line">Outline</button>
+        <button type="button" class="widget-chip" data-icon-style="solid">Solid</button>
+      </div>
+    </div>
+    <div class="widget-sec">
+      <div class="widget-sec-title">Header Accent</div>
+      <div class="widget-chip-row">
+        <button type="button" class="widget-chip" data-header-style="none">None</button>
+        <button type="button" class="widget-chip" data-header-style="bar">Top Bar</button>
+        <button type="button" class="widget-chip" data-header-style="banner">Banner</button>
+        <button type="button" class="widget-chip" data-header-style="pill-cap">Cap</button>
+        <button type="button" class="widget-chip" data-header-style="underline">Rule</button>
+        <button type="button" class="widget-chip" data-header-style="highlight">Marker</button>
+        <button type="button" class="widget-chip" data-header-style="pill-rule">Pill Rule</button>
+        <button type="button" class="widget-chip" data-header-style="wave-rule">Wave</button>
+        <button type="button" class="widget-chip" data-header-style="dot-rule">3-Dots</button>
+        <button type="button" class="widget-chip" data-header-style="barbell-rule">Barbell</button>
+        <button type="button" class="widget-chip" data-header-style="diamond-rule">Diamond</button>
+        <button type="button" class="widget-chip" data-header-style="split-rule">Split Shelf</button>
+        <button type="button" class="widget-chip" data-header-style="notch-pill">Notch Pill</button>
+        <button type="button" class="widget-chip" data-header-style="band-tint">Tinted Band</button>
+        <button type="button" class="widget-chip" data-header-style="ink-tag">Ink Tag</button>
+        <button type="button" class="widget-chip" data-header-style="doodle-tab">Doodle Tab</button>
+        <button type="button" class="widget-chip" data-header-style="quote-marks">Quote Marks</button>
+        <button type="button" class="widget-chip" data-header-style="retro-band">Retro Band</button>
+        <button type="button" class="widget-chip" data-header-style="brush-spark">Brush Spark</button>
+        <button type="button" class="widget-chip" data-header-style="memo-strip">Memo Strip</button>
+        <button type="button" class="widget-chip" data-header-style="dashed-center">Dashed Rule</button>
+      </div>
+    </div>
+    <div class="widget-sec">
+      <div class="widget-sec-title">Progress &amp; Rating</div>
+      <div class="widget-chip-row">
+        <button type="button" class="widget-chip" data-progress-mode="none">Off</button>
+        <button type="button" class="widget-chip" data-progress-mode="bar">Progress Bar</button>
+        <button type="button" class="widget-chip" data-progress-mode="ring">Ring %</button>
+        <button type="button" class="widget-chip" data-progress-mode="dots">5-Dot Score</button>
+      </div>
+    </div>
+    <div class="widget-sec">
+      <div class="widget-sec-title">Widget Accent &amp; Text Tint</div>
+      <div class="swatch-grid" style="justify-content:space-between;margin-bottom:6px;">
+        <button type="button" class="color-swatch swatch-auto" data-widget-color="" title="Match card accent"></button>
+        <button type="button" class="color-swatch" data-widget-color="#0f1115" style="background:#0f1115;" title="Crisp ink"></button>
+        <button type="button" class="color-swatch" data-widget-color="#d83a52" style="background:#d83a52;" title="Crimson"></button>
+        <button type="button" class="color-swatch" data-widget-color="#ea4c2d" style="background:#ea4c2d;" title="Vermilion"></button>
+        <button type="button" class="color-swatch" data-widget-color="#f4b63d" style="background:#f4b63d;" title="Amber Gold"></button>
+        <button type="button" class="color-swatch" data-widget-color="#81ba41" style="background:#81ba41;" title="Leaf Green"></button>
+        <button type="button" class="color-swatch" data-widget-color="#2fb286" style="background:#2fb286;" title="Mint Emerald"></button>
+        <button type="button" class="color-swatch" data-widget-color="#35a4dc" style="background:#35a4dc;" title="Sky Blue"></button>
+        <button type="button" class="color-swatch" data-widget-color="#4b89dc" style="background:#4b89dc;" title="Cobalt"></button>
+        <button type="button" class="color-swatch" data-widget-color="#9b6bcc" style="background:#9b6bcc;" title="Lavender"></button>
+        <button type="button" class="color-swatch" data-widget-color="#d963a2" style="background:#d963a2;" title="Orchid Rose"></button>
+        <label class="color-custom-wrap" title="Custom widget color"><input id="custom-widget-color-input" type="color" value="#d83a52" aria-label="Custom widget color" /></label>
+      </div>
+      <div class="widget-chip-row">
+        <button type="button" class="widget-chip" data-text-tint="auto">Default Ink Text</button>
+        <button type="button" class="widget-chip" data-text-tint="title-accent">Accent Title</button>
+        <button type="button" class="widget-chip" data-text-tint="accent">Accent-Tinted Text</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Studio Popover: Visual Themes & Starter Templates (Whole Map) -->
+  <div id="templates-popover" class="dd-panel" role="dialog" aria-label="Themes and map templates">
+    <div class="dd-panel-head-scope">
+      <span class="dd-panel-head-title">Themes &amp; Templates</span>
+    </div>
+    <div class="studio-tabs" role="tablist">
+      <button type="button" class="studio-tab active" data-studio-tab="themes">Themes</button>
+      <button type="button" class="studio-tab" data-studio-tab="templates">Templates</button>
+    </div>
+    <div id="studio-pane-themes" class="studio-pane active">
+      <div id="studio-themes-grid" class="theme-grid"></div>
+    </div>
+    <div id="studio-pane-templates" class="studio-pane">
+      <div id="studio-templates-grid" class="theme-grid"></div>
+    </div>
+  </div>
+
+  <!-- Studio Popover: Canvas Backgrounds & Grids (Whole Map — Separate from UI Theme) -->
+  <div id="canvas-popover" class="dd-panel" role="dialog" aria-label="Canvas backgrounds and grids" style="width:336px;padding:12px;">
+    <div class="dd-panel-head-scope">
+      <span class="dd-panel-head-title">Canvas</span>
+    </div>
+    <div id="studio-canvas-grid" class="canvas-grid"></div>
+  </div>
+
+  <!-- Floating Capsule Card: Storage Mapping -->
+  <div id="storage-menu" class="dd-panel" role="dialog" aria-label="Storage mapping" style="min-width:254px;">
+    <div class="dd-panel-head-scope" style="margin-bottom:6px;padding-bottom:6px;">
+      <span class="dd-panel-head-title">Storage mapping</span>
+      <span id="storage-scope-badge" class="scope-fixed-badge">Selected card</span>
+    </div>
+    <div class="dd-section">
+      <div class="dd-row" style="justify-content:space-between;">
+        <button class="tb-btn icon-only" data-mode="page" aria-label="Nested page" data-tip="Nested page">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h6.8L15 6.2V17H5V3Z"/><path d="M11.8 3v3.2H15"/></svg>
+        </button>
+        <button class="tb-btn icon-only" data-mode="item" aria-label="Database item" data-tip="Database item">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="10" cy="5.2" rx="5.8" ry="2.2"/><path d="M4.2 5.2v9.6c0 1.2 2.6 2.2 5.8 2.2s5.8-1 5.8-2.2V5.2M4.2 10c0 1.2 2.6 2.2 5.8 2.2s5.8-1 5.8-2.2"/></svg>
+        </button>
+        <button class="tb-btn icon-only" data-mode="related" aria-label="Related entry" data-tip="Related entry">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12l4-4M6.8 8.6 5.2 10.2a3 3 0 0 0 4.2 4.2l1.6-1.6M13.2 11.4l1.6-1.6a3 3 0 0 0-4.2-4.2L9 7.2"/></svg>
+        </button>
+        <button class="tb-btn icon-only" data-mode="section" aria-label="Page section" data-tip="Page section">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.2 4.5v11M11.2 4.5v11M4.2 10h7M14.2 13h2.6"/></svg>
+        </button>
+      </div>
+    </div>
+    <div id="location-group" class="dd-section">
+      <div class="dd-row">
+        <button class="tb-btn" style="flex:1;border-radius:999px;height:30px;" data-location="auto">Nearest ancestor</button>
+        <button class="tb-btn" style="flex:1;border-radius:999px;height:30px;" data-location="root">Workspace root</button>
+      </div>
+    </div>
+    <div id="db-section" class="dd-section">
+      <div id="db-chips" class="db-chips" style="flex-wrap:wrap;gap:4px;"></div>
+    </div>
+    <div class="dd-section">
+      <button id="btn-apply-branch" class="tb-btn" style="width:100%;justify-content:center;border-color:var(--border);border-radius:999px;height:32px;">Apply to branch</button>
+    </div>
+  </div>
+
+  <!-- Node Context Menu -->
+  <div id="context-menu" class="context-menu" role="menu">
+    <button class="ctx-btn" data-ctx="rename">Rename <span>F2</span></button>
+    <button class="ctx-btn" data-ctx="duplicate">Duplicate card</button>
+    <button class="ctx-btn" data-ctx="child">Add child <span>Enter twice</span></button>
+    <button class="ctx-btn" data-ctx="sibling">Add sibling <span>Tab</span></button>
+    <button class="ctx-btn" data-ctx="note">Edit lists &amp; notes</button>
+    <button class="ctx-btn" data-ctx="fold">Collapse / expand <span>⌘.</span></button>
+    <button class="ctx-btn" data-ctx="reset-style">Reset appearance</button>
+    <div class="ctx-sep"></div>
+    <div class="ctx-label">Move under parent</div>
+    <select id="ctx-parent" class="ctx-select" aria-label="Choose parent node"></select>
+    <div class="ctx-sep"></div>
+    <button class="ctx-btn danger" data-ctx="delete">Delete node <span>⌫</span></button>
+  </div>
+
+  <!-- Quick Find Modal (Cmd/Ctrl + K) -->
+  <div id="search-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Find nodes">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Find nodes</h2>
+        <button class="tb-btn icon-only" data-close="search-modal" title="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <input id="search-input" class="search-input" type="text" placeholder="Search titles, subtitles, notes, or databases..." />
+        <div id="search-results" class="search-results"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal (Interface Appearance, Shortcuts & Workspace Import/Export) -->
+  <div id="help-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Settings, shortcuts and workspace portability">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Settings</h2>
+        <button class="tb-btn icon-only" data-close="help-modal" title="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-section">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div>
+              <div class="settings-label settings-label-row">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="2.6"/><path d="M10 3.2v1.6M10 15.2v1.6M4.9 4.9l1.1 1.1M14 14l1.1 1.1M3.2 10h1.6M15.2 10h1.6M4.9 15.1 6 14M14 6l1.1-1.1"/></svg>
+                <span>Interface appearance</span>
+              </div>
+              <div class="settings-hint">Applies to app toolbars &amp; panels only. Canvas backgrounds and exports stay unchanged.</div>
+            </div>
+            <div class="ui-theme-seg" role="group" aria-label="Interface appearance">
+              <button type="button" class="ui-theme-btn active" data-ui-theme="light">Light</button>
+              <button type="button" class="ui-theme-btn" data-ui-theme="dark">Dark</button>
+              <button type="button" class="ui-theme-btn" data-ui-theme="system">System</button>
+            </div>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="settings-label">Data &amp; conversion</div>
+          <div class="settings-hint">Configure how mind map nodes map to pages or databases, or inspect the conversion plan.</div>
+          <div class="settings-action-row">
+            <button id="btn-main-storage" type="button" class="settings-action-btn">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.2 3.2 7 10 10.8 16.8 7 10 3.2Z"/><path d="M3.2 10.4 10 14.2l6.8-3.8M3.2 13.6 10 17.4l6.8-3.8"/></svg>
+              <span>Storage mapping</span>
+            </button>
+            <button id="btn-preview" type="button" class="settings-action-btn">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.6 5.2 2.8 8l2.8 2.8M10.4 5.2 13.2 8l-2.8 2.8"/></svg>
+              <span>Conversion preview</span>
+            </button>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="settings-label" style="margin-bottom:8px;">Keyboard shortcuts</div>
+          <div class="kbd-grid">
+            <span>Add child card</span><kbd>Enter twice</kbd>
+            <span>Add sibling card</span><kbd>Tab</kbd>
+            <span>Body text / new paragraph</span><kbd>Enter</kbd>
+            <span>Line break</span><kbd>Shift + Enter</kbd>
+            <span>Indent / outdent</span><kbd>Cmd/Ctrl + → / ←</kbd>
+            <span>Move card</span><kbd>Drag outer padding</kbd>
+            <span>Edit text</span><kbd>Click, then type or select</kbd>
+            <span>Select text directly</span><kbd>Sweep along the letters</kbd>
+            <span>Move the highlighted block</span><kbd>Pause, then drag</kbd>
+            <span>Move one bullet / list</span><kbd>Drag dot / gap between rows</kbd>
+            <span>Move text while editing</span><kbd>Option/Alt + drag</kbd>
+            <span>Rename node or subtitle</span><kbd>Double-click / F2</kbd>
+            <span>Navigate visible nodes</span><kbd>Arrow keys</kbd>
+            <span>Collapse / expand branch</span><kbd>Cmd/Ctrl + .</kbd>
+            <span>Undo / Redo</span><kbd>Cmd/Ctrl + Z / Shift + Z</kbd>
+            <span>Find nodes</span><kbd>Cmd/Ctrl + K</kbd>
+            <span>Select area / Pan / Zoom</span><kbd>Drag canvas / Space + Drag / Cmd + Wheel</kbd>
+            <span>Resize card / Reset size</span><kbd>Drag edge handles / Double-click handle</kbd>
+            <span>Reorder or reparent</span><kbd>Drag onto center, top, or bottom edge</kbd>
+          </div>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">
+          <span style="font-size:12.5px;color:var(--ink-muted);">Local browser storage only. Export or import maps as portable JSON.</span>
+          <div style="display:flex;gap:8px;">
+            <button id="btn-export-workspace" class="tb-btn" style="border-color:var(--border);">Export map JSON</button>
+            <label class="tb-btn primary" style="cursor:pointer;">
+              Import JSON
+              <input id="file-import" type="file" accept="application/json,.json" style="display:none;" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Page Conversion Preview -->
+  <section id="preview-view" aria-label="Storage conversion preview">
+    <div class="preview-header">
+      <div class="preview-title-block">
+        <button id="btn-close-preview" class="tb-btn" style="border-color:var(--border);">← Back to canvas</button>
+        <h1>Storage conversion plan</h1>
+        <span id="preview-summary" class="preview-summary"></span>
+      </div>
+      <button id="btn-export-plan" class="tb-btn primary">Export plan JSON</button>
+    </div>
+    <div class="preview-body">
+      <div class="preview-panel">
+        <h2>Resulting storage structure</h2>
+        <p class="panel-sub">Proposed workspace pages, databases, relations, and flattened page sections. Conceptual reparenting preserves these choices.</p>
+        <div id="storage-output"></div>
+      </div>
+      <div class="preview-panel">
+        <h2>Independent node comparison</h2>
+        <p class="panel-sub">Conceptual tree hierarchy side-by-side with independent storage destinations and included notes.</p>
+        <div style="overflow-x:auto;">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th>Node</th>
+                <th>Conceptual parent</th>
+                <th>Storage mode</th>
+                <th>Destination</th>
+                <th>Relation / notes</th>
+              </tr>
+            </thead>
+            <tbody id="compare-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script defer src="js/assets-templates.js"></script>
+  <script defer src="js/model.js"></script>
+  <script defer src="js/render.js"></script>
+  <script defer src="js/toolbars.js"></script>
+  <script defer src="js/component-creator.js"></script>
+  <script defer src="js/interactions.js"></script>
+</body>
+</html>

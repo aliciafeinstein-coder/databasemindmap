@@ -1,0 +1,3192 @@
+/* Learning Studio — Intuitive UI & Visual Polish Layer (non-destructive overlay on V29 baseline) */
+
+:root {
+  --ls-font-sans: 'Plus Jakarta Sans', 'Avenir Next', Avenir, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --ls-font-serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --ls-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --ls-bg: #fafafa;
+  --ls-surface: #ffffff;
+  --ls-surface-subtle: #f4f4f4;
+  --ls-surface-hover: #eaeaea;
+  --ls-border: #e5e5e5;
+  --ls-border-strong: #cccccc;
+
+  --ls-ink: #111111;
+  --ls-ink-secondary: #404040;
+  --ls-ink-muted: #737373;
+
+  --ls-accent: #111111;
+  --ls-accent-hover: #262626;
+  --ls-accent-soft: #f4f4f4;
+  --ls-accent-ring: rgba(17, 17, 17, 0.2);
+
+  --ls-radius-sm: 6px;
+  --ls-radius-md: 10px;
+  --ls-radius-lg: 14px;
+  --ls-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --ls-shadow-md: 0 6px 20px rgba(0, 0, 0, 0.08);
+  --ls-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --v18-font: var(--ls-font-sans);
+  --ink: var(--ls-ink);
+  --muted: var(--ls-ink-muted);
+  --line: var(--ls-border);
+  --bg: var(--ls-bg);
+  --paper: var(--ls-surface);
+  --accent: var(--ls-accent);
+  --green: var(--ls-accent);
+  --green2: var(--ls-surface-subtle);
+}
+
+/* Base typography & smooth transitions */
+body,
+button,
+input,
+select,
+textarea,
+.l10-page,
+.p9-panel,
+.p13-reader,
+.v18-dialog,
+#v18Organiser {
+  font-family: var(--ls-font-sans) !important;
+  color: var(--ls-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background: var(--ls-bg) !important;
+  font-size: 14px;
+  line-height: 1.55;
+  letter-spacing: -0.01em;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  transition: background-color 140ms var(--ls-ease), border-color 140ms var(--ls-ease), color 140ms var(--ls-ease), box-shadow 140ms var(--ls-ease), transform 140ms var(--ls-ease);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[contenteditable]:focus-visible {
+  outline: 2px solid var(--ls-accent) !important;
+  outline-offset: 2px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* App Shell */
+#app {
+  grid-template-columns: 248px minmax(0, 1fr) 316px;
+  background: var(--ls-bg);
+}
+
+body:not(.rf-visible):not(.wide-learning):not(.reader-docked):not(.spec-open) #app,
+.wide-learning #app {
+  grid-template-columns: 248px minmax(0, 1fr);
+}
+
+.rf-visible:not(.reader-docked):not(.spec-open) #app {
+  grid-template-columns: 248px minmax(0, 1fr) 316px;
+}
+
+/* Collapsible Left Sidebar (desktop) */
+@media (min-width: 581px) {
+  html body.ls-sidebar-collapsed #sidebar {
+    display: none !important;
+  }
+
+  html body.ls-sidebar-collapsed #app,
+  html body.ls-sidebar-collapsed.wide-learning #app,
+  html body.ls-sidebar-collapsed.w-reading-report #app,
+  html body.ls-sidebar-collapsed.sp-open:not(.reader-docked) #app,
+  html body.ls-sidebar-collapsed:not(.rf-visible):not(.wide-learning):not(.reader-docked):not(.spec-open) #app {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  html body.ls-sidebar-collapsed.rf-visible:not(.reader-docked):not(.spec-open) #app {
+    grid-template-columns: minmax(0, 1fr) 316px !important;
+  }
+}
+
+.ls-sidebar-toggle {
+  width: 32px;
+  height: 32px;
+  padding: 0 !important;
+  border: 1px solid transparent !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  color: var(--ls-ink-secondary) !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 120ms var(--ls-ease), color 120ms var(--ls-ease), border-color 120ms var(--ls-ease);
+}
+
+.ls-sidebar-toggle:hover {
+  background: var(--ls-surface-subtle) !important;
+  color: var(--ls-ink) !important;
+  border-color: var(--ls-border) !important;
+}
+
+.ls-sidebar-toggle-brand {
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  color: var(--ls-ink-muted) !important;
+}
+
+@media (max-width: 580px) {
+  .ls-sidebar-toggle {
+    display: none !important;
+  }
+}
+
+/* Left Navigation Sidebar */
+.sidebar {
+  background: var(--ls-surface) !important;
+  border-right: 1px solid var(--ls-border) !important;
+  padding: 20px 14px 24px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.brand {
+  padding: 2px 6px 18px !important;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--ls-border);
+  gap: 11px !important;
+}
+
+.brandmark {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 9px !important;
+  background: var(--ls-accent) !important;
+  color: #ffffff !important;
+  font-size: 18px !important;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.brand b {
+  font-size: 15px !important;
+  font-weight: 700;
+  color: var(--ls-ink);
+  letter-spacing: -0.02em;
+}
+
+.brand small {
+  font-size: 12px !important;
+  color: var(--ls-ink-muted) !important;
+}
+
+.wnavgroup {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  text-transform: none !important;
+  letter-spacing: 0.01em !important;
+  color: var(--ls-ink-muted) !important;
+  padding: 14px 8px 5px !important;
+  border-radius: var(--ls-radius-sm) !important;
+  justify-content: space-between;
+}
+
+.wnavgroup:hover {
+  background: var(--ls-surface-subtle) !important;
+  color: var(--ls-ink-secondary) !important;
+}
+
+.nav {
+  padding: 8px 10px !important;
+  min-height: 36px;
+  border-radius: 8px !important;
+  font-size: 13.5px !important;
+  font-weight: 500;
+  color: var(--ls-ink-secondary) !important;
+  gap: 10px !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nav .sym {
+  width: 18px !important;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ls-ink-muted) !important;
+  flex-shrink: 0;
+}
+
+.nav:hover {
+  background: var(--ls-surface-subtle) !important;
+  color: var(--ls-ink) !important;
+}
+
+.nav.active,
+.wnavrow.active,
+.wnavrow.selected {
+  background: var(--ls-accent) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  box-shadow: none;
+}
+
+.nav.active:hover,
+.wnavrow.active:hover,
+.wnavrow.selected:hover {
+  background: var(--ls-accent-hover) !important;
+  color: #ffffff !important;
+}
+
+.nav.active .sym,
+.nav.active svg,
+.wnavrow.active svg,
+.wnavrow.selected svg {
+  color: #ffffff !important;
+}
+
+.nav .n {
+  font-family: var(--ls-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px !important;
+  color: var(--ls-ink-muted) !important;
+}
+
+.nav.active .n,
+.wnavrow.active .n {
+  color: #d4d4d4 !important;
+}
+
+.sidebar .progress {
+  margin: 14px 4px 6px !important;
+  padding: 12px;
+  background: var(--ls-bg);
+  border: 1px solid var(--ls-border);
+  border-radius: var(--ls-radius-md);
+}
+
+.sidebar .progress small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ls-ink-secondary);
+}
+
+.sidebar .progress b {
+  font-family: var(--ls-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--ls-accent);
+  float: right;
+}
+
+.sidebar .progress .bar {
+  margin-top: 8px;
+  height: 6px;
+  background: var(--ls-border);
+}
+
+.bar > div {
+  background: var(--ls-accent) !important;
+}
+
+.sidebar .progress .hint {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  color: var(--ls-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Main Column & Top Header Bar */
+.main {
+  background: var(--ls-bg) !important;
+  min-width: 0;
+}
+
+.top {
+  height: 58px !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--ls-border) !important;
+  padding: 0 24px !important;
+  gap: 10px !important;
+}
+
+.crumb {
+  font-size: 13px !important;
+  font-weight: 500;
+  color: var(--ls-ink-secondary) !important;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Hide low-value local save telemetry unless there is an error */
+#saveStatus {
+  display: none !important;
+}
+#saveStatus.ls-save-error {
+  display: inline-flex !important;
+  color: #b91c1c !important;
+  font-weight: 600;
+}
+
+/* Buttons — clean padding, legible labels, clear hierarchy */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 7px 14px !important;
+  border: 1px solid var(--ls-border) !important;
+  border-radius: 8px !important;
+  background: var(--ls-surface) !important;
+  color: var(--ls-ink-secondary) !important;
+  font-size: 13px !important;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: var(--ls-shadow-sm) !important;
+}
+
+.btn:hover {
+  background: var(--ls-surface-subtle) !important;
+  border-color: var(--ls-border-strong) !important;
+  color: var(--ls-ink) !important;
+  filter: none !important;
+}
+
+.btn.primary {
+  background: var(--ls-accent) !important;
+  border-color: var(--ls-accent) !important;
+  color: #ffffff !important;
+  font-weight: 600;
+}
+
+.btn.primary:hover {
+  background: var(--ls-accent-hover) !important;
+  border-color: var(--ls-accent-hover) !important;
+  color: #ffffff !important;
+}
+
+/* Labeled enhanced action buttons (replacing cryptic icon-only buttons) */
+.ui8-action.ls-labeled {
+  width: auto !important;
+  min-width: auto !important;
+  height: 34px !important;
+  padding: 0 11px !important;
+  gap: 6px !important;
+  border: 1px solid var(--ls-border) !important;
+  border-radius: 8px !important;
+  background: var(--ls-surface) !important;
+  color: var(--ls-ink-secondary) !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0;
+}
+
+.ui8-action.ls-labeled:hover {
+  background: var(--ls-surface-subtle) !important;
+  border-color: var(--ls-border-strong) !important;
+  color: var(--ls-ink) !important;
+}
+
+.ui8-action.ls-labeled.chosen,
+.ui8-action.ls-labeled.selected,
+.ui8-action.ls-labeled.active,
+.ui8-action.ls-labeled.ls-active {
+  background: var(--ls-accent) !important;
+  border-color: var(--ls-accent) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+
+.ui8-action.ls-labeled.chosen:hover,
+.ui8-action.ls-labeled.selected:hover,
+.ui8-action.ls-labeled.active:hover,
+.ui8-action.ls-labeled.ls-active:hover {
+  background: var(--ls-accent-hover) !important;
+  border-color: var(--ls-accent-hover) !important;
+  color: #ffffff !important;
+}
+
+.ui8-action.ls-labeled.chosen .ui8-icon,
+.ui8-action.ls-labeled.selected .ui8-icon,
+.ui8-action.ls-labeled.active .ui8-icon,
+.ui8-action.ls-labeled.ls-active .ui8-icon {
+  color: #ffffff !important;
+}
+
+.ui8-action.ls-labeled .ui8-icon {
+  width: 15px !important;
+  height: 15px !important;
+}
+
+.ui8-action.ls-labeled.ls-primary {
+  background: var(--ls-accent) !important;
+  border-color: var(--ls-accent) !important;
+  color: #ffffff !important;
+}
+
+.ui8-action.ls-labeled.ls-primary:hover {
+  background: var(--ls-accent-hover) !important;
+  color: #ffffff !important;
+}
+
+/* Segmented switches (Modes & Right Sidebar Scope Switch) */
+.modes,
+.rf-switch {
+  display: inline-flex !important;
+  align-items: center;
+  padding: 3px !important;
+  gap: 3px !important;
+  background: var(--ls-surface-subtle) !important;
+  border: 1px solid var(--ls-border) !important;
+  border-radius: 9px !important;
+}
+
+.modes button,
+.rf-switch button,
+.rf-switch .ui8-action {
+  min-height: 30px !important;
+  height: 30px !important;
+  width: auto !important;
+  padding: 4px 12px !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: var(--ls-ink-muted) !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  white-space: nowrap;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.rf-switch {
+  display: flex !important;
+  width: 100%;
+}
+
+.rf-switch button,
+.rf-switch .ui8-action {
+  flex: 1 1 50% !important;
+}
+
+.modes .chosen,
+.rf-switch .chosen,
+.rf-switch .ui8-action.chosen {
+  background: var(--ls-accent) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+.modes .chosen:hover,
+.rf-switch .chosen:hover,
+.rf-switch .ui8-action.chosen:hover {
+  background: var(--ls-accent-hover) !important;
+  color: #ffffff !important;
+}
+
+.modes .chosen svg,
+.rf-switch .chosen svg,
+.rf-switch .ui8-action.chosen svg {
+  color: #ffffff !important;
+}
+
+/* Content Area & Editorial Hierarchy */
+.content {
+  max-width: 1080px !important;
+  padding: 32px 40px 88px !important;
+}
+
+.hero {
+  margin-bottom: 26px !important;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--ls-border);
+}
+
+.eyebrow,
+.l10-eyebrow {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  color: var(--ls-ink-muted) !important;
+}
+
+.hero h1,
+h1,
+.l10-heading h1,
+.lib8-page-head h1,
+.w-reporthead h1 {
+  font-size: clamp(1.75rem, 2.6vw, 2.25rem) !important;
+  line-height: 1.18 !important;
+  letter-spacing: -0.03em !important;
+  font-weight: 700 !important;
+  color: var(--ls-ink) !important;
+  text-wrap: balance;
+  margin: 6px 0 8px !important;
+}
+
+.hero p,
+.lib8-page-head p {
+  font-size: 14.5px !important;
+  line-height: 1.6;
+  color: var(--ls-ink-muted) !important;
+  max-width: 64ch;
+}
+
+.sectionhead {
+  margin: 30px 0 14px !important;
+}
+
+.sectionhead h2,
+h2,
+.lib8-section-head h2,
+.l10-section-head h2 {
+  font-size: 18px !important;
+  font-weight: 650 !important;
+  letter-spacing: -0.02em !important;
+  color: var(--ls-ink) !important;
+}
+
+/* Zero-pill quiet metadata */
+.tag {
+  background: transparent !important;
+  color: var(--ls-ink-muted) !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em !important;
+}
+
+/* Stats strip — clean tabular metrics */
+.stats {
+  gap: 14px !important;
+  margin: 0 0 28px !important;
+}
+
+.stat {
+  background: var(--ls-surface) !important;
+  border: 1px solid var(--ls-border) !important;
+  border-radius: var(--ls-radius-md) !important;
+  padding: 16px 18px !important;
+}
+
+.stat strong {
+  font-family: var(--ls-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 24px !important;
+  font-weight: 600;
+  color: var(--ls-ink);
+  letter-spacing: -0.02em;
+}
+
+.stat span {
+  font-size: 12.5px !important;
+  color: var(--ls-ink-muted) !important;
+  margin-top: 3px;
+  display: block;
+}
+
+/* Cards & Galleries */
+.gallery {
+  gap: 16px !important;
+}
+
+.tile,
+.l10-card,
+.lib8-card,
+.station,
+.panel,
+.sp-topic,
+.sp-group {
+  background: var(--ls-surface) !important;
+  border: 1px solid var(--ls-border) !important;
+  border-radius: var(--ls-radius-md) !important;
+  box-shadow: none !important;
+}
+
+.tile:hover,
+.l10-card:hover,
+.lib8-card:hover {
+  border-color: var(--ls-border-strong) !important;
+  box-shadow: var(--ls-shadow-md) !important;
+  transform: translateY(-2px);
+}
+
+.tileart {
+  height: 104px !important;
+  background: var(--ls-surface-subtle) !important;
+  border-bottom: 1px solid var(--ls-border);
+}
+
+.tilebody {
+  padding: 15px 16px !important;
+}
+
+.tilebody strong {
+  font-size: 15px !important;
+  font-weight: 650;
+  color: var(--ls-ink);
+}
+
+.tilebody .muted {
+  font-size: 12.5px !important;
+  color: var(--ls-ink-muted) !important;
+  line-height: 1.45;
+  margin: 5px 0 12px !important;
+}
+
+/* Remove thick left accent bars (anti-slop) */
+.spec,
+.w-guide {
+  border-left: 1px solid var(--ls-border) !important;
+  border: 1px solid var(--ls-border) !important;
+  border-radius: var(--ls-radius-md) !important;
+  background: var(--ls-surface) !important;
+  padding: 14px 16px !important;
+}
+
+.w-guide {
+  background: var(--ls-surface-subtle) !important;
+  padding: 10px 14px !important;
+  margin: 16px 0 10px !important;
+}
+
+/* Quick-start Home Grid */
+.ls-quickstart {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+@media (max-width: 780px) {
+  .ls-quickstart {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ls-qcard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 6px;
+  padding: 18px 20px;
+  background: var(--ls-surface);
+  border: 1px solid var(--ls-border);
+  border-radius: var(--ls-radius-lg);
+  cursor: pointer;
+}
+
+.ls-qcard:hover {
+  border-color: var(--ls-accent);
+  box-shadow: var(--ls-shadow-md);
+  transform: translateY(-2px);
+  background: var(--ls-surface);
+}
+
+.ls-qcard-kicker {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ls-ink-muted);
+}
+
+.ls-qcard-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ls-ink);
+  letter-spacing: -0.02em;
+}
+
+.ls-qcard-desc {
+  font-size: 13px;
+  color: var(--ls-ink-muted);
+  line-height: 1.5;
+}
+
+.ls-qcard-cta {
+  margin-top: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ls-accent);
+}
+
+/* Study Library (V10) — clear mode bar & card hierarchy */
+.l10-heading {
+  flex-wrap: wrap;
+  gap: 14px !important;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ls-border);
+  margin-bottom: 18px !important;
+}
+
+.l10-mode-caption {
+  margin: 0 0 22px !important;
+  font-size: 13px !important;
+  color: var(--ls-ink-muted) !important;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.l10-tools {
+  gap: 8px !important;
+}
+
+.l10-grid {
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)) !important;
+  gap: 16px !important;
+}
+
+.l10-cover {
+  height: 112px !important;
+  background: var(--ls-bg) !important;
+  border-bottom: 1px solid var(--ls-border) !important;
+}
+
+.l10-card-bottom {
+  padding: 13px 14px 10px !important;
+}
+
+.l10-card-title {
+  font-size: 14px !important;
+  font-weight: 650 !important;
+  color: var(--ls-ink);
+}
+
+.l10-new {
+  border: 1.5px dashed var(--ls-border-strong) !important;
+  border-radius: var(--ls-radius-md) !important;
+  background: var(--ls-surface) !important;
+  color: var(--ls-ink-secondary) !important;
+  font-weight: 500;
+  font-size: 13px !important;
+}
+
+.l10-new:hover {
+  border-color: var(--ls-accent) !important;
+  color: var(--ls-accent) !important;
+  background: var(--ls-accent-soft) !important;
+}
+
+/* Source Library (V8) */
+.lib8-page-head {
+  align-items: center !important;
+  margin-bottom: 20px !important;
+}
+
+.lib8-page-head .lib8-actions {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  gap: 8px !important;
+}
+
+.lib8-inbox-drop {
+  background: var(--ls-surface) !important;
+  border: 1.5px dashed var(--ls-border-strong) !important;
+  border-radius: var(--ls-radius-lg) !important;
+  padding: 20px 24px !important;
+  margin-bottom: 26px !important;
+}
+
+.lib8-inbox-drop:hover {
+  border-color: var(--ls-accent) !important;
+}
+
+.lib8-inbox-drop form {
+  border: 1px solid var(--ls-border-strong) !important;
+  border-radius: 9px !important;
+  padding: 4px 6px !important;
+}
+
+.lib8-folder {
+  border: 1px solid var(--ls-border) !important;
+  border-radius: var(--ls-radius-md) !important;
+  background: var(--ls-surface) !important;
+}
+
+.lib8-folder.is-open {
+  border-color: var(--ls-border-strong) !important;
+}
+
+.lib8-actions {
+  gap: 6px !important;
+}
+
+/* Right Contextual Resource Sidebar — streamlined, less chrome */
+.rf-visible #right {
+  background: var(--ls-surface) !important;
+  border-left: 1px solid var(--ls-border) !important;
+  padding: 16px 14px !important;
+}
+
+.rf-head {
+  margin-bottom: 10px !important;
+}
+
+.rf-head small {
+  display: none !important;
+}
+
+.rf-head h3 {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  color: var(--ls-ink);
+  margin: 0 !important;
+}
+
+.rf-scope {
+  padding: 10px 0 8px !important;
+  gap: 8px !important;
+}
+
+.rf-scope small {
+  font-size: 10.5px !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  color: var(--ls-ink-muted) !important;
+}
+
+.rf-scope b {
+  font-size: 13.5px !important;
+  color: var(--ls-ink);
+}
+
+#rfSearch {
+  border: 1px solid var(--ls-border) !important;
+  border-radius: 8px !important;
+  padding: 8px 11px !important;
+  font-size: 13px !important;
+  background: var(--ls-bg) !important;
+  margin-bottom: 12px !important;
+}
+
+#rfSearch:focus {
+  background: var(--ls-surface) !important;
+  border-color: var(--ls-accent) !important;
+}
+
+.rf-bottom {
+  border-top: 1px solid var(--ls-border) !important;
+  margin-top: 14px !important;
+  padding-top: 12px !important;
+}
+
+/* Writing & Final Report Surface */
+.w-paper {
+  background: var(--ls-surface) !important;
+  border: 1px solid var(--ls-border) !important;
+  border-radius: var(--ls-radius-lg) !important;
+  padding: 36px 44px 56px !important;
+  box-shadow: var(--ls-shadow-sm) !important;
+}
+
+.w-surface {
+  font-family: var(--ls-font-serif) !important;
+  font-size: 16px !important;
+  line-height: 1.78 !important;
+  color: var(--ls-ink) !important;
+}
+
+.w-surface #reportTitle,
+.w-major,
+.w-section-title {
+  font-family: var(--ls-font-sans) !important;
+  color: var(--ls-ink) !important;
+}
+
+.wtools {
+  background: var(--ls-surface) !important;
+  border: 1px solid var(--ls-border) !important;
+  border-radius: var(--ls-radius-md) !important;
+  padding: 6px 10px !important;
+  margin-bottom: 12px;
+  gap: 4px !important;
+  box-shadow: var(--ls-shadow-sm) !important;
+}
+
+.wtools button,
+.wtools select {
+  min-height: 30px !important;
+  border-radius: 6px !important;
+}
+
+.wtools button:hover {
+  background: var(--ls-surface-subtle) !important;
+}
+
+.p9-panel {
+  border: 1px solid var(--ls-border) !important;
+  border-radius: var(--ls-radius-md) !important;
+  background: var(--ls-surface) !important;
+  padding: 14px 16px !important;
+  box-shadow: var(--ls-shadow-sm);
+}
+
+/* Canvas Editor & PDF Reader — crisper toolbars and active states */
+.c14-header {
+  flex-basis: 50px !important;
+  border-bottom: 1px solid var(--ls-border) !important;
+  padding: 0 16px !important;
+  background: var(--ls-surface) !important;
+}
+
+body.c14-editor #content > .study-toolbar {
+  padding: 7px 14px !important;
+  border-bottom: 1px solid var(--ls-border) !important;
+  background: var(--ls-surface) !important;
+}
+
+body.c14-editor .c12-tools {
+  justify-content: flex-start !important;
+  gap: 5px !important;
+}
+
+body.c14-editor .c12-tools button {
+  min-height: 32px !important;
+  height: 32px !important;
+  border-radius: 7px !important;
+}
+
+body.c14-editor .c12-tools .ui8-action.active,
+.c16-text-toolbar .ui8-action.active {
+  background: var(--ls-accent) !important;
+  color: #ffffff !important;
+}
+
+/* Monochrome canvas/table/map selection outlines */
+body.c14-editor #studyBlocks .study-block.c12-selected,
+body.c14-editor #studyBlocks .study-block.c12-editing {
+  outline: 1.5px solid var(--ls-ink) !important;
+  outline-offset: 2px !important;
+}
+
+.c12-corner {
+  border: 1.5px solid var(--ls-ink) !important;
+  background: #ffffff !important;
+  width: 9px !important;
+  height: 9px !important;
+  bottom: -5px !important;
+  right: -5px !important;
+  border-radius: 2px !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16) !important;
+}
+
+.c14-ghost {
+  border: 1.5px solid var(--ls-ink) !important;
+  background: rgba(17, 17, 17, 0.06) !important;
+}
+
+.c15-cell-active {
+  box-shadow: inset 0 0 0 1px var(--ls-ink) !important;
+}
+
+.c15-cellobject.selected,
+.map-node:hover,
+.map-node.selected {
+  outline: 1px solid var(--ls-ink) !important;
+  outline-offset: 2px !important;
+}
+
+.c15-cellresize {
+  border-color: var(--ls-ink) !important;
+}
+
+.c15-mini-selection {
+  border-color: var(--ls-ink) !important;
+  background: rgba(17, 17, 17, 0.08) !important;
+}
+
+/* Pure, borderless, nameless images on canvas (both edit board and reading view) */
+#studyBlocks .study-block.ls-canvas-image,
+#studyBlocks .study-block:has(.embedded-source > img),
+#studyBlocks .study-block:has(.excerpt-body > img),
+.l10-reading-board .study-block.ls-canvas-image,
+.l10-reading-board .study-block:has(.embedded-source > img),
+.l10-reading-board .study-block:has(.excerpt-body > img),
+.l10-reading-section .study-block.ls-canvas-image,
+.l10-reading-section .study-block:has(.embedded-source > img),
+.l10-reading-section .study-block:has(.excerpt-body > img) {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+#studyBlocks .study-block.ls-canvas-image .embedded-source,
+#studyBlocks .study-block.ls-canvas-image .excerpt-body,
+#studyBlocks .study-block:has(.embedded-source > img) .embedded-source,
+#studyBlocks .study-block:has(.excerpt-body > img) .excerpt-body,
+.l10-reading-board .study-block:has(.embedded-source > img) .embedded-source,
+.l10-reading-board .study-block:has(.excerpt-body > img) .excerpt-body,
+.l10-reading-section .study-block:has(.embedded-source > img) .embedded-source,
+.l10-reading-section .study-block:has(.excerpt-body > img) .excerpt-body {
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  line-height: 0 !important;
+}
+
+#studyBlocks .study-block.ls-canvas-image img,
+#studyBlocks .study-block:has(.embedded-source > img) .embedded-source > img,
+#studyBlocks .study-block:has(.excerpt-body > img) .excerpt-body > img,
+.l10-reading-board .study-block:has(.embedded-source > img) .embedded-source > img,
+.l10-reading-board .study-block:has(.excerpt-body > img) .excerpt-body > img,
+.l10-reading-section .study-block:has(.embedded-source > img) .embedded-source > img,
+.l10-reading-section .study-block:has(.excerpt-body > img) .excerpt-body > img {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+#studyBlocks .study-block.ls-canvas-image .source-jump,
+#studyBlocks .study-block.ls-canvas-image .study-block-head,
+#studyBlocks .study-block.ls-canvas-image [data-excerpt-report],
+#studyBlocks .study-block.ls-canvas-image .study-edit:empty,
+#studyBlocks .study-block:has(.embedded-source > img) .source-jump,
+#studyBlocks .study-block:has(.embedded-source > img) .study-block-head,
+#studyBlocks .study-block:has(.excerpt-body > img) .source-jump,
+#studyBlocks .study-block:has(.excerpt-body > img) .study-block-head,
+#studyBlocks .study-block:has(.excerpt-body > img) [data-excerpt-report],
+#studyBlocks .study-block:has(.excerpt-body > img) .study-edit:empty,
+.l10-reading-board .study-block:has(.embedded-source > img) .source-jump,
+.l10-reading-board .study-block:has(.excerpt-body > img) .source-jump,
+.l10-reading-board .study-block:has(.excerpt-body > img) .study-edit:empty,
+.l10-reading-section .study-block:has(.embedded-source > img) .source-jump,
+.l10-reading-section .study-block:has(.excerpt-body > img) .source-jump,
+.l10-reading-section .study-block:has(.excerpt-body > img) .study-edit:empty {
+  display: none !important;
+}
+
+body.c14-editor:not(.reading-study) #studyBlocks .study-block.ls-canvas-image:hover:not(.c12-selected),
+body.c14-editor:not(.reading-study) #studyBlocks .study-block:has(.embedded-source > img):hover:not(.c12-selected),
+body.c14-editor:not(.reading-study) #studyBlocks .study-block:has(.excerpt-body > img):hover:not(.c12-selected) {
+  outline: 1px solid rgba(17, 17, 17, 0.24) !important;
+  outline-offset: 0 !important;
+  cursor: grab !important;
+}
+
+body.c14-editor #studyBlocks .study-block.ls-canvas-image.c12-selected,
+body.c14-editor #studyBlocks .study-block:has(.embedded-source > img).c12-selected,
+body.c14-editor #studyBlocks .study-block:has(.excerpt-body > img).c12-selected {
+  outline: 1.5px solid var(--ls-ink) !important;
+  outline-offset: 0 !important;
+}
+
+/* Tactile Sources -> Canvas Drag & Drop System */
+body.c14-editor:not(.reading-study) #right [data-v3-source],
+body.c14-editor:not(.reading-study) #right [data-v18-source],
+body.c14-editor:not(.reading-study) #right [data-asset] {
+  cursor: grab;
+  touch-action: none;
+}
+
+body.c14-editor:not(.reading-study) #right [data-v3-source] .lib8-open,
+body.c14-editor:not(.reading-study) #right [data-asset] .lib8-open,
+body.c14-editor:not(.reading-study) #right [data-v3-source] .rf-file,
+body.c14-editor:not(.reading-study) #right [data-asset] .rf-file {
+  cursor: grab;
+}
+
+body.ls-dragging-source,
+body.ls-dragging-source * {
+  cursor: grabbing !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+.ls-drag-origin {
+  opacity: 0.34 !important;
+  transform: scale(0.97) !important;
+  transition: opacity 120ms var(--ls-ease), transform 120ms var(--ls-ease) !important;
+}
+
+.ls-drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2147483640;
+  pointer-events: none;
+  will-change: transform, width, height, opacity;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1.5px solid #111111;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.2), 0 4px 12px rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+  transition: width 150ms var(--ls-ease), height 150ms var(--ls-ease), border-radius 150ms var(--ls-ease), box-shadow 150ms var(--ls-ease), opacity 140ms var(--ls-ease), border-color 140ms var(--ls-ease);
+}
+
+.ls-drag-ghost.is-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  width: 224px;
+  height: 56px;
+}
+
+.ls-drag-ghost.is-chip .ls-ghost-thumb {
+  width: 38px;
+  height: 38px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #f4f4f4;
+  border: 1px solid #e5e5e5;
+}
+
+.ls-drag-ghost.is-chip .ls-ghost-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  background: #111111;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ls-drag-ghost.is-chip .ls-ghost-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ls-drag-ghost.is-chip .ls-ghost-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #111111;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ls-drag-ghost.is-chip .ls-ghost-sub {
+  font-size: 11px;
+  color: #737373;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ls-drag-ghost.is-canvas {
+  border-radius: 6px;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.18), 0 6px 16px rgba(0, 0, 0, 0.09);
+}
+
+.ls-drag-ghost.is-canvas.is-image {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.22), 0 6px 16px rgba(0, 0, 0, 0.1);
+}
+
+.ls-drag-ghost.is-canvas.is-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ls-drag-ghost.is-canvas.is-card {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  background: #ffffff;
+  border: 1.5px solid #111111;
+}
+
+.ls-drag-ghost.is-canvas.is-card .ls-ghost-card-kind {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #737373;
+}
+
+.ls-drag-ghost.is-canvas.is-card .ls-ghost-card-title {
+  font-size: 14px;
+  font-weight: 650;
+  color: #111111;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ls-drag-ghost.is-cancelling {
+  opacity: 0 !important;
+  transition: transform 150ms var(--ls-ease), opacity 140ms var(--ls-ease) !important;
+}
+
+/* Canvas drop target & exact footprint */
+#studyBlocks.ls-drop-active {
+  box-shadow: inset 0 0 0 2px #111111 !important;
+  transition: box-shadow 140ms var(--ls-ease);
+}
+
+#studyBlocks.ls-drop-active .board-world {
+  background-image: radial-gradient(#b5b5b5 1px, transparent 1px) !important;
+  background-size: 20px 20px !important;
+}
+
+.ls-drop-footprint {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1990;
+  border: 1.5px dashed #111111;
+  background: rgba(17, 17, 17, 0.045);
+  box-sizing: border-box;
+}
+
+.ls-drop-footprint.is-image {
+  border-radius: 0;
+}
+
+.ls-snap-guide-x,
+.ls-snap-guide-y {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1995;
+  background: #111111;
+  opacity: 0.45;
+}
+
+.ls-snap-guide-x {
+  width: 1px;
+  top: 0;
+  bottom: 0;
+}
+
+.ls-snap-guide-y {
+  height: 1px;
+  left: 0;
+  right: 0;
+}
+
+.ls-folder-drop-target {
+  outline: 2px solid #111111 !important;
+  outline-offset: -2px !important;
+  background: #f0f0f0 !important;
+}
+
+.ls-cell-drop-target {
+  box-shadow: inset 0 0 0 2px #111111 !important;
+  background: rgba(17, 17, 17, 0.04) !important;
+}
+
+/* OS desktop file drag-over banner on canvas */
+.ls-file-drop-banner {
+  position: sticky;
+  top: 16px;
+  left: 50%;
+  margin: 16px auto;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  z-index: 2005;
+  pointer-events: none;
+  padding: 10px 18px;
+  border-radius: 9px;
+  background: #111111;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+}
+
+/* Tactile landing settle animation */
+@keyframes ls-drop-settle {
+  0% {
+    transform: scale(1.035);
+    opacity: 0.88;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.study-block.ls-just-dropped {
+  animation: ls-drop-settle 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* =====================================================================
+   Document Pages — Clean Notion-style Header, Rows & Drag-to-Rearrange
+   ===================================================================== */
+
+/* Remove redundant page backlinks & rename-page buttons */
+.l10-breadcrumb,
+.study-crumb,
+[data-l10-action="rename-canvas"],
+[data-v3-rename],
+[data-l10-action="parent"] {
+  display: none !important;
+}
+
+/* Eliminate giant empty vertical space on Document Pages */
+body.ls-doc-page .l10-heading {
+  margin: 0 0 12px !important;
+  padding-bottom: 12px !important;
+  border-bottom: 1px solid var(--ls-border) !important;
+}
+
+body.ls-doc-page .l10-eyebrow,
+body.ls-doc-page .l10-mode-caption,
+body.ls-doc-page .study-nav,
+body.ls-doc-page #content > .sectionhead,
+body.ls-doc-page #content > .hint,
+body.ls-doc-page .l10-heading [data-l10-action="gallery"],
+body.ls-doc-page .l10-heading [data-l10-action="read"] {
+  display: none !important;
+}
+
+/* Inline double-click / double-tap page title renaming */
+.l10-heading h1[data-ls-editable-title] {
+  cursor: text;
+  border-radius: 6px;
+  padding: 2px 6px;
+  margin-left: -6px !important;
+  transition: background-color 120ms var(--ls-ease);
+}
+
+.l10-heading h1[data-ls-editable-title]:hover {
+  background: var(--ls-surface-subtle);
+}
+
+.ls-inline-title-input {
+  font-family: var(--ls-font-sans) !important;
+  font-size: clamp(1.75rem, 2.6vw, 2.25rem) !important;
+  line-height: 1.18 !important;
+  letter-spacing: -0.03em !important;
+  font-weight: 700 !important;
+  color: var(--ls-ink) !important;
+  background: var(--ls-surface-subtle) !important;
+  border: 1.5px solid var(--ls-ink) !important;
+  border-radius: 8px !important;
+  padding: 2px 8px !important;
+  margin: 4px 0 6px -8px !important;
+  width: min(560px, 100%) !important;
+  outline: none !important;
+}
+
+/* Compact single-row document page toolbar */
+body.ls-doc-page #content > .study-toolbar {
+  margin: 0 0 18px !important;
+  padding: 6px 8px !important;
+  background: var(--ls-surface) !important;
+  border: 1px solid var(--ls-border) !important;
+  border-radius: var(--ls-radius-md) !important;
+}
+
+body.ls-doc-page #content > .study-toolbar .l10-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px !important;
+}
+
+/* Document Page block flow & Notion-style horizontal rows */
+#studyBlocks.document-drop {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  min-height: 160px;
+  position: relative;
+}
+
+body.reading-study #studyBlocks.document-drop {
+  gap: 12px !important;
+}
+
+.ls-doc-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  position: relative;
+  width: 100%;
+  overflow: visible;
+}
+
+.ls-doc-row.is-multi {
+  align-items: start;
+}
+
+@media (max-width: 720px) {
+  .ls-doc-row.is-multi {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .ls-col-resizer {
+    display: none !important;
+  }
+}
+
+.ls-doc-cell {
+  min-width: 0;
+  position: relative;
+  overflow: visible;
+}
+
+.ls-doc-cell:has(> .ls-block-entered) {
+  z-index: 25;
+}
+
+/* Yield outer block edge resizers when drilled inside a composite block (so internal table handles have unobstructed ownership) */
+.ls-doc-cell:has(> .ls-block-entered) > .ls-block-edge {
+  display: none !important;
+}
+
+/* ============================================================================
+   DIRECT-MANIPULATION BLOCK INTERACTION SYSTEM (Canva / LiveDiagram / Craft)
+   ============================================================================ */
+
+/* Global locked cursors during active manipulation (zero cursor flicker) */
+body.ls-resizing-col {
+  user-select: none !important;
+}
+
+html body.ls-cursor-grabbing,
+html body.ls-cursor-grabbing * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+html body.ls-cursor-move,
+html body.ls-cursor-move * {
+  cursor: move !important;
+  user-select: none !important;
+}
+
+html body.ls-cursor-col-resize,
+html body.ls-cursor-col-resize * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+html body.ls-cursor-row-resize,
+html body.ls-cursor-row-resize * {
+  cursor: row-resize !important;
+  user-select: none !important;
+}
+
+html body.ls-cursor-ew-resize,
+html body.ls-cursor-ew-resize * {
+  cursor: ew-resize !important;
+  user-select: none !important;
+}
+
+html body.ls-cursor-cell-select,
+html body.ls-cursor-cell-select * {
+  cursor: default !important;
+  user-select: none !important;
+}
+
+/* Multi-column row divider between side-by-side blocks */
+.ls-col-resizer {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  right: -13px;
+  width: 10px;
+  cursor: col-resize;
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ls-col-resizer::after {
+  content: '';
+  width: 2px;
+  height: 100%;
+  border-radius: 2px;
+  background: transparent;
+  transition: background-color 120ms var(--ls-ease), width 120ms var(--ls-ease);
+}
+
+/* Only the divider currently under the pointer, or actively being dragged,
+   advertises resizing. Hovering over either neighboring block is not enough. */
+.ls-col-resizer.ls-resize-armed::after,
+.ls-col-resizer.is-resizing::after {
+  background: #777777 !important;
+  width: 2px;
+}
+
+/* Standalone left-aligned document blocks: only the movable right boundary. */
+.ls-doc-cell {
+  max-width: 100%;
+}
+
+.ls-block-edge {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 12px;
+  cursor: ew-resize;
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 120ms var(--ls-ease);
+}
+
+.ls-block-edge-l {
+  display: none !important;
+}
+
+.ls-block-edge-r {
+  right: -6px;
+}
+
+.ls-block-edge::after {
+  content: '';
+  width: 3px;
+  height: min(44px, 55%);
+  min-height: 18px;
+  border-radius: 999px;
+  background: #c7c7c7;
+  transition: background-color 120ms var(--ls-ease), height 120ms var(--ls-ease), width 120ms var(--ls-ease);
+}
+
+/* Keep the invisible hit area active but reveal only the actual hovered edge. */
+.ls-block-edge.ls-resize-armed,
+.ls-block-edge.is-resizing {
+  opacity: 1;
+}
+
+.ls-doc-cell:has(> .ls-block-entered) > .ls-block-edge {
+  display: none !important;
+}
+
+.ls-block-edge.ls-resize-armed::after,
+.ls-block-edge.is-resizing::after {
+  background: #777777;
+  /* Fixed-size affordance: no visual growth or jump when picking it up. */
+}
+
+/* Floating monochrome width readout pill during active boundary/column resize */
+.ls-resize-readout {
+  position: fixed;
+  z-index: 2147483642;
+  pointer-events: none;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #111111;
+  color: #ffffff;
+  font-family: var(--ls-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+  white-space: nowrap;
+}
+
+/* Completely suppress baseline hover header (⠿ Text ↑ ↓ ×), hover-expanding inline bars, and dashed hover box (strictly higher specificity than body <style>) */
+html body:not(.reading-study) #studyBlocks.document-drop .study-block .study-block-head,
+html body:not(.reading-study) #studyBlocks.document-drop .study-block:hover .study-block-head,
+html body:not(.reading-study) #studyBlocks.document-drop .study-block:focus-within .study-block-head,
+html body #studyBlocks .study-block .study-block-head {
+  display: none !important;
+}
+
+/* Prevent hover from revealing inlineactions / excerpt-report in document flow (causes vertical displacement!) */
+html body:not(.reading-study) #studyBlocks.document-drop .study-block:hover .inlineactions,
+html body:not(.reading-study) #studyBlocks.document-drop .study-block:hover [data-excerpt-report] {
+  display: none !important;
+}
+
+html body:not(.reading-study) #studyBlocks.document-drop .study-block.ls-block-entered .inlineactions {
+  display: flex !important;
+}
+
+html body:not(.reading-study) #studyBlocks.document-drop .study-block:hover:not(.c12-selected):not(.c12-editing),
+html body #studyBlocks.document-drop .study-block:hover {
+  outline: none !important;
+}
+
+/* Document Page Blocks — base styling & zero-displacement hover */
+html body #studyBlocks.document-drop {
+  cursor: default;
+}
+
+html body #studyBlocks.document-drop .study-block {
+  position: relative !important;
+  margin: 0 !important;
+  padding: 2px 0 !important;
+  border-radius: 6px !important;
+  box-shadow: none;
+  transition: opacity 120ms var(--ls-ease), background-color 120ms var(--ls-ease), box-shadow 120ms var(--ls-ease);
+}
+
+html body:not(.reading-study) #studyBlocks.document-drop .study-block:hover {
+  background: rgba(0, 0, 0, 0.018) !important;
+}
+
+html body:not(.reading-study) #studyBlocks.document-drop .study-block.ls-canvas-image:hover {
+  background: transparent !important;
+}
+
+/* ----------------------------------------------------------------------------
+   Context-Aware Cursor Semantics (communicates exact affordance before clicking)
+   ---------------------------------------------------------------------------- */
+
+/* Level 0 & 1: Draggable blocks show open-hand (grab) */
+html body:not(.reading-study) #studyBlocks.document-drop .study-block:not(.ls-block-entered):not(.ls-block-editing) {
+  cursor: grab;
+}
+
+/* Simple text/heading blocks at Level 0/3: editable text shows text caret for efficient single-click editing */
+html body:not(.reading-study) #studyBlocks.document-drop .study-block[data-ls-kind="text"]:not(.ls-block-selected) [contenteditable="true"],
+html body:not(.reading-study) #studyBlocks.document-drop .study-block[data-ls-kind="heading"]:not(.ls-block-selected) [contenteditable="true"],
+html body:not(.reading-study) #studyBlocks.document-drop .study-block[data-ls-kind="excerpt"]:not(.ls-block-selected) [contenteditable="true"] {
+  cursor: text;
+}
+
+/* When a block IS selected at Level 1, dragging anywhere on it moves the block -> show open-hand (grab) */
+html body:not(.reading-study) #studyBlocks.document-drop .study-block.ls-block-selected,
+html body:not(.reading-study) #studyBlocks.document-drop .study-block.ls-block-selected * {
+  cursor: grab;
+}
+
+/* Composite blocks (table, map, embed) at Level 0 or 1: entire block behaves as one draggable object */
+html body:not(.reading-study) #studyBlocks.document-drop .study-block[data-ls-kind="table"]:not(.ls-block-entered),
+html body:not(.reading-study) #studyBlocks.document-drop .study-block[data-ls-kind="table"]:not(.ls-block-entered) *,
+html body:not(.reading-study) #studyBlocks.document-drop .study-block[data-ls-kind="map"]:not(.ls-block-entered),
+html body:not(.reading-study) #studyBlocks.document-drop .study-block[data-ls-kind="map"]:not(.ls-block-entered) *,
+html body:not(.reading-study) #studyBlocks.document-drop .study-block[data-ls-kind="embed"]:not(.ls-block-entered),
+html body:not(.reading-study) #studyBlocks.document-drop .study-block[data-ls-kind="embed"]:not(.ls-block-entered) *,
+html body:not(.reading-study) #studyBlocks.document-drop .study-block[data-ls-kind="image"],
+html body:not(.reading-study) #studyBlocks.document-drop .study-block[data-ls-kind="image"] * {
+  cursor: grab;
+}
+
+/* Level 2 (Entered inside composite block): default arrow on container & unselected/selected cells, text ONLY on actively edited cell, move on internal components */
+html body:not(.reading-study) #studyBlocks.document-drop .study-block.ls-block-entered {
+  cursor: default;
+}
+
+html body:not(.reading-study) #studyBlocks .study-block[data-ls-kind="table"].ls-block-entered td,
+html body:not(.reading-study) #studyBlocks.study-board .study-block[data-ls-kind="table"].c12-editing td {
+  cursor: default !important;
+  transition: background-color 90ms var(--ls-ease);
+}
+
+html body:not(.reading-study) #studyBlocks .study-block[data-ls-kind="table"].ls-block-entered td.ls-tbl-cell-editing,
+html body:not(.reading-study) #studyBlocks.study-board .study-block[data-ls-kind="table"].c12-editing td.ls-tbl-cell-editing {
+  cursor: text !important;
+  user-select: text !important;
+}
+
+html body:not(.reading-study) #studyBlocks.document-drop .study-block.ls-block-entered [data-map-text][contenteditable="true"]:focus {
+  cursor: text;
+}
+
+/* Node hover predicts direct pickup at every selection level. */
+html body:not(.reading-study) #studyBlocks:is(.document-drop,.study-board) .study-block[data-ls-kind="map"] .map-node,
+html body:not(.reading-study) #studyBlocks:is(.document-drop,.study-board) .study-block[data-ls-kind="map"] .map-node .map-handle,
+html body:not(.reading-study) #studyBlocks:is(.document-drop,.study-board) .study-block[data-ls-kind="map"] .map-node [data-map-text]:not(:focus) {
+  cursor: grab !important;
+}
+html body:not(.reading-study) #studyBlocks:is(.document-drop,.study-board) .study-block[data-ls-kind="map"] .map-node [data-map-text]:focus,
+html body:not(.reading-study) #studyBlocks:is(.document-drop,.study-board) .study-block[data-ls-kind="map"] .map-node [data-map-text]:focus * {
+  cursor: text !important;
+}
+html body.ls-cursor-grabbing:not(.reading-study) #studyBlocks:is(.document-drop,.study-board) .study-block[data-ls-kind="map"] .map-node,
+html body.ls-cursor-grabbing:not(.reading-study) #studyBlocks:is(.document-drop,.study-board) .study-block[data-ls-kind="map"] .map-node * {
+  cursor: grabbing !important;
+}
+html body:not(.reading-study) #studyBlocks .study-block[data-ls-kind="map"] .map-node.ls-map-node-dragging {
+  box-shadow: 0 5px 16px rgba(0,0,0,.12) !important;
+}
+
+/* Actionable controls ALWAYS show pointer cursor (excluding internal drag/resize handles) */
+html body:not(.reading-study) #studyBlocks .study-block button:not(.ls-tbl-col-handle):not(.ls-tbl-row-handle):not(.ls-tbl-col-resizer):not(.ls-tbl-row-resizer),
+html body:not(.reading-study) #studyBlocks .study-block a,
+html body:not(.reading-study) #studyBlocks .study-block .ls-block-del,
+html body:not(.reading-study) #studyBlocks .study-block .c15-table-add,
+html body:not(.reading-study) #studyBlocks .study-block .source-jump {
+  cursor: pointer !important;
+}
+
+/* Keep internal drag/resize handles locked to their exact semantic cursors (Document Pages & Free Canvas) */
+html body:not(.reading-study) #studyBlocks .study-block .ls-tbl-col-handle,
+html body:not(.reading-study) #studyBlocks .study-block .ls-tbl-row-handle {
+  cursor: move !important;
+}
+
+html body:not(.reading-study) #studyBlocks .study-block .ls-tbl-col-resizer,
+html body:not(.reading-study) #studyBlocks.document-drop .ls-col-resizer {
+  cursor: col-resize !important;
+}
+
+html body:not(.reading-study) #studyBlocks .study-block .ls-tbl-row-resizer {
+  cursor: row-resize !important;
+}
+
+html body:not(.reading-study) #studyBlocks.document-drop .ls-block-edge {
+  cursor: ew-resize !important;
+}
+
+/* Free Canvas Table cursors & monochrome selection hierarchy */
+html body:not(.reading-study) #studyBlocks.study-board .study-block[data-ls-kind="table"]:not(.c12-editing),
+html body:not(.reading-study) #studyBlocks.study-board .study-block[data-ls-kind="table"]:not(.c12-editing) * {
+  cursor: grab;
+}
+
+html body:not(.reading-study) #studyBlocks.study-board .study-block[data-ls-kind="table"].c12-editing {
+  cursor: default !important;
+  overflow: visible !important;
+}
+
+/* Hide outer Free Canvas corner resizer while drilled inside table so internal resizing stays isolated */
+html body.c14-editor #studyBlocks.study-board .study-block[data-ls-kind="table"].c12-editing > .c12-corner {
+  display: none !important;
+}
+
+html body.c14-editor #studyBlocks.study-board .study-block.c12-selected,
+html body.c14-editor #studyBlocks.study-board .study-block.c12-editing {
+  outline: 1.5px solid #111111 !important;
+  outline-offset: 2px !important;
+}
+
+html body.c14-editor #studyBlocks.study-board .study-block.c12-editing[data-ls-kind="table"] {
+  outline: 1px solid #d0d0d0 !important;
+}
+
+html body.c14-editor #studyBlocks.study-board .c12-corner {
+  border-color: #111111 !important;
+}
+
+/* Replace legacy blue active-cell border with restrained monochrome (handled by unified selection box) */
+html body #studyBlocks .study-table .c15-cell-active {
+  box-shadow: none !important;
+}
+
+/* ----------------------------------------------------------------------------
+   Selection Hierarchy Highlights (Level 1 = Block, Level 2 = Inside Composite)
+   ---------------------------------------------------------------------------- */
+
+/* Level 1: Whole Block Selected — crisp Canva/Craft monochrome highlight ring */
+html body:not(.reading-study) #studyBlocks.document-drop .study-block.ls-block-selected {
+  box-shadow: none !important;
+  background: rgba(17, 17, 17, 0.055) !important;
+  outline: none !important;
+}
+
+html body:not(.reading-study) #studyBlocks.document-drop .study-block.ls-canvas-image.ls-block-selected {
+  background: transparent !important;
+  box-shadow: 0 3px 12px rgba(0,0,0,0.10) !important;
+  border-radius: 2px !important;
+}
+
+/* Level 2: Drilled Inside Composite Block (Table / Mind Map / Embed) */
+html body:not(.reading-study) #studyBlocks.document-drop .study-block.ls-block-entered {
+  box-shadow: 0 0 0 1px #b8b8b8 !important;
+  background: #ffffff !important;
+  outline: none !important;
+}
+
+/* Ensure tables never clip their floating column/row handles or +Row/+Col buttons */
+html body #studyBlocks .study-block[data-ls-kind="table"],
+html body #studyBlocks .c15-table-wrap {
+  overflow: visible !important;
+}
+
+/* Hide block × button while drilled inside a table so it never overlaps top-right column handle or cell */
+html body:not(.reading-study) #studyBlocks .study-block[data-ls-kind="table"].ls-block-entered > .ls-block-del {
+  display: none !important;
+}
+
+/* Level 2 Table: +Row / +Col controls visible cleanly when entered (Document Pages & Free Canvas) */
+html body:not(.reading-study) #studyBlocks .study-block.ls-block-entered .c15-table-add,
+html body:not(.reading-study) #studyBlocks.study-board .study-block.c12-editing .c15-table-add {
+  display: grid !important;
+  background: #ffffff !important;
+  border: 1px solid #d4d4d4 !important;
+  color: #404040 !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.07);
+  transition: background-color 110ms var(--ls-ease), color 110ms var(--ls-ease), border-color 110ms var(--ls-ease);
+}
+
+html body:not(.reading-study) #studyBlocks .study-block.ls-block-entered .c15-table-add:hover,
+html body:not(.reading-study) #studyBlocks.study-board .study-block.c12-editing .c15-table-add:hover {
+  background: #111111 !important;
+  border-color: #111111 !important;
+  color: #ffffff !important;
+}
+
+/* Level 2 Table Internal Overlay: Column/Row Drag Handles & Independent Column Resizers */
+.ls-tbl-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 22;
+}
+
+.ls-tbl-col-handle,
+.ls-tbl-row-handle {
+  position: absolute;
+  pointer-events: auto;
+  border: 0 !important;
+  background: transparent !important;
+  border-radius: 3px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  box-shadow: none !important;
+  opacity: 0.58;
+  transition: opacity 110ms var(--ls-ease), background-color 110ms var(--ls-ease);
+}
+
+.ls-tbl-col-handle {
+  width: 32px;
+  height: 15px;
+}
+
+.ls-tbl-row-handle {
+  width: 15px;
+  height: 24px;
+}
+
+.ls-tbl-col-handle:hover,
+.ls-tbl-row-handle:hover,
+.ls-tbl-col-handle.is-selected,
+.ls-tbl-row-handle.is-selected {
+  opacity: 1;
+  background: rgba(17, 17, 17, 0.07) !important;
+}
+
+.ls-tbl-grip-dots {
+  display: block;
+  width: 14px;
+  height: 4px;
+  background-image: radial-gradient(circle, #737373 1px, transparent 1.2px);
+  background-size: 4.5px 4px;
+}
+
+.ls-tbl-grip-dots.is-vert {
+  width: 4px;
+  height: 12px;
+  background-size: 4px 4px;
+}
+
+.ls-tbl-col-handle:hover .ls-tbl-grip-dots,
+.ls-tbl-row-handle:hover .ls-tbl-grip-dots,
+.ls-tbl-col-handle.is-selected .ls-tbl-grip-dots,
+.ls-tbl-row-handle.is-selected .ls-tbl-grip-dots {
+  background-image: radial-gradient(circle, #343434 1px, transparent 1.2px);
+}
+
+/* Internal Table Column Boundary Resizer (12px invisible hit target centered on vertical border) */
+.ls-tbl-col-resizer {
+  position: absolute;
+  pointer-events: auto;
+  width: 12px;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  appearance: none;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  z-index: 24;
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+}
+
+.ls-tbl-col-resizer::after {
+  content: '';
+  width: 2px;
+  height: 100%;
+  background: transparent;
+  border-radius: 1px;
+  transition: background-color 90ms var(--ls-ease), width 90ms var(--ls-ease), box-shadow 90ms var(--ls-ease);
+}
+
+.ls-tbl-col-resizer.is-resizing::after {
+  background: #737373;
+  width: 1px;
+  box-shadow: none;
+}
+
+/* Internal Table Row Boundary Resizer (12px invisible hit target centered on horizontal border) */
+.ls-tbl-row-resizer {
+  position: absolute;
+  pointer-events: auto;
+  height: 12px;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  appearance: none;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  justify-content: stretch;
+}
+
+.ls-tbl-row-resizer::after {
+  content: '';
+  height: 2px;
+  width: 100%;
+  background: transparent;
+  border-radius: 1px;
+  transition: background-color 90ms var(--ls-ease), height 90ms var(--ls-ease), box-shadow 90ms var(--ls-ease);
+}
+
+.ls-tbl-row-resizer.is-resizing::after {
+  background: #737373;
+  height: 1px;
+  box-shadow: none;
+}
+
+/* Unified Cohesive Selection Outline Box (Single Cell, Multi-Cell Range, Row, Column, or Editing Cell) */
+.ls-tbl-selection-box {
+  position: absolute;
+  pointer-events: none;
+  z-index: 21;
+  box-sizing: border-box;
+  border: 1px solid #666666;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  /* Selection follows measured cell bounds exactly, including during resize. */
+}
+
+.ls-tbl-selection-box.is-axis {
+  border-color: #666666;
+  background: transparent;
+}
+
+.ls-tbl-selection-box.is-editing {
+  border-color: #333333;
+  box-shadow: none;
+}
+
+/* Cell hover is owned by live pointer geometry; no dependence on drill-through
+   classes or CSS :hover retargeting from overlays. */
+html body:not(.reading-study) #studyBlocks:is(.document-drop, .study-board) .study-block .study-table:not(.ls-tbl-probe-col):not(.ls-tbl-probe-row):not(.ls-tbl-hover-axis):not(.ls-tbl-reordering) td.ls-tbl-probe-cell:not(.ls-tbl-cell-editing):not(.ls-tbl-cell-selected):not(.ls-tbl-range-selected):not(.ls-tbl-row-selected):not(.ls-tbl-col-selected) {
+  background: #eeeeee !important;
+  box-shadow: inset 0 0 0 1px #bdbdbd !important;
+}
+html body:not(.reading-study) #studyBlocks:is(.document-drop, .study-board) .study-block .study-table:not(.ls-tbl-probe-col):not(.ls-tbl-probe-row):not(.ls-tbl-hover-axis):not(.ls-tbl-reordering) tr:first-child td.ls-tbl-probe-cell:not(.ls-tbl-cell-editing):not(.ls-tbl-cell-selected):not(.ls-tbl-range-selected):not(.ls-tbl-row-selected):not(.ls-tbl-col-selected) {
+  background: #e6e6e6 !important;
+}
+
+/* Row / Column Handle Hover Preview Tint (clearly indicates entire affected row or column!) */
+html body:not(.reading-study) #studyBlocks .study-table td.ls-tbl-col-hover,
+html body:not(.reading-study) #studyBlocks .study-table td.ls-tbl-row-hover {
+  background: rgba(17, 17, 17, 0.055) !important;
+}
+
+html body:not(.reading-study) #studyBlocks .study-table tr:first-child td.ls-tbl-col-hover,
+html body:not(.reading-study) #studyBlocks .study-table tr:first-child td.ls-tbl-row-hover {
+  background: #ececec !important;
+}
+
+/* Selected Table Column / Row / Multi-Cell Range / Single Cell / Editing Cell (6 distinct visual states!) */
+html body #studyBlocks .study-table td.ls-tbl-col-selected,
+html body #studyBlocks .study-table td.ls-tbl-row-selected {
+  background: rgba(17, 17, 17, 0.068) !important;
+}
+
+html body #studyBlocks .study-table tr:first-child td.ls-tbl-col-selected,
+html body #studyBlocks .study-table tr:first-child td.ls-tbl-row-selected {
+  background: #e9e9e9 !important;
+}
+
+html body #studyBlocks .study-table td.ls-tbl-range-selected {
+  background: rgba(17, 17, 17, 0.06) !important;
+}
+
+html body #studyBlocks .study-table tr:first-child td.ls-tbl-range-selected {
+  background: #ececec !important;
+}
+
+html body #studyBlocks .study-table td.ls-tbl-cell-selected {
+  background: #e9e9e9 !important;
+}
+
+html body #studyBlocks .study-table tr:first-child td.ls-tbl-cell-selected {
+  background: #e6e6e6 !important;
+}
+
+html body #studyBlocks .study-table td.ls-tbl-cell-editing,
+html body #studyBlocks .study-table tr:first-child td.ls-tbl-cell-editing {
+  background: #ffffff !important;
+  outline: none !important;
+}
+
+/* Live table axis reordering: measured, paint-only strips preserve the
+   original table layout. No label-only ghost or insertion-line feedback. */
+html body #studyBlocks .ls-tbl-axis-preview > .study-table,
+html body #studyBlocks .ls-tbl-axis-preview > .ls-tbl-overlay,
+html body #studyBlocks .ls-tbl-axis-preview > .c15-table-add {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+.ls-tbl-reorder-layer {
+  position: fixed;
+  z-index: 2147483639;
+  pointer-events: none !important;
+  background: #fff;
+  overflow: visible;
+  isolation: isolate;
+}
+.ls-tbl-reorder-slot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  background: #f2f2f2;
+  box-shadow: inset 0 1px 5px rgba(0,0,0,.045);
+  border-radius: 3px;
+  transition: transform 185ms cubic-bezier(.22,.8,.25,1);
+}
+.ls-tbl-reorder-strip {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  transition: transform 185ms cubic-bezier(.22,.8,.25,1);
+  will-change: transform;
+}
+.ls-tbl-reorder-strip.is-lifted {
+  z-index: 3;
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 7px 22px rgba(0,0,0,.15), 0 2px 5px rgba(0,0,0,.06);
+  background: #fff;
+  transition: none;
+}
+.ls-tbl-reorder-strip.is-lifted.is-settling {
+  transition: transform 185ms cubic-bezier(.22,.8,.25,1),
+              box-shadow 185ms ease-out, border-radius 185ms ease-out;
+  box-shadow: none;
+  border-radius: 0;
+}
+.ls-tbl-reorder-layer.is-settling {
+  animation: ls-table-reorder-reveal 210ms linear both;
+}
+@keyframes ls-table-reorder-reveal {
+  0%, 78% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.ls-tbl-preview-cell {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 .5px #dedede;
+}
+.ls-tbl-preview-cell-scaled {
+  display: table;
+  table-layout: fixed;
+  transform-origin: top left;
+}
+.ls-tbl-preview-cell-content {
+  display: table-cell;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.ls-tbl-preview-cell-content :is(ul,ol) {
+  margin-block: .25em;
+  padding-inline-start: 1.5em;
+}
+.ls-tbl-preview-cell-content ul { list-style-type: disc; }
+.ls-tbl-preview-cell-content ol { list-style-type: decimal; }
+.ls-tbl-preview-cell-content li { display: list-item; margin-block: .08em; }
+.ls-tbl-preview-cell-content img { max-width: 100%; }
+@media (prefers-reduced-motion: reduce) {
+  .ls-tbl-reorder-layer, .ls-tbl-reorder-strip, .ls-tbl-reorder-slot {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Level 2 Mind Map Node selection (strict monochrome) */
+html body:not(.reading-study) #studyBlocks.document-drop .study-block.ls-block-entered .map-node.ls-map-node-selected {
+  outline: 1.5px solid #111111 !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* ----------------------------------------------------------------------------
+   Physical Pickup Clone & Live Spatial Layout Preview Slot (Craft / Canva)
+   ---------------------------------------------------------------------------- */
+
+.ls-pickup-clone {
+  position:fixed;top:0;left:0;z-index:2147483638;pointer-events:none;box-sizing:border-box;will-change:transform;
+}
+.ls-pickup-surface {
+  position:relative;overflow:hidden;border-radius:10px;background:rgba(255,255,255,.96);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  border:1px solid rgba(17,17,17,.08);padding:6px 10px;box-sizing:border-box;
+  box-shadow:0 2px 6px rgba(0,0,0,.04),0 1px 2px rgba(0,0,0,.03);
+  transform:scale(1);transform-origin:center;opacity:1;
+  transition:transform 180ms cubic-bezier(.2,.9,.25,1),box-shadow 180ms cubic-bezier(.2,.9,.25,1),border-color 180ms ease,opacity 140ms ease;
+}
+.ls-pickup-surface.is-lifted {
+  transform:scale(1.016);border-color:rgba(17,17,17,.11);
+  box-shadow:0 18px 40px -8px rgba(0,0,0,.14),0 6px 16px -4px rgba(0,0,0,.07),0 1px 3px rgba(0,0,0,.04);
+}
+.ls-pickup-surface.is-settling {
+  transform:scale(1);border-color:rgba(17,17,17,.03);box-shadow:0 1px 3px rgba(0,0,0,.02);opacity:0;
+  transition:transform 170ms cubic-bezier(.2,.9,.25,1),box-shadow 150ms ease,border-color 150ms ease,opacity 110ms ease 55ms;
+}
+.ls-pickup-surface.is-multi {
+  box-shadow:5px 5px 0 -1px rgba(255,255,255,.96),5px 5px 0 0 rgba(17,17,17,.09),0 18px 40px -8px rgba(0,0,0,.14),0 6px 16px -4px rgba(0,0,0,.07);
+}
+.ls-pickup-surface.is-clipped::after {
+  content:'';position:absolute;left:0;right:0;bottom:0;height:36px;pointer-events:none;
+  background:linear-gradient(to bottom,rgba(255,255,255,0),rgba(255,255,255,.96) 82%,#fff);
+}
+.ls-pickup-badge {
+  position:absolute;top:8px;right:8px;z-index:2;padding:2px 8px;border-radius:6px;background:#111;color:#fff;
+  font-size:11px;font-weight:600;letter-spacing:.01em;box-shadow:0 2px 6px rgba(0,0,0,.16);
+}
+
+/* Live Spatial Reflow Preview Slot — shows exact prospective footprint in real time */
+.ls-spatial-slot {
+  width: 100%;
+  height: 100%;
+  min-height: 48px;
+  border-radius: 8px;
+  border: 1px solid rgba(17,17,17,0.055);
+  background: rgba(17,17,17,0.035);
+  box-shadow: inset 0 1px 5px rgba(0,0,0,0.035);
+  box-sizing: border-box;
+  animation: ls-slot-in 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes ls-slot-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.ls-preview-active-row > .ls-doc-cell:not(.ls-preview-cell) {
+  transition: transform 190ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Single minimal top-right × delete button (out of flow, zero displacement) */
+.ls-block-del {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #737373;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 20;
+  transition: opacity 110ms var(--ls-ease), background-color 110ms var(--ls-ease), color 110ms var(--ls-ease);
+}
+
+.study-block:hover > .ls-block-del,
+.study-block.ls-block-selected > .ls-block-del,
+.study-block:focus-within > .ls-block-del,
+.ls-block-del:hover {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ls-block-del:hover {
+  background: #111111;
+  color: #ffffff;
+}
+
+body.reading-study .ls-block-del,
+body.ls-spatial-dragging .ls-block-del,
+body.ls-spatial-dragging .ls-block-edge,
+body.ls-spatial-dragging .ls-col-resizer {
+  display: none !important;
+}
+
+.ls-block-dragging {
+  opacity: 0.25 !important;
+  outline: 1.5px dashed #a3a3a3 !important;
+  outline-offset: 2px !important;
+  border-radius: 6px !important;
+}
+
+/* Crisp Notion-style black drop indicator bars (horizontal = stack, vertical = form row) */
+.ls-doc-drop-bar {
+  position: fixed;
+  pointer-events: none;
+  z-index: 2147483635;
+  background: #111111;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85);
+}
+
+.ls-doc-drop-bar.is-horizontal {
+  height: 3px;
+}
+
+.ls-doc-drop-bar.is-horizontal::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #111111;
+}
+
+.ls-doc-drop-bar.is-vertical {
+  width: 3px;
+}
+
+.ls-doc-drop-bar.is-vertical::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #111111;
+}
+
+.p13-head {
+  padding: 8px 14px !important;
+  border-bottom: 1px solid var(--ls-border) !important;
+  background: var(--ls-surface) !important;
+}
+
+.p13-toolbar {
+  padding: 6px 12px !important;
+  gap: 6px !important;
+  border-bottom: 1px solid var(--ls-border) !important;
+  background: var(--ls-surface) !important;
+}
+
+.p13-toolbar .ui8-action.active,
+.p15-excerptbar .ui8-action.active {
+  background: var(--ls-ink) !important;
+  color: #ffffff !important;
+}
+
+/* Specification Drawer */
+#spDrawer {
+  background: var(--ls-surface) !important;
+  border-left: 1px solid var(--ls-border) !important;
+  box-shadow: -8px 0 32px rgba(0, 0, 0, 0.1) !important;
+}
+
+.sp-dhead {
+  background: var(--ls-surface) !important;
+  border-bottom: 1px solid var(--ls-border) !important;
+}
+
+/* Settings UI Mode Banner */
+.ls-ui-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  margin-bottom: 18px;
+  background: var(--ls-surface);
+  border: 1px solid var(--ls-border);
+  border-radius: var(--ls-radius-md);
+}
+
+.ls-ui-banner strong {
+  display: block;
+  font-size: 14px;
+  color: var(--ls-ink);
+}
+
+.ls-ui-banner span {
+  font-size: 12.5px;
+  color: var(--ls-ink-muted);
+}
+
+/* Fast, crisp tooltip styling */
+#ls-fast-tooltip {
+  position: fixed;
+  z-index: 2147483647;
+  pointer-events: none;
+  max-width: min(260px, calc(100vw - 16px));
+  padding: 6px 10px;
+  background: #111111;
+  color: #ffffff;
+  font: 500 12px/1.35 var(--ls-font-sans);
+  border-radius: 7px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity 110ms var(--ls-ease), transform 110ms var(--ls-ease);
+}
+
+#ls-fast-tooltip.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Suppress slow 2-second legacy tooltip so there are never duplicate tooltips */
+#ls11-tooltip {
+  display: none !important;
+}
+
+/* Responsive adjustments */
+@media (max-width: 1150px) {
+  #app,
+  .rf-visible:not(.reader-docked):not(.spec-open) #app {
+    grid-template-columns: 220px minmax(0, 1fr) 275px;
+  }
+  .content {
+    padding: 26px 24px 72px !important;
+  }
+}
+
+@media (max-width: 850px) {
+  #app,
+  .wide-learning #app,
+  .rf-visible:not(.reader-docked):not(.spec-open) #app {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .sidebar {
+    display: none;
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 260px;
+    z-index: 40;
+    box-shadow: 8px 0 30px rgba(0, 0, 0, 0.16);
+  }
+  .sidebar.open {
+    display: flex;
+  }
+  .top {
+    padding: 0 12px !important;
+  }
+  .w-paper {
+    padding: 22px 18px 40px !important;
+  }
+}
+
+
+/* Table refinement: one selection renderer, quiet contextual controls.
+   Scoped to tables; preserve focus indicators on other editors and controls. */
+html body:not(.reading-study) #studyBlocks .study-block[data-ls-kind="table"] {
+  border-radius: 0 !important;
+}
+html body:not(.reading-study) #studyBlocks.document-drop .study-block[data-ls-kind="table"].ls-block-entered,
+html body.c14-editor:not(.reading-study) #studyBlocks.study-board .study-block[data-ls-kind="table"].c12-editing {
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+html body:not(.reading-study) #studyBlocks.document-drop .study-block[data-ls-kind="table"].ls-block-selected:not(.ls-block-entered) {
+  outline: 1px solid #666666 !important;
+  outline-offset: 2px !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+html body:not(.reading-study) #studyBlocks .study-block[data-ls-kind="table"] .study-table td {
+  padding: 6px 9px !important;
+  border: 1px solid #e0e0e0 !important;
+  line-height: 1.45 !important;
+}
+html body:not(.reading-study) #studyBlocks .study-block[data-ls-kind="table"] .study-table td.ls-tbl-cell-editing[contenteditable="true"]:focus,
+html body:not(.reading-study) #studyBlocks .study-block[data-ls-kind="table"] .study-table td.ls-tbl-cell-editing[contenteditable="true"]:focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+}
+html body:not(.reading-study) #studyBlocks .study-block[data-ls-kind="table"] :is(.ls-tbl-col-handle, .ls-tbl-row-handle, .ls-tbl-col-resizer, .ls-tbl-row-resizer) {
+  box-shadow: none !important;
+}
+html body:not(.reading-study) #studyBlocks .study-block[data-ls-kind="table"]:is(.ls-block-entered, .c12-editing) .c15-table-add {
+  border: 0 !important;
+  background: transparent !important;
+  color: #777777 !important;
+  box-shadow: none !important;
+  border-radius: 3px !important;
+}
+html body:not(.reading-study) #studyBlocks .study-block[data-ls-kind="table"]:is(.ls-block-entered, .c12-editing) .c15-table-add:hover {
+  background: #eeeeee !important;
+  color: #222222 !important;
+}
+html body:not(.reading-study) #studyBlocks .study-block[data-ls-kind="table"]:is(.ls-block-entered, .c12-editing) .study-table td:not(.ls-tbl-cell-editing) {
+  cursor: cell !important;
+}
+/* Preserve the owning gesture's cursor across competing table hover targets. */
+html body.ls-cursor-grabbing:not(.reading-study) #studyBlocks:is(.document-drop, .study-board) .study-block[data-ls-kind="table"] :is(td, button, span, .ls-tbl-overlay) {
+  cursor: grabbing !important;
+}
+html body.ls-cursor-move:not(.reading-study) #studyBlocks:is(.document-drop, .study-board) .study-block[data-ls-kind="table"] :is(td, button, span, .ls-tbl-overlay) {
+  cursor: move !important;
+}
+html body.ls-cursor-col-resize:not(.reading-study) #studyBlocks:is(.document-drop, .study-board) .study-block[data-ls-kind="table"] :is(td, button, span, .ls-tbl-overlay) {
+  cursor: col-resize !important;
+}
+html body.ls-cursor-row-resize:not(.reading-study) #studyBlocks:is(.document-drop, .study-board) .study-block[data-ls-kind="table"] :is(td, button, span, .ls-tbl-overlay) {
+  cursor: row-resize !important;
+}
+html body.ls-cursor-ew-resize:not(.reading-study) #studyBlocks:is(.document-drop, .study-board) .study-block[data-ls-kind="table"] :is(td, button, span, .ls-tbl-overlay) {
+  cursor: ew-resize !important;
+}
+html body.ls-cursor-cell-select:not(.reading-study) #studyBlocks:is(.document-drop, .study-board) .study-block[data-ls-kind="table"] :is(td, button, span, .ls-tbl-overlay) {
+  cursor: cell !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ls-tbl-col-handle, .ls-tbl-row-handle, .ls-tbl-col-resizer::after, .ls-tbl-row-resizer::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+
+/* Viewport-aligned, full-length hover indicator: deliberately independent of
+   table overlay layout and clipping, non-interactive, and removed on pickup. */
+.ls-tbl-probe-line {
+  position: fixed;
+  z-index: 2147483630;
+  pointer-events: none !important;
+  background: #666666;
+  border-radius: 0;
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+/* A thin high-contrast line appears perceptually faster than a broad tint.
+   Give its entrance a dedicated, slow-start fade without delaying resizing. */
+.ls-tbl-probe-line.is-visible {
+  opacity: 1;
+  animation: ls-table-divider-fade-in 300ms cubic-bezier(0.42, 0, 0.58, 1) both;
+}
+@keyframes ls-table-divider-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ls-tbl-probe-line.is-visible { animation: none; }
+}
+html body:not(.reading-study) #studyBlocks:is(.document-drop, .study-board) .study-block .study-table.ls-tbl-probe-col :is(td, td *),
+html body:not(.reading-study) #studyBlocks:is(.document-drop, .study-board) .study-block .study-table.ls-tbl-probe-col {
+  cursor: col-resize !important;
+}
+html body:not(.reading-study) #studyBlocks:is(.document-drop, .study-board) .study-block .study-table.ls-tbl-probe-row :is(td, td *),
+html body:not(.reading-study) #studyBlocks:is(.document-drop, .study-board) .study-block .study-table.ls-tbl-probe-row {
+  cursor: row-resize !important;
+}
+
+
+/* Borderless text editing; whole-object selection uses a quiet tint. */
+html body:not(.reading-study) #studyBlocks .study-block :is(.study-edit, [data-study-edit]):is(:focus, :focus-visible) {
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+}
+html body:not(.reading-study) #studyBlocks .study-block:is([data-ls-kind="text"], [data-ls-kind="heading"], [data-ls-kind="excerpt"]):is(.ls-block-editing, .c12-editing, :has([contenteditable="true"]:focus)) {
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+html body:not(.reading-study) #studyBlocks .study-block:is(.ls-block-editing, .c12-editing, :has([contenteditable="true"]:focus)) > .ls-block-del {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+html body.c14-editor:not(.reading-study) #studyBlocks.study-board .study-block.c12-selected:not(.c12-editing) {
+  outline: none !important;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.08) !important;
+}
+html body:not(.reading-study) #studyBlocks.document-drop .study-block[data-ls-kind="table"].ls-block-selected:not(.ls-block-entered) {
+  outline: none !important;
+  background: rgba(17,17,17,0.055) !important;
+  box-shadow: none !important;
+}
+.ls-block-dragging { outline: none !important; }
+.ls-doc-drop-bar { background: #999; box-shadow: 0 1px 5px rgba(0,0,0,.08); }
+.ls-doc-drop-bar.is-horizontal { height: 1px; }
+.ls-doc-drop-bar.is-vertical { width: 1px; }
+.ls-doc-drop-bar::before { display: none !important; }
+.ls-pickup-clone .study-block, .ls-pickup-clone [contenteditable] {
+  outline: none !important; box-shadow: none !important; border-color: transparent;
+}
+
+
+/* External resize targets use the same dwell as undrilled table dividers.
+   The cursor is an honest indication of which gesture will be owned. */
+html body:not(.reading-study) #studyBlocks.document-drop :is(.ls-block-edge, .ls-col-resizer):not(.ls-resize-armed):not(.ls-resize-near):not(.is-resizing) {
+  cursor: grab !important;
+}
+html body.ls-cursor-grabbing:not(.reading-study) #studyBlocks.document-drop :is(.ls-block-edge, .ls-col-resizer) {
+  cursor: grabbing !important;
+}
+html body.ls-cursor-nwse-resize, html body.ls-cursor-nwse-resize * {
+  cursor: nwse-resize !important;
+  user-select: none !important;
+}
+/* Free-canvas corners are inside the actual movable block. They remain
+   invisible and pass pointer events through until the dwell is armed. */
+html body:not(.reading-study) #studyBlocks.study-board .study-block > .ls-board-resize {
+  display: none !important;
+}
+html body:not(.reading-study) #studyBlocks.study-board .study-block.c12-selected:not(.c12-editing):not(.c17-whole) > .ls-board-resize {
+  position: absolute !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  z-index: 40;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 15px !important;
+  height: 15px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  opacity: 0;
+  pointer-events: none;
+  touch-action: none;
+}
+html body:not(.reading-study) #studyBlocks.study-board .study-block.c12-selected:not(.c12-editing):not(.c17-whole) > .ls-board-resize::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 1px solid #777;
+  border-bottom: 1px solid #777;
+}
+html body:not(.reading-study) #studyBlocks.study-board .study-block.c12-selected:not(.c12-editing):not(.c17-whole) > .ls-board-resize:is(.ls-resize-armed, .is-resizing) {
+  opacity: 1;
+  pointer-events: auto;
+  cursor: nwse-resize !important;
+}
+html body:not(.reading-study) #studyBlocks.study-board .study-block.c12-selected:not(.c12-editing):not(.c17-whole) > .ls-board-resize[data-ls-axis="x"]:is(.ls-resize-armed, .is-resizing) {
+  cursor: ew-resize !important;
+}
+html body.ls-spatial-dragging #studyBlocks .ls-board-resize,
+html body.reading-study #studyBlocks .ls-board-resize {
+  display: none !important;
+}
+
+
+/* A small visual dwell is applied in JS; the transition only affects
+   presentation, never the pointerdown or selection timing. */
+html body:not(.reading-study) #studyBlocks:is(.document-drop, .study-board) .study-block .study-table td {
+  transition: background-color 280ms cubic-bezier(.25,.65,.35,1), box-shadow 280ms cubic-bezier(.25,.65,.35,1);
+}
+html body:not(.reading-study) #studyBlocks:is(.document-drop, .study-board) .study-block .study-table td:is(.ls-tbl-cell-selected, .ls-tbl-range-selected, .ls-tbl-row-selected, .ls-tbl-col-selected, .ls-tbl-cell-editing) {
+  transition: none;
+}
+/* Native semantic lists, including inside narrow table cells and report
+   sections: keep markers in the editable area without excessive indentation. */
+:is([data-study-edit], [data-study-cell], [data-map-text], [data-c15-celltext], [data-editor]) :is(ul, ol) {
+  margin-block: 0.25em;
+  padding-inline-start: 1.5em;
+  list-style-position: outside;
+}
+:is([data-study-edit], [data-study-cell], [data-map-text], [data-c15-celltext], [data-editor]) ul {
+  list-style-type: disc;
+}
+:is([data-study-edit], [data-study-cell], [data-map-text], [data-c15-celltext], [data-editor]) ol {
+  list-style-type: decimal;
+}
+:is([data-study-edit], [data-study-cell], [data-map-text], [data-c15-celltext], [data-editor]) li {
+  display: list-item;
+  margin-block: 0.08em;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ls-tbl-probe-line,
+  html body:not(.reading-study) #studyBlocks .study-block .study-table td {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+
+/* Each grid track is an independent stack, not a row of equal-height blocks. */
+.ls-doc-column {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 10px;
+  min-width: 0;
+  overflow: visible;
+}
+.ls-doc-column > .ls-doc-cell { flex: 0 0 auto; min-width: 0; }
+.ls-doc-column > .ls-col-resizer { top: 4px; bottom: 4px; }
+.ls-preview-column { min-width: 0; overflow: hidden; }
+.ls-preview-active-row { will-change: grid-template-columns; }
+html body:not(.reading-study) #studyBlocks .study-table td.ls-text-under-pointer {
+  cursor: text !important;
+}
+html body:not(.reading-study) #studyBlocks .study-table:is(.ls-tbl-probe-row,.ls-tbl-probe-col) td.ls-text-under-pointer {
+  cursor: inherit !important;
+}
+html body.ls-cursor-grabbing #studyBlocks .study-table td.ls-text-under-pointer { cursor: grabbing !important; }
+
+
+/* The command menu is intentionally compact and keyboard-first. */
+.ls-slash-menu {
+  position: fixed;
+  z-index: 2147483640;
+  width: 240px;
+  max-height: min(300px, 55vh);
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid #e9e9e9;
+  background: #fff;
+  border-radius: 9px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.10), 0 2px 6px rgba(0,0,0,.04);
+}
+.ls-slash-menu button {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 7px 10px;
+  border: 0;
+  background: transparent;
+  border-radius: 5px;
+  text-align: left;
+  color: #222;
+  cursor: pointer;
+}
+.ls-slash-menu button:is(:hover,.is-active) { background: #f3f3f3; }
+.ls-slash-menu button span { font-weight: 550; font-size: 13px; }
+.ls-slash-menu button small { font-size: 11px; color: #888; }
+html body #studyBlocks .study-block iframe.c14-video {
+  display: block;
+  width: 100% !important;
+  aspect-ratio: 16 / 9;
+  height: auto !important;
+  border: 0;
+  border-radius: 5px;
+}
+.ls-video-trim {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  padding: 5px 0;
+  font-size: 11px;
+  color: #777;
+}
+.ls-video-trim label { display: inline-flex; align-items: center; gap: 6px; }
+.ls-video-trim input {
+  width: 85px;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid #e2e2e2;
+  border-radius: 4px;
+  background: transparent;
+  color: #333;
+}
+.ls-video-trim button { font-size: 11px; padding: 3px 7px; border-radius: 4px; color: #555; }
+.ls-video-trim-error { flex-basis: 100%; color: #a33333; }
+.ls-video-trim-error:empty { display: none; }
+html body:not(.reading-study) #studyBlocks:is(.document-drop,.study-board) .study-block .study-table:not(.ls-tbl-probe-row):not(.ls-tbl-probe-col) td.ls-text-under-pointer,
+html body:not(.reading-study) #studyBlocks:is(.document-drop,.study-board) .study-block .study-table:not(.ls-tbl-probe-row):not(.ls-tbl-probe-col) td.ls-text-under-pointer * {
+  cursor: text !important;
+}
+html body.ls-cursor-grabbing #studyBlocks:is(.document-drop,.study-board) .study-block .study-table td.ls-text-under-pointer,
+html body.ls-cursor-grabbing #studyBlocks:is(.document-drop,.study-board) .study-block .study-table td.ls-text-under-pointer * {
+  cursor: grabbing !important;
+}
+
+html body #studyBlocks .study-block[data-ls-heading-level="2"] .study-edit { font-size: 18px !important; font-weight: 650; }
+html body #studyBlocks .study-block[data-ls-heading-level="3"] .study-edit { font-size: 15px !important; font-weight: 650; }
+.ls-media-pickup-placeholder {
+  display: grid; place-items: center; aspect-ratio: 16 / 9; background: #f3f3f3;
+  border-radius: 4px; color: #888; font-size: 12px;
+}
+
+
+/* Blank document space is a writing surface, not an extra permanent block.
+   Keep a modest clickable area beneath the last row, including empty pages. */
+html body:not(.reading-study) #studyBlocks.document-drop {
+  padding-bottom: 88px;
+}
+html body:not(.reading-study) #studyBlocks.document-drop,
+html body:not(.reading-study) #studyBlocks.document-drop :is(.ls-doc-column,.ls-doc-row,.ls-doc-cell,.study-empty) {
+  cursor: text;
+}
+html body.ls-spatial-dragging #studyBlocks.document-drop,
+html body.ls-spatial-dragging #studyBlocks.document-drop :is(.ls-doc-column,.ls-doc-row,.ls-doc-cell) {
+  cursor: grabbing;
+}
+
+/* Writing surfaces are immediately clickable, but a quick pickup can move
+   an unfocused paragraph. The explicit grip remains available while typing. */
+html body:not(.reading-study) #studyBlocks.document-drop .study-block:is([data-ls-kind="text"],[data-ls-kind="heading"]):not(.ls-block-selected):not(.ls-block-editing) > [data-study-edit]:not(:focus):not(.ls-text-hover-armed) { cursor:grab; }
+html body:not(.reading-study) #studyBlocks.document-drop .study-block:is([data-ls-kind="text"],[data-ls-kind="heading"]) > [data-study-edit]:focus,
+html body:not(.reading-study) #studyBlocks.document-drop .study-block > [data-study-edit].ls-text-hover-armed { cursor:text; }
+#studyBlocks.document-drop .ls-text-grip,
+#studyBlocks.document-drop .ls-text-group-grip { display:none!important; }
+#studyBlocks.document-drop.ls-frame-grab,
+#studyBlocks.document-drop.ls-frame-grab .ls-recursive-group,
+#studyBlocks.document-drop.ls-frame-grab .ls-recursive-body,
+#studyBlocks.document-drop.ls-frame-grab .ls-recursive-lane,
+#studyBlocks.document-drop.ls-frame-grab .ls-recursive-column,
+#studyBlocks.document-drop.ls-frame-grab .ls-doc-cell { cursor:grab!important; }
+#studyBlocks.document-drop .ls-block-edge.ls-resize-near { opacity:.6; }
+#studyBlocks.document-drop .ls-block-edge.ls-resize-armed,#studyBlocks.document-drop .ls-block-edge.is-resizing { opacity:1; }
+#studyBlocks.document-drop .ls-col-resizer.ls-resize-near::after { background:#c7c7c7; }
+html body:not(.reading-study) #studyBlocks.document-drop .ls-block-edge.ls-resize-near { cursor:ew-resize!important; }
+html body:not(.reading-study) #studyBlocks.document-drop .ls-col-resizer.ls-resize-near { cursor:col-resize!important; }
+
+/* Compact document prose: the old canvas editor's minimum text height and
+   row gaps made one-line paragraphs unnecessarily tall. Leave canvas,
+   tables, and mind maps untouched. */
+html body #studyBlocks.document-drop { gap:4px!important; }
+html body #studyBlocks.document-drop .ls-doc-column { gap:4px; }
+html body #studyBlocks.document-drop .study-block:has(> [data-study-edit].study-edit):not(:has(> .excerpt-body)) { padding:0!important; min-height:0!important; }
+html body #studyBlocks.document-drop .study-block:is([data-ls-kind="text"],[data-ls-kind="heading"]):not(.ls-text-box) > [data-study-edit].study-edit,
+html body #studyBlocks.document-drop .study-block:has(> .study-edit[data-study-edit]):not(:has(> .excerpt-body)):not(.ls-text-box) > .study-edit[data-study-edit] { min-height:1.45em!important; padding:0 3px!important; margin:0!important; line-height:1.45!important; }
+html body #studyBlocks.document-drop .study-block > .study-edit[data-study-edit] :is(p,ul,ol) { margin-block:0!important; }
+html body #studyBlocks.document-drop .study-block > .study-edit[data-study-edit] li { margin-block:0!important; }
+
+/* Text groups are one flow column containing independently editable rows. */
+#studyBlocks.document-drop .ls-text-group-column { gap:2px; }
+html body #studyBlocks.document-drop .study-block[data-ls-text-group][data-ls-kind] > [data-study-edit].study-edit { padding-left:calc(3px + var(--ls-text-indent,0)*20px)!important; }
+html body.c14-editor #studyBlocks.study-board .study-block:not(.c16-map-node):is([data-ls-kind='text'],[data-ls-kind='heading']) > .study-edit[data-study-edit] {padding-left:calc(4px + var(--ls-text-indent,0)*20px)!important;}
+#studyBlocks.document-drop .ls-text-group-toggle { position:absolute;right:52px;top:2px;width:22px;height:22px;display:grid;place-items:center;background:white;border:1px solid #e5e5e5;border-radius:5px;padding:0!important;color:#555;opacity:0;pointer-events:none;transition:opacity 120ms ease;z-index:17; }
+#studyBlocks.document-drop .study-block:is(:hover,:focus-within,.ls-block-selected) > .ls-text-group-toggle,#studyBlocks.document-drop .ls-text-group-toggle:focus-visible { opacity:1;pointer-events:auto; }
+body.reading-study #studyBlocks .ls-text-group-toggle,body.ls-spatial-dragging #studyBlocks .ls-text-group-toggle {display:none!important;}
+
+/* Cell drop target is a gentle inset cue, never a new grid insertion slot. */
+html body:not(.reading-study) #studyBlocks .study-table td.ls-cell-drop-target {
+  background:#e8e8e8!important;box-shadow:inset 0 0 0 1.5px #777!important;
+  transition:background-color 160ms ease,box-shadow 160ms ease!important;
+}
+html body #studyBlocks .study-table td img {max-width:100%;height:auto;display:block;}
+@media(prefers-reduced-motion:reduce){#studyBlocks .study-table td {transition:none!important;}}
+
+/* Explicitly inserted text boxes reserve a writable area even when empty. */
+html body #studyBlocks.document-drop .study-block.ls-text-box > .study-edit[data-study-edit] {min-height:var(--ls-text-height,80px)!important;box-sizing:border-box;}
+html body #studyBlocks.document-drop .study-block.ls-text-box > .study-edit.ls-text-scroll {height:var(--ls-text-height)!important;max-height:var(--ls-text-height)!important;overflow-y:auto;overscroll-behavior:contain;}
+#studyBlocks.document-drop .ls-text-box:has(> .study-edit:empty) {outline:1px dashed #dedede;outline-offset:3px;border-radius:4px;}
+#studyBlocks.document-drop .ls-text-height {position:absolute;bottom:-5px;left:50%;transform:translateX(-50%);height:12px;width:44px;z-index:30;background:transparent!important;border:0!important;padding:0!important;cursor:ns-resize!important;touch-action:none;opacity:0;transition:opacity 150ms ease;}
+#studyBlocks.document-drop .ls-text-height::after {content:'';position:absolute;inset:4px 7px;border-radius:4px;background:#aaa;}
+#studyBlocks.document-drop .ls-text-overflow {position:absolute;right:32px;top:2px;z-index:17;width:23px;height:23px;display:grid;place-items:center;border:1px solid #ddd;background:white;color:#555;border-radius:6px;padding:0!important;opacity:0;transition:opacity 150ms ease;}
+#studyBlocks.document-drop .ls-text-box:is(:hover,:focus-within,.ls-block-selected) > :is(.ls-text-height,.ls-text-overflow),#studyBlocks.document-drop .ls-text-box > :is(.ls-text-height,.ls-text-overflow):focus-visible {opacity:1;}
+body.reading-study #studyBlocks :is(.ls-text-height,.ls-text-overflow),body.ls-spatial-dragging #studyBlocks :is(.ls-text-height,.ls-text-overflow) {display:none!important;}
+#studyBlocks.document-drop .ls-text-box > .ls-text-height:active {opacity:1;}
+.ls-doc-tool-ghost {position:fixed;z-index:9999;pointer-events:none;display:flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid #ddd;background:#fff;border-radius:9px;box-shadow:0 4px 12px #0002;color:#222;font-size:12px;}
+.ls-doc-tool-marker {position:fixed;z-index:9998;pointer-events:none;background:#888;border-radius:2px;transition:top 100ms ease,left 100ms ease,width 100ms ease,height 100ms ease;}
+html body.ls-doc-page .study-toolbar [data-study-action]:is([data-study-action="note"],[data-study-action="heading"],[data-study-action="table"],[data-study-action="map"]){touch-action:none;cursor:grab;}
+body.ls-doc-tool-dragging #studyBlocks iframe {pointer-events:none!important;}
+
+#studyBlocks.document-drop .ls-text-box > :is(.ls-text-height,.ls-text-overflow) {pointer-events:none;}
+#studyBlocks.document-drop .ls-text-box:is(:hover,:focus-within,.ls-block-selected) > :is(.ls-text-height,.ls-text-overflow),#studyBlocks.document-drop .ls-text-box > :is(.ls-text-height,.ls-text-overflow):focus-visible {pointer-events:auto;}
+body.ls-resizing-col #studyBlocks iframe,body.ls-resizing-col #studyBlocks video {pointer-events:none!important;}
+
+/* A click-to-write draft looks like an insertion caret, not a persistent block. */
+#studyBlocks.document-drop .ls-blank-draft > :is(.ls-text-grip,.ls-block-del,.ls-block-rail,.ls-text-height,.ls-text-overflow),#studyBlocks.document-drop .ls-doc-cell:has(> .ls-blank-draft) > .ls-block-edge {opacity:0!important;pointer-events:none!important;}
+#studyBlocks.document-drop .ls-blank-draft > .study-edit:empty::before {content:none!important;}
+
+/* Reserve the actual placeholder dimensions; keep the bottom handle inside its hit area. */
+html body #studyBlocks.document-drop .study-block.ls-text-box > .study-edit[data-study-edit] {min-height:var(--ls-text-height,80px)!important;padding:0 3px!important;line-height:1.45!important;box-sizing:border-box;}
+html body #studyBlocks.document-drop .study-block.ls-text-box > .study-edit.ls-text-scroll {height:var(--ls-text-height,80px)!important;max-height:var(--ls-text-height,80px)!important;overflow-y:auto!important;}
+html body #studyBlocks.document-drop .ls-text-box > .ls-text-height {bottom:0;height:16px;z-index:80;cursor:ns-resize!important;pointer-events:auto;}
+html body #studyBlocks.document-drop .ls-doc-cell:has(> .ls-text-box) > .ls-block-edge {display:flex!important;pointer-events:auto!important;}
+body.ls-text-height-resizing,body.ls-text-height-resizing * {cursor:ns-resize!important;user-select:none!important;}
+body.ls-text-height-resizing #studyBlocks iframe {pointer-events:none!important;}
+/* Group affordance: a single quiet left rail and a separate group pickup. */
+#studyBlocks.document-drop .ls-group-member::before {content:'';position:absolute;left:-25px;top:-1px;bottom:-1px;width:2px;background:#a8a8a8;border-radius:2px;opacity:0;pointer-events:none;transition:opacity 160ms ease;}
+#studyBlocks.document-drop .ls-group-member.ls-group-hover::before,#studyBlocks.document-drop .ls-group-member.ls-group-selected::before {opacity:.85;}
+#studyBlocks.document-drop .ls-text-group-grip {display:none!important;}
+
+/* Recursive document regions: layout wrappers have no resting decoration. */
+#studyBlocks.document-drop .ls-recursive-row {display:block!important;min-width:0}
+#studyBlocks.document-drop .ls-recursive-host {display:block!important;min-width:0}
+#studyBlocks.document-drop .ls-recursive-group {position:relative;box-sizing:border-box;min-width:0;max-width:100%;border-radius:7px}
+#studyBlocks.document-drop .ls-recursive-group[data-ls-container="true"]:not([data-ls-region-empty="true"]):not(:has(> .ls-recursive-body > .ls-container-writing-cell > .ls-empty-text-placeholder)) {
+  padding:14px 10px 10px 10px;
+  transition:background-color 280ms cubic-bezier(.25,.65,.35,1),box-shadow 280ms cubic-bezier(.25,.65,.35,1);
+}
+#studyBlocks.document-drop .ls-recursive-group[data-ls-container="true"]:not([data-ls-region-empty="true"]):not(:has(> .ls-recursive-body > .ls-container-writing-cell > .ls-empty-text-placeholder))::before {
+  content:'';position:absolute;top:5px;left:50%;transform:translateX(-50%);
+  width:32px;height:3px;border-radius:999px;background:rgba(55,55,62,.2);
+  opacity:0;pointer-events:none;transition:opacity 180ms ease,background-color 180ms ease;
+}
+html body:not(.reading-study):not(.ls-spatial-dragging) #studyBlocks.document-drop .ls-recursive-group[data-ls-container="true"]:not([data-ls-region-empty="true"]):is(.ls-container-hover,.ls-container-frame-hover,.ls-container-selected,.ls-container-entered,.ls-highlight-owned)::before {
+  opacity:1;
+}
+html body:not(.reading-study):not(.ls-spatial-dragging) #studyBlocks.document-drop .ls-recursive-group[data-ls-container="true"]:is(.ls-container-frame-hover,.ls-container-selected)::before,
+html body:not(.reading-study):not(.ls-spatial-dragging) #studyBlocks.document-drop.ls-frame-grab .ls-recursive-group[data-ls-container="true"]:is(:hover,.ls-highlight-owned)::before {
+  background:rgba(36,36,42,.52);
+}
+#studyBlocks.document-drop .ls-recursive-body {display:grid;gap:6px;min-width:0;align-items:start;align-content:start}
+#studyBlocks.document-drop .ls-recursive-horizontal {grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}
+#studyBlocks.document-drop .ls-recursive-vertical,#studyBlocks.document-drop .ls-recursive-preserve {grid-template-columns:minmax(0,1fr)}
+#studyBlocks.document-drop .ls-recursive-free {display:block;position:relative;min-height:180px}
+#studyBlocks.document-drop .ls-recursive-lane {display:grid;gap:14px;align-items:start;min-width:0}
+#studyBlocks.document-drop .ls-recursive-column {display:grid;gap:4px;align-content:start;min-width:0}
+#studyBlocks.document-drop .ls-recursive-cell {min-width:0;max-width:100%;box-sizing:border-box}
+#studyBlocks.document-drop .ls-recursive-cell > .study-block {max-width:100%;min-width:0}
+#studyBlocks.document-drop .ls-recursive-group[data-ls-region-empty="true"] {outline:1px dashed #d4d4d8;outline-offset:3px}
+#studyBlocks.document-drop .ls-region-drag-source {opacity:.23;transition:opacity 140ms ease}
+.ls-recursive-drop-marker {position:fixed;pointer-events:none;z-index:1000;border-radius:2px;background:#242428;box-shadow:0 0 0 3px #24242812}
+
+#studyBlocks.document-drop .ls-image-placeholder {position:relative;outline:1px dashed #d6d6da;outline-offset:2px;border-radius:7px}
+#studyBlocks.document-drop .ls-image-placeholder > .study-edit {visibility:hidden}
+#studyBlocks.document-drop .ls-image-placeholder-upload {position:absolute;inset:5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;border:0;background:transparent;color:#777;font:inherit;cursor:pointer;border-radius:6px}
+#studyBlocks.document-drop .ls-image-placeholder-upload:hover {background:#f6f6f7;color:#333}
+#studyBlocks.document-drop .ls-image-placeholder-upload small {font-size:10px;color:#888}
+#studyBlocks.document-drop .ls-image-placeholder > :is(.ls-text-height,.ls-text-grip,.ls-block-del) {z-index:85}
+#studyBlocks.document-drop .ls-recursive-cell .study-edit img {display:block;max-width:100%;height:auto}
+.ls-explicit-resize {pointer-events:auto;position:absolute;width:16px;height:16px;background:#fff;border:1px solid #ccc;border-radius:4px;cursor:nwse-resize;touch-action:none;display:grid;place-items:center;color:#555}
+
+/* Text, heading and image use the same intentional empty-box visual language.
+   Filling a box removes the face, not its reserved dimensions. */
+#studyBlocks.document-drop .ls-empty-text-placeholder {
+  position:relative;outline:1px dashed #d6d6da;outline-offset:2px;border-radius:7px;
+}
+#studyBlocks.document-drop .ls-text-placeholder-face {
+  position:absolute;inset:5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+  border:0!important;background:transparent!important;color:#777;font:inherit;cursor:text;border-radius:6px;padding:0!important;
+}
+#studyBlocks.document-drop .ls-text-placeholder-face:hover {background:#f6f6f7!important;color:#333;}
+#studyBlocks.document-drop .ls-text-placeholder-face[data-kind="heading"] svg {width:21px;height:21px;}
+#studyBlocks.document-drop .ls-text-placeholder-face[data-kind="heading"] span {display:none;}
+#studyBlocks.document-drop .ls-empty-text-placeholder > .study-edit::before {content:none!important;}
+#studyBlocks.document-drop .ls-empty-text-placeholder:has(> .study-edit:focus) > .ls-text-placeholder-face {display:none!important;}
+#studyBlocks.document-drop .ls-empty-text-placeholder > :is(.ls-text-height,.ls-text-grip,.ls-block-del) {z-index:85;}
+#studyBlocks.document-drop .ls-text-placeholder-face:focus-visible {outline:2px solid #777;outline-offset:-3px;}
+body.reading-study #studyBlocks.document-drop .ls-text-placeholder-face {pointer-events:none;}
+body.ls-spatial-dragging #studyBlocks.document-drop .ls-text-placeholder-face {pointer-events:none;}
+
+/* Containers are manipulated on the document, not in a separate inspector. */
+html body.ls-doc-page .study-toolbar .ls-direct-container-tool {
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;
+  padding:4px 8px;border:0;background:transparent;color:inherit;font:inherit;font-size:12px;white-space:nowrap;
+  cursor:grab;touch-action:none;border-radius:6px;
+}
+html body.ls-doc-page .study-toolbar .ls-direct-container-tool:hover {background:#f1f1f3;}
+#studyBlocks.document-drop .ls-container-anchor-cell {display:none!important;}
+#studyBlocks.document-drop .ls-recursive-group[data-ls-container="true"][data-ls-region-empty="true"] {
+  outline:1px dashed #d6d6da;outline-offset:2px;border-radius:7px;
+}
+#studyBlocks.document-drop .ls-container-face,.ls-pickup-clone .ls-container-face {
+  position:absolute;inset:5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+  border:0!important;background:transparent!important;color:#777;font:inherit;cursor:grab;border-radius:6px;
+  padding:0!important;touch-action:none;
+}
+#studyBlocks.document-drop .ls-container-face:hover {background:#f6f6f7!important;color:#333;}
+#studyBlocks.document-drop .ls-container-face small,.ls-pickup-clone .ls-container-face small {font-size:10px;color:#888;}
+.ls-pickup-clone .ls-container-anchor-cell {display:none!important;}
+.ls-pickup-clone .ls-recursive-group {position:relative;}
+.ls-doc-tool-marker.is-container-target,.ls-recursive-drop-marker.is-container-target {
+  background:rgba(90,90,100,.07);border:1.5px dashed #777;border-radius:7px;box-shadow:none;box-sizing:border-box;
+}
+.ls-doc-tool-marker.is-container-target::after,.ls-recursive-drop-marker.is-container-target::after {
+  content:'Drop inside';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;color:#333;
+  border:1px solid #ddd;border-radius:6px;padding:5px 9px;font:11px system-ui,sans-serif;white-space:nowrap;
+}
+.ls-explicit-action.ls-layout-action {padding:5px;width:28px;}
+.ls-explicit-action.ls-layout-action[aria-pressed="true"] {background:#24242a;color:white;border-color:#24242a;}
+
+/* A text-only container exposes one writing surface and one outer size.
+   After adding another child, ordinary individual block sizing resumes. */
+html body #studyBlocks.document-drop .ls-container-writing-cell {
+  width:100%!important;
+}
+html body #studyBlocks.document-drop .ls-container-writing-cell > .study-block.ls-empty-text-placeholder > .study-edit[data-study-edit] {
+  min-height:var(--ls-container-writing-height,150px)!important;
+  height:auto!important;max-height:none!important;overflow:visible!important;
+}
+html body #studyBlocks.document-drop .ls-container-writing-cell > .study-block:not(.ls-empty-text-placeholder) > .study-edit[data-study-edit] {
+  min-height:1.45em!important;
+  height:auto!important;max-height:none!important;overflow:visible!important;
+}
+#studyBlocks.document-drop .ls-container-writing-cell > .study-block > :is(.ls-text-height,.ls-text-overflow),
+#studyBlocks.document-drop .ls-container-writing-cell > .ls-block-edge {
+  display:none!important;
+}
+#studyBlocks.document-drop .ls-container-writing-cell > .study-block.ls-block-selected {
+  background:transparent!important;
+}
+
+/* One corner affordance for document blocks and containers, matching the
+   existing minimal video corner. Column dividers remain available. */
+.ls-explicit-resize.ls-document-corner{
+  appearance:none;background:transparent;border:0;border-radius:3px;box-shadow:none;
+  width:21px;height:21px;padding:3px;color:#777;cursor:nwse-resize;touch-action:none;
+}
+.ls-explicit-resize.ls-document-corner:hover,.ls-explicit-resize.ls-document-corner:focus-visible{
+  background:transparent;color:#151515;outline:none;
+}
+#studyBlocks.document-drop .study-block{min-height:var(--ls-block-min-height,0px);}
+#studyBlocks.document-drop .ls-text-height{display:none!important;}
+#studyBlocks.document-drop .ls-recursive-group.ls-container-entered{
+  outline:1px solid rgba(45,45,50,.16);outline-offset:3px;
+}
+#studyBlocks.document-drop :is(.ls-doc-cell,.ls-recursive-group).ls-container-child-hover:not(.ls-container-child-selected){
+  background:rgba(20,20,25,.035);border-radius:5px;
+}
+#studyBlocks.document-drop :is(.ls-doc-cell,.ls-recursive-group).ls-container-child-selected{
+  background:rgba(20,20,25,.065);box-shadow:inset 0 0 0 1px rgba(45,45,50,.28);border-radius:5px;
+}
+body.reading-study #studyBlocks.document-drop :is(.ls-container-entered,.ls-container-child-hover,.ls-container-child-selected){
+  outline:none;background:transparent;box-shadow:none;
+}
+
+/* Override the original compact-paragraph minimum only when a corner
+   explicitly reserves space; ordinary paragraphs keep their original height. */
+html body #studyBlocks.document-drop .study-block:has(> [data-study-edit].study-edit):not(:has(> .excerpt-body)) {
+  min-height:var(--ls-block-min-height,0px)!important;
+}
+html body #studyBlocks.document-drop .study-block:has(> [data-study-edit].study-edit):not(:has(> .excerpt-body)):not(.ls-text-box) > .study-edit[data-study-edit] {
+  min-height:max(1.45em,var(--ls-block-min-height,0px))!important;
+}
+
+/* Document-wide selection has exactly one renderer. The old block, group
+   and container-child decorations must not compete with its physical edges.
+   Preserve internal table-cell and mind-map-node selection and free canvas. */
+html body:not(.reading-study) #studyBlocks.document-drop .study-block:is(:hover,.c12-selected,.c12-editing,.ls-block-selected,.ls-block-entered,.ls-block-editing),
+html body:not(.reading-study) #studyBlocks.document-drop .study-block:is(.ls-canvas-image,:has(.embedded-source > img),:has(.excerpt-body > img)):is(:hover,.c12-selected,.ls-block-selected) {
+  outline:none!important;box-shadow:none!important;background:transparent!important;
+}
+/* Table-matched quiet surface tints for containers & children.
+   Outer borders remain owned by the single highlight-edge renderer (outline:none). */
+#studyBlocks.document-drop .ls-recursive-group :is(.ls-doc-cell,.ls-recursive-group) {
+  border-radius:5px;
+  transition:background-color 280ms cubic-bezier(.25,.65,.35,1),box-shadow 280ms cubic-bezier(.25,.65,.35,1);
+}
+html body:not(.reading-study):not(.ls-spatial-dragging) #studyBlocks.document-drop .ls-recursive-group.ls-container-hover:not(.ls-container-selected):not(.ls-container-entered) {
+  background:rgba(17,17,17,.028)!important;
+  outline:none!important;
+  cursor:grab!important;
+}
+html body:not(.reading-study):not(.ls-spatial-dragging) #studyBlocks.document-drop .ls-recursive-group.ls-container-hover:not(.ls-container-selected):not(.ls-container-entered) :is(.ls-recursive-body,.ls-doc-cell,.study-block,[data-study-edit]:not(:focus)) {
+  cursor:grab!important;
+}
+html body:not(.reading-study):not(.ls-spatial-dragging) #studyBlocks.document-drop .ls-recursive-group.ls-container-frame-hover:not(.ls-container-selected) {
+  background:rgba(17,17,17,.042)!important;
+  outline:none!important;
+  cursor:grab!important;
+}
+html body:not(.reading-study):not(.ls-spatial-dragging) #studyBlocks.document-drop .ls-recursive-group.ls-container-selected {
+  background:rgba(17,17,17,.055)!important;
+  transition:none!important;
+  outline:none!important;
+}
+html body:not(.reading-study):not(.ls-spatial-dragging) #studyBlocks.document-drop .ls-recursive-group.ls-container-entered:not(.ls-container-frame-hover):not(.ls-container-selected) {
+  background:transparent!important;
+  box-shadow:inset 0 0 0 1px rgba(45,45,50,.12)!important;
+  outline:none!important;
+}
+html body:not(.reading-study):not(.ls-spatial-dragging) #studyBlocks.document-drop :is(.ls-doc-cell,.ls-recursive-group).ls-container-child-hover:not(.ls-container-child-selected) {
+  background:rgba(17,17,17,.042)!important;
+  box-shadow:inset 0 0 0 1px rgba(17,17,17,.10)!important;
+  outline:none!important;
+}
+html body:not(.reading-study):not(.ls-spatial-dragging) #studyBlocks.document-drop :is(.ls-doc-cell,.ls-recursive-group).ls-container-child-selected {
+  background:rgba(17,17,17,.068)!important;
+  box-shadow:inset 0 0 0 1px rgba(45,45,50,.22)!important;
+  transition:none!important;
+  outline:none!important;
+}
+/* Same table-matched tactile hover & selection fills for standalone text/heading blocks. */
+#studyBlocks.document-drop .study-block:is([data-ls-kind="text"],[data-ls-kind="heading"],[data-ls-kind="excerpt"]) {
+  border-radius:5px;
+  transition:background-color 280ms cubic-bezier(.25,.65,.35,1),box-shadow 280ms cubic-bezier(.25,.65,.35,1);
+}
+html body:not(.reading-study):not(.ls-spatial-dragging) #studyBlocks.document-drop .study-block:is([data-ls-kind="text"],[data-ls-kind="heading"],[data-ls-kind="excerpt"]).ls-block-hover:not(.ls-block-selected):not(.ls-block-editing):not(:has(> [data-study-edit]:focus)) {
+  background:rgba(17,17,17,.036)!important;
+  box-shadow:inset 0 0 0 1px rgba(17,17,17,.09)!important;
+  outline:none!important;
+}
+html body:not(.reading-study):not(.ls-spatial-dragging) #studyBlocks.document-drop .study-block:is([data-ls-kind="text"],[data-ls-kind="heading"],[data-ls-kind="excerpt"]).ls-block-selected:not(.ls-block-editing):not(.ls-empty-text-placeholder) {
+  background:rgba(17,17,17,.062)!important;
+  box-shadow:inset 0 0 0 1px rgba(45,45,50,.22)!important;
+  transition:none!important;
+  outline:none!important;
+}
+html body:not(.reading-study):not(.ls-spatial-dragging) #studyBlocks.document-drop .study-block:is([data-ls-kind="text"],[data-ls-kind="heading"]) > [data-study-edit].ls-text-under-pointer {
+  cursor:text!important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #studyBlocks.document-drop .ls-recursive-group,
+  #studyBlocks.document-drop .ls-recursive-group :is(.ls-doc-cell,.ls-recursive-group),
+  #studyBlocks.document-drop .study-block:is([data-ls-kind="text"],[data-ls-kind="heading"],[data-ls-kind="excerpt"]) {
+    transition:none!important;
+  }
+}
+#studyBlocks.document-drop .ls-group-member::before {display:none!important;}
+/* A dashed border is a placeholder cue, never a hierarchy-selection cue. */
+html body #studyBlocks.document-drop .ls-recursive-group[data-ls-region-empty="true"]:not(:has(> .ls-container-face)) {outline:none!important;}
+html body #studyBlocks.document-drop .ls-recursive-group:has(> .ls-container-face):not(.ls-highlight-owned),
+html body #studyBlocks.document-drop .study-block:is(.ls-image-placeholder,.ls-empty-text-placeholder):not(.ls-highlight-owned):not(:has(> .study-edit:focus)) {
+  outline:1px dashed #d6d6da!important;outline-offset:-1px!important;border-radius:6px!important;
+}
+html body #studyBlocks.document-drop .ls-recursive-group.ls-highlight-owned,
+html body #studyBlocks.document-drop .study-block.ls-highlight-owned,
+html body #studyBlocks.document-drop .ls-recursive-group.ls-highlight-owned > .ls-recursive-body > .ls-container-writing-cell > .study-block {
+  outline:none!important;box-shadow:none!important;
+}
+html body:not(.reading-study) #studyBlocks.document-drop .ls-text-height {display:none!important;}
+/* Keep delete accessible by selection/keyboard, not a large cross on every
+   hovered paragraph. No controls painted inside the content on hover. */
+html body:not(.reading-study) #studyBlocks.document-drop .study-block > .ls-block-del {
+  top:0;right:-19px;width:17px;height:17px;border:0;background:transparent;
+  color:#888;opacity:0;pointer-events:none;
+}
+html body:not(.reading-study) #studyBlocks.document-drop .study-block > .ls-block-del svg {width:12px;height:12px;}
+html body:not(.reading-study) #studyBlocks.document-drop .study-block.ls-block-selected > .ls-block-del,
+html body:not(.reading-study) #studyBlocks.document-drop .ls-container-child-selected > .study-block > .ls-block-del,
+html body:not(.reading-study) #studyBlocks.document-drop .study-block > .ls-block-del:focus-visible {
+  opacity:1;pointer-events:auto;
+}
+html body:not(.reading-study) #studyBlocks.document-drop .study-block > .ls-block-del:hover {color:#111;background:transparent;}
+/* Boundary resizing uses a line rather than a floating pill. */
+#studyBlocks.document-drop .ls-block-edge::after {width:1px;height:100%;min-height:0;border-radius:0;background:transparent;}
+#studyBlocks.document-drop .ls-block-edge:is(.ls-resize-armed,.is-resizing)::after {background:#777;}
+
+/* Video insertion shares the document placeholder visual language. */
+html body #studyBlocks.document-drop .study-block.ls-video-placeholder:not(.ls-highlight-owned) {
+  outline:1px dashed #d6d6da!important;outline-offset:-1px!important;border-radius:6px!important;
+}
+#studyBlocks.document-drop .ls-video-placeholder > .study-edit {visibility:hidden}
+#studyBlocks.document-drop .ls-video-placeholder-form {
+  position:absolute;inset:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;color:#777;font:inherit;
+}
+#studyBlocks.document-drop .ls-video-placeholder-fields {display:flex;gap:5px;max-width:100%;width:280px;align-items:center;}
+#studyBlocks.document-drop .ls-video-placeholder-fields input {min-width:0;flex:1;padding:6px 9px;border:1px solid #dedede;border-radius:6px;font:inherit;background:white;color:#222;}
+#studyBlocks.document-drop .ls-video-placeholder-fields button {padding:6px 9px;border:1px solid #ddd;border-radius:6px;background:white;color:#222;font:inherit;cursor:pointer;}
+#studyBlocks.document-drop .ls-video-placeholder-fields button:hover {background:#242428;color:white;}
+#studyBlocks.document-drop .ls-video-placeholder-form small {font-size:11px;color:#777;}
+body.reading-study #studyBlocks .ls-video-placeholder-form {pointer-events:none;}
+
+/* White learning surfaces, without changing sidebar or control colours. */
+html body:is(.ls-doc-page,.c14-editor,.reading-study) .main,
+html body #studyBlocks:is(.document-drop,.study-board),
+html body #studyBlocks .board-world,
+html body .l10-reading-board,
+html body .l10-reading-section {
+  background-color: #ffffff !important;
+}
+
+/* One projected layout for ordinary blocks and recursive containers. */
+#studyBlocks.document-drop.ls-projecting-drop > .ls-doc-row {opacity:0!important;}
+#studyBlocks.document-drop > .ls-document-drag-projection {
+  position:absolute;inset:0 0 auto;pointer-events:none!important;z-index:31;min-width:0;background:#fff;
+}
+#studyBlocks.document-drop > .ls-document-drag-projection > .ls-document-drag-content {
+  display:flex;flex-direction:column;gap:4px;min-width:0;width:100%;
+}
+#studyBlocks.document-drop .ls-document-drag-projection * {pointer-events:none!important;}
+#studyBlocks.document-drop .ls-projected-slot {position:relative;outline:none!important;min-height:20px;}
+#studyBlocks.document-drop .ls-projected-slot > * {opacity:0!important;}
+#studyBlocks.document-drop .ls-projected-slot-indicator {
+  position:absolute;top:0;left:0;z-index:2;box-sizing:border-box;border-radius:8px;
+  background:rgba(17,17,17,.032);border:1px solid rgba(17,17,17,.11);box-shadow:inset 0 1px 4px rgba(0,0,0,.03);opacity:0;
+  will-change:transform,width,height,opacity;
+  transition:transform 270ms cubic-bezier(.22,1,.36,1),width 270ms cubic-bezier(.22,1,.36,1),height 270ms cubic-bezier(.22,1,.36,1),opacity 180ms ease,background-color 200ms ease,border-color 200ms ease,box-shadow 200ms ease;
+}
+#studyBlocks.document-drop .ls-projected-slot-indicator.is-visible{opacity:1}
+#studyBlocks.document-drop .ls-projected-slot-indicator.is-column{background:rgba(17,17,17,.036);border-color:rgba(17,17,17,.13)}
+#studyBlocks.document-drop .ls-projected-slot-indicator.is-nesting{background:rgba(17,17,17,.042);border-color:rgba(17,17,17,.18);box-shadow:inset 0 1px 5px rgba(0,0,0,.045)}
+#studyBlocks.document-drop .ls-document-drag-projection .ls-projected-nest-host {
+  border-radius:9px;background:rgba(17,17,17,.015);box-shadow:inset 0 0 0 1.5px rgba(17,17,17,.22);
+  transition:box-shadow 180ms ease,background-color 180ms ease;
+}
+#studyBlocks.document-drop .ls-document-drag-projection .ls-nesting-charging {
+  border-radius:7px;background:rgba(17,17,17,.022);box-shadow:inset 0 0 0 1px rgba(17,17,17,.18);
+  transition:box-shadow 260ms ease,background-color 260ms ease;
+}
+#studyBlocks.document-drop .ls-preview-media {
+  width:100%;background:#f5f5f6;display:grid;place-items:center;color:#737373;border:1px solid rgba(17,17,17,.06);border-radius:6px;font-size:12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ls-pickup-clone,.ls-pickup-surface,#studyBlocks.document-drop .ls-projected-slot-indicator,
+  #studyBlocks.document-drop .ls-document-drag-projection .ls-projected-nest-host,
+  #studyBlocks.document-drop .ls-document-drag-projection .ls-nesting-charging {transition:none!important;animation:none!important;}
+}
+
+/* Semantic list pickup: separate floating controls, never saved into HTML. */
+.ls-list-grips{position:fixed;inset:0;pointer-events:none;z-index:95;}
+.ls-list-grips[hidden],body.reading-study .ls-list-grips,body.ls-spatial-dragging .ls-list-grips{display:none!important;}
+.ls-list-grips button{
+  position:fixed;width:21px;height:21px;padding:2px;display:grid;place-items:center;
+  border:0;background:white;color:#888;border-radius:4px;pointer-events:auto;cursor:grab;touch-action:none;
+}
+.ls-list-grips button:hover,.ls-list-grips button:focus-visible{color:#222;background:#f1f1f2;}
+#studyBlocks.document-drop .ls-list-drag-source{opacity:0!important;}
+.ls-list-drag-ghost{position:fixed;left:0;top:0;z-index:1100;pointer-events:none;background:#fff;box-shadow:0 4px 18px #0002;border:1px solid #ddd;border-radius:6px;padding:6px 10px;max-height:260px;overflow:hidden;box-sizing:border-box;}
+.ls-list-drag-ghost :is(ul,ol){padding-inline-start:1.5em;margin-block:0;}
+.ls-list-drag-ghost ul{list-style-type:disc}.ls-list-drag-ghost ol{list-style-type:decimal}.ls-list-drag-ghost li{display:list-item;}
+.ls-list-drop-slot{position:fixed;z-index:90;pointer-events:none;box-sizing:border-box;border:1px dashed #a9a9ad;background:#f4f4f5;border-radius:5px;}

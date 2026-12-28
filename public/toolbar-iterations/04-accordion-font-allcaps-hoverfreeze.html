@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Toolbar Iteration 04 — Full 2D Accordion + Font Drawer + All Caps + Hover-Freeze</title>
+  <style>
+    :root {
+      --ink: #0f1115;
+      --ink-muted: #525866;
+      --ink-soft: #858d9e;
+      --surface: #ffffff;
+      --surface-subtle: #f4f5f7;
+      --border: rgba(15, 17, 21, 0.1);
+      --border-subtle: rgba(15, 17, 21, 0.08);
+      --border-strong: rgba(15, 17, 21, 0.18);
+      --danger: #dc2626;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      font-family: var(--font-sans);
+      color: var(--ink);
+      overflow: hidden;
+    }
+
+    #text-selection-toolbar {
+      position: fixed;
+      top: 28px;
+      z-index: 120;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 5px 8px;
+      background: rgba(255, 255, 255, 0.98);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(15, 17, 21, 0.11);
+      border-radius: 999px;
+      box-shadow: 0 14px 36px rgba(15, 17, 21, 0.14), 0 2px 6px rgba(15, 17, 21, 0.06);
+      max-width: calc(100vw - 24px);
+      flex-wrap: nowrap;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #text-selection-toolbar.is-drawer-handoff {
+      transition: left 420ms cubic-bezier(0.32, 0.72, 0, 1);
+    }
+    .sel-tb-group { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
+    .sel-tb-btn {
+      height: 28px; min-width: 28px; padding: 0 6px; border: none; border-radius: 9px;
+      background: transparent; color: var(--ink); font-family: var(--font-sans); font-size: 12.5px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 3px; cursor: pointer;
+      transition: background 110ms var(--ease), color 110ms var(--ease);
+    }
+    .sel-tb-btn:hover { background: rgba(15, 17, 21, 0.06); }
+    .sel-tb-btn.active { background: #0f1115; color: #ffffff; }
+    .sel-tb-btn svg { width: 14px; height: 14px; display: block; }
+    .sel-tb-sep { width: 1px; height: 16px; background: rgba(15, 17, 21, 0.1); margin: 0 3px; flex-shrink: 0; }
+
+    /* Standalone All Caps (AA <-> Aa) */
+    .sel-tb-caps-btn { width: 28px; min-width: 28px; height: 28px; padding: 0; border-radius: 999px; margin-left: 2px; }
+    .sel-tb-caps-btn .caps-ico-normal { display: none; }
+    .sel-tb-caps-btn.active .caps-ico-upper { display: none; }
+    .sel-tb-caps-btn.active .caps-ico-normal { display: block; }
+
+    /* Inline 2D Sideways Accordions */
+    .sel-inline-drawer { display: inline-flex; align-items: center; position: relative; height: 28px; border-radius: 999px; }
+    .sel-drawer-slot {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 0px; height: 32px; margin-left: 0px; overflow: hidden; opacity: 0; pointer-events: none; flex-shrink: 0;
+      will-change: width, margin-left, opacity;
+      transition: width 400ms cubic-bezier(0.32, 0.72, 0, 1), margin-left 400ms cubic-bezier(0.32, 0.72, 0, 1), opacity 170ms cubic-bezier(0.4, 0, 1, 1);
+    }
+    .sel-drawer-slot.is-anchor { width: 28px; opacity: 1; pointer-events: auto; }
+    .sel-inline-drawer.is-open .sel-drawer-slot {
+      width: 28px; opacity: 1; pointer-events: auto;
+      transition: width 460ms cubic-bezier(0.32, 0.72, 0, 1), margin-left 460ms cubic-bezier(0.32, 0.72, 0, 1), opacity 320ms cubic-bezier(0.25, 0.85, 0.35, 1) 60ms;
+    }
+    .sel-inline-drawer.is-open .sel-drawer-slot + .sel-drawer-slot { margin-left: 4px; }
+    .sel-inline-drawer.is-open .sel-drawer-slot:not(.is-anchor):nth-child(2) { transition-delay: 25ms, 25ms, 85ms; }
+    .sel-inline-drawer.is-open .sel-drawer-slot:not(.is-anchor):nth-child(3) { transition-delay: 55ms, 55ms, 120ms; }
+    .sel-inline-drawer.is-open .sel-drawer-slot:not(.is-anchor):nth-child(4) { transition-delay: 85ms, 85ms, 150ms; }
+    .sel-drawer-clip { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex-shrink: 0; }
+    .sel-drawer-slot .sel-tb-btn {
+      width: 28px; min-width: 28px; height: 28px; padding: 0; border-radius: 999px;
+      transform: scale(0.8) translateX(6px);
+      transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1), background 150ms ease, color 150ms ease, opacity 180ms ease;
+    }
+    .sel-drawer-slot.is-anchor ~ .sel-drawer-slot .sel-tb-btn { transform: scale(0.8) translateX(-6px); }
+    .sel-drawer-slot.is-anchor .sel-tb-btn,
+    .sel-inline-drawer.is-open .sel-drawer-slot .sel-tb-btn {
+      transform: scale(1) translateX(0);
+      transition: transform 440ms cubic-bezier(0.32, 0.72, 0, 1), background 150ms ease, color 150ms ease, opacity 220ms ease;
+    }
+    .sel-inline-drawer.is-open .sel-drawer-slot .sel-tb-btn:not(.active) { opacity: 0.48; }
+    .sel-inline-drawer.is-open .sel-drawer-slot .sel-tb-btn:not(.active):hover { opacity: 1; background: rgba(15, 17, 21, 0.05); }
+    #sel-align-drawer:not(.is-open) .sel-drawer-slot .sel-tb-btn.active { background: transparent; color: var(--ink); }
+    .sel-drawer-slot .sel-tb-btn.active,
+    .sel-drawer-slot .sel-tb-btn.active:hover { opacity: 1; background: #0f1115; color: #ffffff; box-shadow: 0 1px 3px rgba(15, 17, 21, 0.22); }
+    #text-selection-toolbar.is-drawer-handoff .sel-inline-drawer .sel-drawer-slot {
+      transition: width 420ms cubic-bezier(0.32, 0.72, 0, 1) 0ms, margin-left 420ms cubic-bezier(0.32, 0.72, 0, 1) 0ms, opacity 150ms ease 0ms !important;
+    }
+    #text-selection-toolbar.is-drawer-handoff .sel-inline-drawer.is-open .sel-drawer-slot {
+      transition: width 420ms cubic-bezier(0.32, 0.72, 0, 1) 0ms, margin-left 420ms cubic-bezier(0.32, 0.72, 0, 1) 0ms, opacity 260ms ease 100ms !important;
+    }
+
+    /* Font Type Drawer (F icon 28px -> 132px Font Name + Anchored Dropdown Below) */
+    #sel-font-drawer.is-open .sel-font-trigger-slot {
+      width: 0px; margin-left: 0px; opacity: 0; pointer-events: none;
+      transition: width 420ms cubic-bezier(0.32, 0.72, 0, 1), margin-left 420ms cubic-bezier(0.32, 0.72, 0, 1), opacity 150ms ease;
+    }
+    #sel-font-drawer .sel-font-name-slot .sel-drawer-clip { width: 132px; justify-content: flex-start; }
+    #sel-font-drawer.is-open .sel-font-name-slot { width: 132px; margin-left: 0px; }
+    #sel-tb-font {
+      width: 132px; max-width: 132px; height: 28px; padding: 0 10px; border: none; border-radius: 999px;
+      background: transparent; color: var(--ink); font-family: var(--font-sans); font-size: 12px; font-weight: 500;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+      transform: scale(0.92) translateX(-6px);
+      transition: transform 440ms cubic-bezier(0.32, 0.72, 0, 1), background 150ms ease;
+    }
+    #sel-font-drawer.is-open #sel-tb-font { transform: scale(1) translateX(0); }
+    #sel-tb-font:hover { background: rgba(15, 17, 21, 0.05); }
+    .sel-tb-font-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Font Size Drawer */
+    #sel-size-drawer.is-open .sel-size-trigger-slot {
+      width: 0px; margin-left: 0px; opacity: 0; pointer-events: none;
+      transition: width 420ms cubic-bezier(0.32, 0.72, 0, 1), margin-left 420ms cubic-bezier(0.32, 0.72, 0, 1), opacity 150ms ease;
+    }
+    #sel-size-drawer.is-open .sel-size-ctrl-slot { width: 26px; margin-left: 0px; }
+    #sel-size-drawer.is-open .sel-size-input-slot { width: 34px; }
+    #sel-size-drawer.is-open .sel-size-ctrl-slot + .sel-size-ctrl-slot { margin-left: 3px; }
+    #sel-size-drawer .sel-size-ctrl-slot .sel-drawer-clip { width: 26px; }
+    #sel-size-drawer .sel-size-input-slot .sel-drawer-clip { width: 34px; }
+    #sel-size-drawer .sel-size-ctrl-slot .sel-tb-btn { width: 26px; min-width: 26px; height: 26px; font-size: 13.5px; font-weight: 500; }
+    #sel-size-drawer .sel-tb-size-select {
+      width: 34px; min-width: 34px; height: 26px; border: none; border-radius: 999px; background: transparent;
+      color: var(--ink); font-family: var(--font-sans); font-size: 12px; font-weight: 600; text-align: center; outline: none;
+    }
+
+    .sel-color-glyph { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; gap: 1.5px; }
+    .sel-color-glyph-letter { font-size: 12px; font-weight: 650; line-height: 1; }
+    .sel-color-glyph-bar { width: 12px; height: 2.5px; border-radius: 999px; background: currentColor; }
+    .sel-drawer-slot .sel-tb-btn.active .sel-color-glyph-bar { box-shadow: 0 0 0 0.75px rgba(255, 255, 255, 0.42); }
+
+    /* Anchored Font Dropdown */
+    #font-dropdown {
+      position: fixed; width: 264px; max-height: 280px; z-index: 150;
+      background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(22px);
+      border: 1px solid rgba(15, 17, 21, 0.08); border-radius: 16px;
+      box-shadow: 0 18px 46px rgba(15, 17, 21, 0.14), 0 4px 12px rgba(15, 17, 21, 0.05);
+      display: none; flex-direction: column;
+    }
+    #font-dropdown::before { content: ''; position: absolute; left: -8px; right: -8px; top: -14px; height: 16px; background: transparent; }
+    #font-dropdown.open { display: flex; animation: selUnderTrayIn 200ms cubic-bezier(0.32, 0.72, 0, 1); }
+    .font-dd-head { display: flex; align-items: center; gap: 5px; padding: 8px 8px 7px; border-bottom: 1px solid rgba(15, 17, 21, 0.06); }
+    .font-dd-search-wrap { flex: 1; height: 30px; padding: 0 8px; border-radius: 10px; background: rgba(15, 17, 21, 0.045); display: flex; align-items: center; gap: 6px; }
+    .font-dd-search { flex: 1; border: none; background: transparent; color: var(--ink); font-size: 12.5px; outline: none; }
+    .font-dd-head-btn { width: 28px; height: 28px; border: none; border-radius: 9px; background: transparent; color: var(--ink-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+    .font-dd-head-btn:hover { background: rgba(15, 17, 21, 0.06); color: var(--ink); }
+    .font-dd-head-btn svg { width: 15px; height: 15px; }
+    .font-dd-list { overflow-y: auto; padding: 6px 7px 8px; display: flex; flex-direction: column; gap: 2px; }
+    .font-dd-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-radius: 10px; cursor: pointer; font-size: 13px; border: none; background: transparent; text-align: left; color: var(--ink); }
+    .font-dd-row:hover { background: rgba(15, 17, 21, 0.05); }
+    .font-dd-row.active { background: #0f1115; color: #ffffff; }
+
+    /* Underneath Trays */
+    .dd-panel {
+      position: fixed; z-index: 125; background: #ffffff; border: 1px solid var(--border);
+      border-radius: 16px; box-shadow: 0 10px 32px rgba(15, 23, 42, 0.11); display: none;
+    }
+    .dd-panel.open { display: block; animation: selUnderTrayIn 220ms cubic-bezier(0.32, 0.72, 0, 1); }
+    .sel-under-tray::before { content: ''; position: absolute; left: -8px; right: -8px; top: -14px; height: 16px; background: transparent; }
+    @keyframes selUnderTrayIn { from { opacity: 0; transform: translateY(-4px) scale(0.975); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    #sel-color-submenu { padding: 7px 10px; border-radius: 999px; }
+    .sel-color-tray-row { display: none; align-items: center; gap: 6px; white-space: nowrap; }
+    .sel-color-tray-row.active { display: inline-flex; }
+    .sel-swatch { width: 20px; height: 20px; border-radius: 999px; border: 1.5px solid rgba(15, 17, 21, 0.14); cursor: pointer; padding: 0; transition: transform 140ms ease; }
+    .sel-swatch:hover { transform: scale(1.16); }
+    .sel-swatch.active { box-shadow: 0 0 0 2px #ffffff, 0 0 0 3.5px #0f1115; }
+    .sel-swatch-clear { background: linear-gradient(135deg, #ffffff 44%, #dc2626 48%, #dc2626 52%, #ffffff 56%); }
+    .color-custom-wrap { position: relative; width: 20px; height: 20px; border-radius: 50%; overflow: hidden; border: 1.5px dashed var(--border-strong); background: conic-gradient(#ef4444, #f59e0b, #10b981, #3b82f6, #8b5cf6, #ef4444); cursor: pointer; }
+    .color-custom-wrap input[type="color"] { position: absolute; inset: -6px; width: 32px; height: 32px; opacity: 0; cursor: pointer; }
+    .list-style-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+    .list-style-opt { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 4px; border: 1px solid var(--border); border-radius: 10px; background: #ffffff; color: var(--ink); font-size: 10.5px; font-weight: 500; cursor: pointer; }
+    .list-style-opt:hover { background: var(--surface-subtle); }
+    .list-style-opt.active { background: #0f1115; color: #ffffff; border-color: #0f1115; }
+    .ls-glyph { font-size: 13.5px; font-weight: 700; line-height: 1.1; }
+    .ctx-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; border: none; border-radius: 8px; background: transparent; color: var(--ink); font-family: var(--font-sans); font-size: 12.5px; font-weight: 500; cursor: pointer; }
+    .ctx-btn:hover { background: var(--surface-subtle); }
+    .ctx-btn.danger { color: var(--danger); }
+    .ctx-sep { height: 1px; background: var(--border-subtle); margin: 4px 6px; }
+  </style>
+</head>
+<body>
+  <div id="text-selection-toolbar" role="toolbar" aria-label="Content formatting toolbar">
+    <!-- Font Type Inline Accordion Drawer -->
+    <div class="sel-tb-group" role="group" aria-label="Typeface">
+      <div id="sel-font-drawer" class="sel-inline-drawer" data-inline-drawer="font">
+        <span class="sel-drawer-slot sel-font-trigger-slot is-anchor" data-drawer-slot="trigger">
+          <span class="sel-drawer-clip">
+            <button type="button" class="sel-tb-btn" title="Font family">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 3.2v9.6"/><path d="M3.6 3.2h7.8v1.9"/><path d="M5.2 8h4.8"/><path d="M10 6.8v2.4"/><path d="M3.6 12.8h3.4"/></svg>
+            </button>
+          </span>
+        </span>
+        <span class="sel-drawer-slot sel-font-name-slot" data-drawer-slot="picker">
+          <span class="sel-drawer-clip">
+            <button id="sel-tb-font" type="button" title="Font family"><span id="sel-tb-font-label" class="sel-tb-font-name">Inter</span></button>
+          </span>
+        </span>
+      </div>
+    </div>
+    <div class="sel-tb-sep"></div>
+    <!-- Font Size Inline Accordion Drawer -->
+    <div class="sel-tb-group" role="group" aria-label="Text size">
+      <div id="sel-size-drawer" class="sel-inline-drawer" data-inline-drawer="size">
+        <span class="sel-drawer-slot sel-size-trigger-slot is-anchor" data-drawer-slot="trigger">
+          <span class="sel-drawer-clip">
+            <button type="button" class="sel-tb-btn" title="Text size">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7.5h4.8M4.4 7.5V13"/><path d="M8.4 3.5h5.8M11.3 3.5V13"/></svg>
+            </button>
+          </span>
+        </span>
+        <span class="sel-drawer-slot sel-size-ctrl-slot"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-size-step="-1">−</button></span></span>
+        <span class="sel-drawer-slot sel-size-ctrl-slot sel-size-input-slot"><span class="sel-drawer-clip"><input id="sel-tb-size" type="text" inputmode="numeric" class="sel-tb-size-select" value="14" aria-label="Text size" /></span></span>
+        <span class="sel-drawer-slot sel-size-ctrl-slot"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-size-step="1">+</button></span></span>
+      </div>
+    </div>
+    <div class="sel-tb-sep"></div>
+    <!-- Formatting Accordion Drawer + All Caps Toggle -->
+    <div class="sel-tb-group" role="group" aria-label="Character formatting">
+      <div id="sel-format-drawer" class="sel-inline-drawer" data-inline-drawer="format">
+        <span class="sel-drawer-slot is-anchor" data-drawer-slot="bold"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-cmd="bold" title="Bold"><strong>B</strong></button></span></span>
+        <span class="sel-drawer-slot" data-drawer-slot="italic"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-cmd="italic" title="Italic"><em>I</em></button></span></span>
+        <span class="sel-drawer-slot" data-drawer-slot="underline"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-cmd="underline" title="Underline"><span style="text-decoration:underline;text-underline-offset:2px;">U</span></button></span></span>
+        <span class="sel-drawer-slot" data-drawer-slot="strikeThrough"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-cmd="strikeThrough" title="Strikethrough"><span style="text-decoration:line-through;">S</span></button></span></span>
+      </div>
+      <button id="btn-sel-allcaps" type="button" class="sel-tb-btn sel-tb-caps-btn" title="All caps" aria-pressed="false">
+        <svg class="caps-ico-upper" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 12.2 4.6 4.2l2.8 8M2.7 9.8h3.8"/><path d="M8.6 12.2 11.4 4.2l2.8 8M9.5 9.8h3.8"/></svg>
+        <svg class="caps-ico-normal" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 12.4 5 4.2l2.8 8.2M3.1 10h3.8"/><path d="M9.8 8.6c.45-.48 1.1-.72 1.85-.72 1.05 0 1.75.52 1.75 1.58v2.94"/><path d="M13.4 10.2c-.38-.2-1-.32-1.65-.32-1.08 0-1.85.52-1.85 1.32 0 .78.7 1.28 1.65 1.28.8 0 1.48-.38 1.85-1"/></svg>
+      </button>
+    </div>
+    <div class="sel-tb-sep"></div>
+    <!-- Colours Accordion Drawer -->
+    <div class="sel-tb-group" role="group" aria-label="Text colours">
+      <div id="sel-color-drawer" class="sel-inline-drawer" data-inline-drawer="color">
+        <span class="sel-drawer-slot is-anchor" data-drawer-slot="forecolor"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn active" data-sel-color-mode="forecolor" title="Text color"><span class="sel-color-glyph"><span class="sel-color-glyph-letter">A</span><span id="sel-color-bar" class="sel-color-glyph-bar"></span></span></button></span></span>
+        <span class="sel-drawer-slot" data-drawer-slot="hilite"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-color-mode="hilite" title="Text highlight"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 2.5 4 4-6.5 6.5H3V9L9.5 2.5Z"/><path id="sel-hilite-bar" d="M2.5 14h11" stroke="#eab308" stroke-width="2.1"/></svg></button></span></span>
+        <span class="sel-drawer-slot" data-drawer-slot="underline"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-color-mode="underline" title="Underline color"><span class="sel-color-glyph"><span class="sel-color-glyph-letter">U</span><span id="sel-underline-bar" class="sel-color-glyph-bar" style="background:#2563eb;"></span></span></button></span></span>
+      </div>
+    </div>
+    <div class="sel-tb-sep"></div>
+    <!-- Alignment Accordion Drawer -->
+    <div class="sel-tb-group" role="group" aria-label="Paragraph alignment">
+      <div id="sel-align-drawer" class="sel-inline-drawer" data-inline-drawer="align">
+        <span class="sel-drawer-slot is-anchor" data-drawer-slot="left"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn active" data-sel-align="left" title="Align left"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h7.5M2.5 12h9.5"/></svg></button></span></span>
+        <span class="sel-drawer-slot" data-drawer-slot="center"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-align="center" title="Align center"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M4.2 8h7.6M3.2 12h9.6"/></svg></button></span></span>
+        <span class="sel-drawer-slot" data-drawer-slot="right"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-align="right" title="Align right"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M6 8h7.5M4 12h9.5"/></svg></button></span></span>
+      </div>
+    </div>
+    <div class="sel-tb-sep"></div>
+    <!-- Lists Accordion Drawer -->
+    <div class="sel-tb-group" role="group" aria-label="List conversion">
+      <div id="sel-list-drawer" class="sel-inline-drawer" data-inline-drawer="lists">
+        <span class="sel-drawer-slot" data-drawer-slot="check"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-list="check" title="Checklist"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="4.4" height="4.4" rx="1"/><path d="m3.2 4.8 1 1 1.6-1.8" stroke-width="1.3"/><path d="M8.4 4.7h5.6"/><rect x="2" y="9.1" width="4.4" height="4.4" rx="1"/><path d="M8.4 11.3h5.6"/></svg></button></span></span>
+        <span class="sel-drawer-slot is-anchor" data-drawer-slot="bullet"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-list="bullet" title="Bullet list"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="3.2" cy="4.2" r="1.15" fill="currentColor" stroke="none"/><path d="M6.4 4.2h7.4"/><circle cx="3.2" cy="8.2" r="1.15" fill="currentColor" stroke="none"/><path d="M6.4 8.2h7.4"/><circle cx="3.2" cy="12.2" r="1.15" fill="currentColor" stroke="none"/><path d="M6.4 12.2h7.4"/></svg></button></span></span>
+        <span class="sel-drawer-slot" data-drawer-slot="number"><span class="sel-drawer-clip"><button type="button" class="sel-tb-btn" data-sel-list="number" title="Numbered list"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 3.5 3.6 2.8v3.4M2.4 9.5c.4-.5 1.6-.6 1.8.1.2.6-.5 1.1-1.8 2h2M6.8 4.4h7M6.8 8.3h7M6.8 12.2h7"/></svg></button></span></span>
+      </div>
+    </div>
+    <div class="sel-tb-sep"></div>
+    <div class="sel-tb-group">
+      <button id="btn-sel-clear-fmt" type="button" class="sel-tb-btn" title="Clear formatting"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 3.5h9M8.5 3.5 6.8 12.5M3 13 13 3"/></svg></button>
+      <button id="btn-sel-more" type="button" class="sel-tb-btn" title="More options"><svg viewBox="0 0 16 16" fill="currentColor"><circle cx="3.8" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="12.2" cy="8" r="1.2"/></svg></button>
+    </div>
+  </div>
+
+  <!-- Anchored Font Dropdown -->
+  <div id="font-dropdown">
+    <div class="font-dd-head">
+      <div class="font-dd-search-wrap">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" style="width:13px;height:13px;color:var(--ink-soft);"><circle cx="7.2" cy="7.2" r="4.5"/><path d="m10.7 10.7 3.1 3.1"/></svg>
+        <input id="font-dd-search" class="font-dd-search" type="text" placeholder="Search fonts…" />
+      </div>
+      <button type="button" class="font-dd-head-btn" title="Browse all fonts"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2.8" y="2.8" width="5" height="5" rx="1.2"/><rect x="10.2" y="2.8" width="5" height="5" rx="1.2"/><rect x="2.8" y="10.2" width="5" height="5" rx="1.2"/><rect x="10.2" y="10.2" width="5" height="5" rx="1.2"/></svg></button>
+      <button type="button" class="font-dd-head-btn" title="Font Library"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 5.2a1.4 1.4 0 0 1 1.4-1.4h3.2l1.4 1.6h5.6a1.4 1.4 0 0 1 1.4 1.4v6.4a1.4 1.4 0 0 1-1.4 1.4H3.9a1.4 1.4 0 0 1-1.4-1.4V5.2Z"/></svg></button>
+    </div>
+    <div id="font-dropdown-list" class="font-dd-list"></div>
+  </div>
+
+  <div id="sel-color-submenu" class="dd-panel sel-under-tray">
+    <div class="sel-color-tray-row active" data-color-tray="forecolor">
+      <button type="button" class="sel-swatch sel-swatch-clear" data-sel-forecolor=""></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#0f1115" style="background:#0f1115;"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#dc2626" style="background:#dc2626;"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#d97706" style="background:#d97706;"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#059669" style="background:#059669;"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#2563eb" style="background:#2563eb;"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#7c3aed" style="background:#7c3aed;"></button>
+      <button type="button" class="sel-swatch" data-sel-forecolor="#db2777" style="background:#db2777;"></button>
+      <label class="color-custom-wrap"><input type="color" value="#0f1115" /></label>
+    </div>
+    <div class="sel-color-tray-row" data-color-tray="hilite">
+      <button type="button" class="sel-swatch sel-swatch-clear" data-sel-hilite="transparent"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#fef08a" style="background:#fef08a;"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#fed7aa" style="background:#fed7aa;"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#bbf7d0" style="background:#bbf7d0;"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#bae6fd" style="background:#bae6fd;"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#fbcfe8" style="background:#fbcfe8;"></button>
+      <button type="button" class="sel-swatch" data-sel-hilite="#ddd6fe" style="background:#ddd6fe;"></button>
+      <label class="color-custom-wrap"><input type="color" value="#fef08a" /></label>
+    </div>
+    <div class="sel-color-tray-row" data-color-tray="underline">
+      <button type="button" class="sel-swatch sel-swatch-clear" data-sel-underline=""></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#0f1115" style="background:#0f1115;"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#dc2626" style="background:#dc2626;"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#d97706" style="background:#d97706;"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#059669" style="background:#059669;"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#2563eb" style="background:#2563eb;"></button>
+      <button type="button" class="sel-swatch" data-sel-underline="#7c3aed" style="background:#7c3aed;"></button>
+      <label class="color-custom-wrap"><input type="color" value="#2563eb" /></label>
+    </div>
+  </div>
+  <div id="bullet-submenu" class="dd-panel sel-under-tray" style="width:236px;padding:10px 12px;">
+    <div class="list-style-grid">
+      <button type="button" class="list-style-opt active"><span class="ls-glyph">•</span><span>Dot</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph">◦</span><span>Ring</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph">▪</span><span>Square</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph">—</span><span>Dash</span></button>
+    </div>
+  </div>
+  <div id="number-submenu" class="dd-panel sel-under-tray" style="width:228px;padding:10px 12px;">
+    <div class="list-style-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+      <button type="button" class="list-style-opt active"><span class="ls-glyph" style="font-size:12px;">1. 2.</span><span>Decimal</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph" style="font-size:12px;">a. b.</span><span>a, b</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph" style="font-size:12px;">i. ii.</span><span>Roman</span></button>
+    </div>
+  </div>
+  <div id="check-submenu" class="dd-panel sel-under-tray" style="width:236px;padding:10px 12px;">
+    <div class="list-style-grid">
+      <button type="button" class="list-style-opt active"><span class="ls-glyph">☑</span><span>Square</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph">◉</span><span>Circle</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph">◆</span><span>Diamond</span></button>
+      <button type="button" class="list-style-opt"><span class="ls-glyph">☒</span><span>Box X</span></button>
+    </div>
+  </div>
+  <div id="sel-more-menu" class="dd-panel" style="min-width:176px;padding:6px;">
+    <button type="button" class="ctx-btn">Indent <span>⌘→</span></button>
+    <button type="button" class="ctx-btn">Outdent <span>⌘←</span></button>
+    <div class="ctx-sep"></div>
+    <button type="button" class="ctx-btn">Duplicate</button>
+    <button type="button" class="ctx-btn danger">Delete item</button>
+  </div>
+
+  <script>
+    (() => {
+      const $ = (s, r = document) => r.querySelector(s);
+      const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+      const bar = $('#text-selection-toolbar');
+      const openTimers = new Map();
+      const closeTimers = new Map();
+      let handoffTimer = null;
+      let activeListType = null;
+      let activeFont = 'Inter';
+      const fontList = [
+        { name: 'Inter', css: '"Inter", -apple-system, sans-serif' },
+        { name: 'Georgia', css: 'Georgia, serif' },
+        { name: 'Helvetica Neue', css: '"Helvetica Neue", Arial, sans-serif' },
+        { name: 'Times New Roman', css: '"Times New Roman", serif' },
+        { name: 'Courier New', css: '"Courier New", monospace' },
+        { name: 'Palatino', css: 'Palatino, serif' },
+        { name: 'Trebuchet MS', css: '"Trebuchet MS", sans-serif' }
+      ];
+
+      function centerBar() {
+        const w = bar.getBoundingClientRect().width;
+        bar.style.left = `${Math.max(12, Math.round((window.innerWidth - w) / 2))}px`;
+      }
+      centerBar();
+      window.addEventListener('resize', centerBar);
+
+      function renderFonts(q = '') {
+        const list = $('#font-dropdown-list');
+        const filtered = fontList.filter(f => f.name.toLowerCase().includes(q.toLowerCase()));
+        list.innerHTML = filtered.map(f => `<button type="button" class="font-dd-row${f.name === activeFont ? ' active' : ''}" data-font-name="${f.name}" style="font-family:${f.css};">${f.name}</button>`).join('');
+        $$('.font-dd-row', list).forEach(row => row.addEventListener('click', () => {
+          activeFont = row.dataset.fontName;
+          const found = fontList.find(f => f.name === activeFont);
+          $('#sel-tb-font-label').textContent = activeFont;
+          $('#sel-tb-font-label').style.fontFamily = found ? found.css : '';
+          renderFonts($('#font-dd-search').value);
+        }));
+      }
+      renderFonts();
+      $('#font-dd-search').addEventListener('input', e => renderFonts(e.target.value));
+
+      function getExtraW(drawer) {
+        if (drawer.id === 'sel-font-drawer') return 104;
+        if (drawer.id === 'sel-size-drawer') return 64;
+        return Math.max(0, drawer.querySelectorAll('.sel-drawer-slot').length - 1) * 32;
+      }
+
+      function armHandoff() {
+        if (handoffTimer) clearTimeout(handoffTimer);
+        bar.classList.add('is-drawer-handoff');
+        handoffTimer = setTimeout(() => bar.classList.remove('is-drawer-handoff'), 460);
+      }
+
+      function closeUnderTrays(exceptId = null) {
+        $$('.sel-under-tray.open').forEach(t => { if (t.id !== exceptId) t.classList.remove('open'); });
+      }
+      function openUnderTray(trayId, drawer) {
+        closeUnderTrays(trayId);
+        $('#font-dropdown').classList.remove('open');
+        const tray = $(`#${trayId}`);
+        if (!tray || !drawer) return;
+        tray.classList.add('open');
+        tray.dataset.ownerDrawer = drawer.id;
+        const dr = drawer.getBoundingClientRect();
+        const br = bar.getBoundingClientRect();
+        const tw = tray.offsetWidth;
+        tray.style.top = `${Math.round(br.bottom + 8)}px`;
+        tray.style.left = `${Math.max(12, Math.min(window.innerWidth - tw - 12, Math.round(dr.left + dr.width / 2 - tw / 2)))}px`;
+      }
+      function openFontDropdown() {
+        closeUnderTrays();
+        const dd = $('#font-dropdown');
+        const br = bar.getBoundingClientRect();
+        dd.classList.add('open');
+        dd.style.top = `${Math.round(br.bottom + 8)}px`;
+        dd.style.left = `${Math.max(12, Math.min(window.innerWidth - dd.offsetWidth - 12, Math.round(br.left)))}px`;
+      }
+
+      function clearTimers(drawer) {
+        if (openTimers.has(drawer)) { clearTimeout(openTimers.get(drawer)); openTimers.delete(drawer); }
+        if (closeTimers.has(drawer)) { clearTimeout(closeTimers.get(drawer)); closeTimers.delete(drawer); }
+      }
+
+      function openDrawer(drawer) {
+        clearTimers(drawer);
+        const openOthers = $$('.sel-inline-drawer.is-open').filter(o => o !== drawer);
+        const tbRect = bar.getBoundingClientRect();
+        const targetExtra = !drawer.classList.contains('is-open') ? getExtraW(drawer) : 0;
+
+        // Stationary-target left-compensation during adjacent drawer handoff
+        if (openOthers.length) {
+          let leftShrink = 0, totalShrink = 0;
+          openOthers.forEach(o => {
+            const ex = getExtraW(o);
+            totalShrink += ex;
+            if (o.compareDocumentPosition(drawer) & Node.DOCUMENT_POSITION_FOLLOWING) leftShrink += ex;
+          });
+          armHandoff();
+          const projW = Math.max(120, tbRect.width - totalShrink + targetExtra);
+          const nextLeft = Math.max(12, Math.min(window.innerWidth - projW - 12, tbRect.left + leftShrink));
+          if (Math.abs(nextLeft - tbRect.left) > 0.5) bar.style.left = `${Math.round(nextLeft)}px`;
+        }
+        openOthers.forEach(o => collapseDrawer(o));
+        drawer.classList.add('is-open');
+
+        if (drawer.id === 'sel-font-drawer') setTimeout(openFontDropdown, 130);
+        else if (drawer.id === 'sel-color-drawer') setTimeout(() => openUnderTray('sel-color-submenu', drawer), 130);
+        else if (drawer.id === 'sel-list-drawer' && activeListType) setTimeout(() => openUnderTray(`${activeListType}-submenu`, drawer), 130);
+        else { closeUnderTrays(); $('#font-dropdown').classList.remove('open'); }
+      }
+
+      function collapseDrawer(drawer) {
+        clearTimers(drawer);
+        drawer.classList.remove('is-open');
+        if (drawer.id === 'sel-font-drawer') $('#font-dropdown').classList.remove('open');
+        closeUnderTrays();
+      }
+
+      function scheduleClose(drawer, delay = 240) {
+        if (!drawer.classList.contains('is-open')) return;
+        if (document.activeElement && document.activeElement.tagName === 'INPUT' && (drawer.contains(document.activeElement) || $('#font-dropdown').contains(document.activeElement))) return;
+        if (closeTimers.has(drawer)) clearTimeout(closeTimers.get(drawer));
+        closeTimers.set(drawer, setTimeout(() => {
+          closeTimers.delete(drawer);
+          if (bar.matches(':hover')) return;
+          collapseDrawer(drawer);
+        }, delay));
+      }
+
+      // Toolbar-level hover freeze
+      bar.addEventListener('mouseenter', () => {
+        $$('.sel-inline-drawer.is-open').forEach(d => {
+          if (closeTimers.has(d)) { clearTimeout(closeTimers.get(d)); closeTimers.delete(d); }
+        });
+      });
+      bar.addEventListener('mouseleave', e => {
+        if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.sel-under-tray, #font-dropdown')) return;
+        $$('.sel-inline-drawer.is-open').forEach(d => scheduleClose(d, 240));
+      });
+
+      $$('.sel-inline-drawer').forEach(drawer => {
+        drawer.addEventListener('mouseenter', () => {
+          if (closeTimers.has(drawer)) { clearTimeout(closeTimers.get(drawer)); closeTimers.delete(drawer); }
+          if (drawer.classList.contains('is-open')) return;
+          const otherOpen = $$('.sel-inline-drawer.is-open').some(o => o !== drawer);
+          if (openTimers.has(drawer)) clearTimeout(openTimers.get(drawer));
+          openTimers.set(drawer, setTimeout(() => { openTimers.delete(drawer); openDrawer(drawer); }, otherOpen ? 185 : 150));
+        });
+        drawer.addEventListener('mouseleave', () => {
+          if (openTimers.has(drawer)) { clearTimeout(openTimers.get(drawer)); openTimers.delete(drawer); }
+        });
+      });
+
+      $$('.sel-under-tray, #font-dropdown').forEach(panel => {
+        panel.addEventListener('mouseenter', () => {
+          $$('.sel-inline-drawer.is-open').forEach(d => {
+            if (closeTimers.has(d)) { clearTimeout(closeTimers.get(d)); closeTimers.delete(d); }
+          });
+        });
+        panel.addEventListener('mouseleave', e => {
+          if (e.relatedTarget && bar.contains(e.relatedTarget)) return;
+          $$('.sel-inline-drawer.is-open').forEach(d => scheduleClose(d, 240));
+        });
+      });
+
+      $('#btn-sel-allcaps').addEventListener('click', e => {
+        const active = e.currentTarget.classList.toggle('active');
+        e.currentTarget.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      $$('[data-sel-cmd]').forEach(btn => btn.addEventListener('click', () => {
+        btn.classList.toggle('active');
+        $$('.sel-drawer-slot', $('#sel-format-drawer')).forEach(s => s.classList.toggle('is-anchor', s.contains(btn)));
+      }));
+      $$('[data-sel-color-mode]').forEach(btn => btn.addEventListener('click', () => {
+        const mode = btn.dataset.selColorMode;
+        const d = $('#sel-color-drawer');
+        $$('[data-sel-color-mode]', d).forEach(b => b.classList.toggle('active', b === btn));
+        $$('.sel-drawer-slot', d).forEach(s => s.classList.toggle('is-anchor', s.dataset.drawerSlot === mode));
+        $$('.sel-color-tray-row').forEach(r => r.classList.toggle('active', r.dataset.colorTray === mode));
+        openUnderTray('sel-color-submenu', d);
+      }));
+      $$('[data-sel-forecolor]').forEach(sw => sw.addEventListener('click', () => {
+        $$('[data-sel-forecolor]').forEach(x => x.classList.toggle('active', x === sw));
+        $('#sel-color-bar').style.background = sw.dataset.selForecolor || 'currentColor';
+      }));
+      $$('[data-sel-hilite]').forEach(sw => sw.addEventListener('click', () => {
+        $$('[data-sel-hilite]').forEach(x => x.classList.toggle('active', x === sw));
+        $('#sel-hilite-bar').setAttribute('stroke', sw.dataset.selHilite === 'transparent' ? '#eab308' : sw.dataset.selHilite);
+      }));
+      $$('[data-sel-underline]').forEach(sw => sw.addEventListener('click', () => {
+        $$('[data-sel-underline]').forEach(x => x.classList.toggle('active', x === sw));
+        $('#sel-underline-bar').style.background = sw.dataset.selUnderline || '#2563eb';
+      }));
+      $$('[data-sel-align]').forEach(btn => btn.addEventListener('click', () => {
+        const d = $('#sel-align-drawer');
+        $$('[data-sel-align]', d).forEach(b => b.classList.toggle('active', b === btn));
+        $$('.sel-drawer-slot', d).forEach(s => s.classList.toggle('is-anchor', s.contains(btn)));
+      }));
+      $$('[data-sel-list]').forEach(btn => btn.addEventListener('click', () => {
+        const d = $('#sel-list-drawer');
+        const type = btn.dataset.selList;
+        activeListType = activeListType === type ? null : type;
+        $$('[data-sel-list]', d).forEach(b => b.classList.toggle('active', b.dataset.selList === activeListType));
+        $$('.sel-drawer-slot', d).forEach(s => s.classList.toggle('is-anchor', s.dataset.drawerSlot === type));
+        if (activeListType) openUnderTray(`${activeListType}-submenu`, d);
+        else closeUnderTrays();
+      }));
+      const sizeInput = $('#sel-tb-size');
+      $$('[data-sel-size-step]').forEach(btn => btn.addEventListener('click', () => {
+        sizeInput.value = String(Math.max(8, Math.min(96, (parseInt(sizeInput.value, 10) || 14) + Number(btn.dataset.selSizeStep))));
+      }));
+      $('#btn-sel-clear-fmt').addEventListener('click', () => {
+        $$('[data-sel-cmd], [data-sel-list], #btn-sel-allcaps').forEach(b => b.classList.remove('active'));
+        activeListType = null;
+        closeUnderTrays();
+      });
+      $('#btn-sel-more').addEventListener('click', e => {
+        e.stopPropagation();
+        const m = $('#sel-more-menu');
+        const was = m.classList.contains('open');
+        closeUnderTrays();
+        $('#font-dropdown').classList.remove('open');
+        m.classList.toggle('open', !was);
+        if (!was) {
+          const r = e.currentTarget.getBoundingClientRect();
+          m.style.top = `${Math.round(r.bottom + 8)}px`;
+          m.style.left = `${Math.max(12, Math.round(r.right - m.offsetWidth))}px`;
+        }
+      });
+      document.addEventListener('click', e => {
+        if (!e.target.closest('#sel-more-menu, #btn-sel-more')) $('#sel-more-menu').classList.remove('open');
+      });
+    })();
+  </script>
+</body>
+</html>

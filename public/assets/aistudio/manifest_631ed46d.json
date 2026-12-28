@@ -1,0 +1,10 @@
+{
+  "version": "V29",
+  "original_sha256": "4743540c35db37e82d5b37f90b92a3edb3d8b6fae8d463fe44dd11d687e83853",
+  "original_bytes": 5035304,
+  "local_asset_markers": [
+    "BRIEF_DATA",
+    "BRIEF_BUNDLE",
+    "WORD_LIST"
+  ]
+}

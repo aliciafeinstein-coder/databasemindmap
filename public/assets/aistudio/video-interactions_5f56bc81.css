@@ -1,0 +1,109 @@
+
+/* Video blocks: compact, borderless presentation and explicit gesture targets. */
+#studyBlocks .study-block.ls-video-block { overflow:visible!important; padding:0!important; min-height:0!important; }
+#studyBlocks .ls-video-block > .study-block-head,
+#studyBlocks .ls-video-block > .source-jump,
+#studyBlocks .ls-video-block > .resize-grip,
+#studyBlocks .ls-video-block > .c12-corner,
+html body:not(.reading-study) #studyBlocks.study-board .study-block.ls-video-block.c12-selected > .ls-board-resize,
+#studyBlocks .ls-video-block > .ls-board-resize,
+#studyBlocks .ls-video-block > .c12-grip,
+#studyBlocks .ls-video-block .c14-video-fallback { display:none!important; }
+#studyBlocks .ls-video-wrap { padding:0!important; margin:0!important; border:0!important; overflow:hidden; border-radius:5px; }
+#studyBlocks .ls-video-wrap > iframe.ls-video-youtube { width:100%!important; height:auto!important; aspect-ratio:16/9; border:0; display:block; }
+#studyBlocks .ls-video-wrap > video { width:100%!important; height:auto!important; max-height:none!important; display:block; }
+
+/* The picture itself is the pickup surface; YouTube's own controls remain
+   usable along the bottom. No visible drag button is needed. */
+#studyBlocks .ls-video-wrap { position:relative; }
+#studyBlocks .ls-video-surface { display:none; position:absolute; inset:0 0 48px; padding:0!important; border:0!important; background:transparent!important; cursor:grab!important; touch-action:none; z-index:3; }
+#studyBlocks .ls-video-editable:not(.ls-video-native) .ls-video-surface { display:block; }
+#studyBlocks .ls-video-surface:focus-visible { outline:2px solid #777; outline-offset:-3px; }
+/* Single compact tool strip. The timeline and action icons share the
+   same horizontal centreline; only the endpoint labels sit below it. */
+#studyBlocks .ls-video-block > .ls-video-trimbar { position:absolute;top:calc(100% + 6px);right:0;z-index:35;display:flex;align-items:center;gap:0;box-sizing:border-box;padding:4px;border:1px solid #dedede;background:rgba(255,255,255,.97);border-radius:999px;box-shadow:0 2px 5px #0000000a,0 5px 16px #00000017;opacity:0;visibility:hidden;pointer-events:none;transition:opacity 130ms ease,visibility 130ms ease; color:#191b1e; }
+#studyBlocks .ls-video-trimbar::before { content:'';position:absolute;left:0;right:0;top:-9px;height:10px; }
+#studyBlocks .ls-video-editable:is(:hover,:focus-within,.ls-video-trimming,.ls-video-trim-pending) > .ls-video-trimbar { opacity:1;visibility:visible;pointer-events:auto; }
+#studyBlocks .ls-video-block:is(:hover,.ls-video-trimming) { z-index:60!important; }
+#studyBlocks .ls-video-trimbar button { display:grid;place-items:center;box-sizing:border-box;padding:0!important;margin:0;border:0;background:transparent;color:#191b1e;border-radius:50%;cursor:pointer!important; }
+#studyBlocks .ls-video-trimbar button:hover { background:#f4f4f4; }
+#studyBlocks .ls-video-trimbar button:disabled { opacity:.35;cursor:default!important; }
+#studyBlocks .ls-video-trim-toggle { flex:none;width:32px;height:32px; }
+#studyBlocks .ls-video-trim-toggle svg { width:18px;height:18px; }
+#studyBlocks .ls-video-trim-toggle[aria-expanded=true] { background:transparent;color:#222; }
+#studyBlocks .ls-video-trimbar.is-expanded { width:100%;max-width:700px;right:50%;transform:translateX(50%);border-radius:0;padding:0;gap:0;align-items:center;border:0;box-shadow:none;background:transparent;transform-origin:top center;container-type:inline-size;overflow:visible; }
+#studyBlocks .ls-video-trimbar.is-expanded > .ls-video-trim-toggle { display:none!important; }
+#studyBlocks .ls-video-trimbar.is-unfolding { overflow:hidden!important;max-width:none; }
+#studyBlocks .ls-video-trimbar.is-unfolding .ls-trim-panel { min-width:0; }
+#studyBlocks .ls-video-trimbar.is-pending .ls-video-trim-toggle { position:relative; }
+#studyBlocks .ls-video-trimbar.is-pending .ls-video-trim-toggle::after { content:'';position:absolute;inset:2px;border:1px solid transparent;border-top-color:#777;border-radius:50%;opacity:0;animation:ls-trim-busy 850ms linear 200ms infinite;pointer-events:none; }
+@keyframes ls-trim-busy { from{opacity:1;transform:rotate(0deg)}to{opacity:1;transform:rotate(360deg)} }
+#studyBlocks .ls-video-trimbar.is-unavailable .ls-video-trim-toggle::after { content:'!';position:absolute;right:2px;top:1px;font:600 10px system-ui;color:#777; }
+@media(prefers-reduced-motion:reduce){#studyBlocks .ls-video-trimbar.is-pending .ls-video-trim-toggle::after{animation:none;opacity:1;border-color:#ccc;border-top-color:#777}}
+#studyBlocks .ls-trim-panel { min-width:0;flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 4px; }
+#studyBlocks .ls-trim-main { min-width:0;padding:0 13px;overflow:visible;position:relative; }
+#studyBlocks .ls-trim-track { position:relative;height:22px;border-radius:4px;background:repeating-linear-gradient(90deg,#e1e1e1 0,#e1e1e1 1px,#f1f1f1 1px,#f1f1f1 10%);touch-action:none; }
+#studyBlocks .ls-trim-selection { position:absolute;top:0;bottom:0;border:1px solid #363636;border-radius:3px;background:#fff8;pointer-events:none; }
+#studyBlocks .ls-video-trimbar .ls-trim-handle,#studyBlocks .ls-video-trimbar .ls-trim-playhead { position:absolute;top:0;height:22px;transform:translateX(-50%);touch-action:none;cursor:ew-resize!important; }
+#studyBlocks .ls-video-trimbar .ls-trim-handle { width:9px;border:1px solid #222;border-radius:3px;background:#292929;z-index:2; }
+#studyBlocks .ls-trim-handle::after { content:'';position:absolute;top:6px;bottom:6px;left:3px;border-left:1px solid white; }
+#studyBlocks .ls-video-trimbar .ls-trim-playhead { top:-2px;height:26px;width:10px;background:transparent;z-index:1; }
+#studyBlocks .ls-trim-playhead::after { content:'';position:absolute;top:0;bottom:0;left:4px;width:1.5px;background:#111; }
+/* Global focus-visible styles are !important; explicitly override them
+   here rather than drawing a bulky external ring around a slider. */
+#studyBlocks .ls-video-trimbar :is(.ls-trim-handle,.ls-trim-playhead):is(:focus,:focus-visible) { outline:none!important;outline-offset:0!important;box-shadow:none!important;z-index:4; }
+#studyBlocks .ls-video-trimbar .ls-trim-handle:focus { background:#111; }
+#studyBlocks .ls-video-trimbar .ls-trim-playhead:focus::after { width:2px;background:#111; }
+#studyBlocks .ls-trim-time { position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);white-space:nowrap;font:500 10px/1.2 Avenir,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#333;cursor:text; }
+#studyBlocks [data-start] .ls-trim-time { left:50%;transform:translateX(-50%); }
+#studyBlocks [data-end] .ls-trim-time { left:50%;transform:translateX(-50%); }
+#studyBlocks .ls-trim-handle:focus .ls-trim-time { color:#111;font-weight:650;text-decoration:underline;text-decoration-color:#aaa;text-underline-offset:2px; }
+#studyBlocks .ls-trim-pending { color:#888; }
+/* Separate a quiet duration readout from moving labels, without adding a
+   third toolbar row. The selection length remains available on hover. */
+ #studyBlocks .ls-trim-ticks { position:absolute;height:0;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;font:10px/1.2 Avenir,system-ui,sans-serif;color:#777;font-variant-numeric:tabular-nums; }
+#studyBlocks .ls-trim-ticks [data-length] { display:none; }
+#studyBlocks .ls-trim-ticks > span:first-child,#studyBlocks .ls-trim-ticks [data-duration] { display:none; }
+#studyBlocks .ls-trim-actions { display:flex;justify-content:flex-end;gap:2px;align-items:center;padding:4px 6px;border:1px solid #dedede;border-radius:999px;background:rgba(255,255,255,.97);box-shadow:0 2px 5px #0000000a,0 5px 16px #00000017; }
+#studyBlocks .ls-trim-actions button { width:27px;height:27px; }
+#studyBlocks .ls-trim-actions svg { width:16px;height:16px; }
+#studyBlocks .ls-trim-status { grid-column:1/-1;font:10px/1.3 Avenir,system-ui,sans-serif;color:#777;padding:2px 8px 0; }
+#studyBlocks .ls-trim-status:empty { display:none; }
+#studyBlocks .ls-trim-panel[data-label-layout="split"] [data-start] .ls-trim-time { transform:translateX(-100%);padding-right:4px; }
+#studyBlocks .ls-trim-panel[data-label-layout="split"] [data-end] .ls-trim-time { transform:none;padding-left:4px; }
+@container (max-width:265px) {
+  #studyBlocks .ls-trim-panel { grid-template-columns:minmax(0,1fr);gap:4px; }
+  #studyBlocks .ls-trim-actions { justify-self:end;justify-content:flex-end; }
+  #studyBlocks .ls-trim-actions button { width:24px;height:24px; }
+}
+#studyBlocks.document-drop .ls-doc-cell:has(> .ls-video-trimming) { padding-bottom:76px; }
+#studyBlocks .ls-video-block:not(.ls-video-editable) > .ls-video-trimbar { display:none!important; }
+#studyBlocks .ls-video-block .ls-video-corner { display:none; }
+#studyBlocks.study-board .ls-video-editable > .ls-video-corner { display:block;position:absolute;z-index:40;width:24px;height:24px;padding:0!important;border:0!important;background:transparent!important;touch-action:none;opacity:0;pointer-events:none;transition:opacity 180ms ease; }
+#studyBlocks.study-board .ls-video-editable:is(:hover,.c12-selected,:focus-within,.ls-video-active-gesture) > .ls-video-corner { opacity:.75;pointer-events:auto; }
+#studyBlocks.study-board .ls-video-corner:is(:hover,:focus-visible) { opacity:1!important;outline:none!important; }
+#studyBlocks.study-board .ls-video-corner::after { content:'';position:absolute;inset:6px; border:0 solid #444; border-top-width:2px;border-left-width:2px;border-top-left-radius:3px;filter:drop-shadow(0 0 1px #fff); }
+#studyBlocks .ls-video-nw { left:-13px;top:-13px;cursor:nwse-resize!important; }
+#studyBlocks .ls-video-ne { right:-13px;top:-13px;cursor:nesw-resize!important; }
+#studyBlocks .ls-video-ne::after { transform:rotate(90deg); }
+#studyBlocks .ls-video-sw { left:-13px;bottom:-13px;cursor:nesw-resize!important; }
+#studyBlocks .ls-video-sw::after { transform:rotate(-90deg); }
+#studyBlocks .ls-video-se { right:-13px;bottom:-13px;cursor:nwse-resize!important; }
+#studyBlocks .ls-video-se::after { transform:rotate(180deg); }
+html body #studyBlocks.study-board .study-block.ls-video-block { box-sizing:border-box;max-width:none!important; }
+body.ls-video-resizing #studyBlocks .ls-video-active-gesture,body.ls-video-resizing #studyBlocks .ls-video-active-gesture * { transition:none!important; }
+body.ls-video-resizing #studyBlocks .ls-video-active-gesture .ls-video-corner { opacity:1; }
+@media(prefers-reduced-motion:reduce){#studyBlocks .ls-video-corner{transition:none!important}}
+body.ls-video-gesturing #studyBlocks iframe,body.ls-video-gesturing #studyBlocks video,body.ls-spatial-dragging #studyBlocks iframe,body.ls-spatial-dragging #studyBlocks video { pointer-events:none!important; }
+body.ls-video-gesturing { user-select:none!important; }
+body.ls-video-gesturing #studyBlocks .ls-video-surface,body.ls-spatial-dragging #studyBlocks .ls-video-surface { cursor:grabbing!important; }
+body.ls-spatial-dragging #studyBlocks .ls-video-trimbar,body.ls-video-gesturing #studyBlocks .ls-video-trimbar { visibility:hidden!important;pointer-events:none!important; }
+@media(prefers-reduced-motion:reduce){#studyBlocks .ls-video-trimbar{animation:none!important;transition:none!important}}
+
+#studyBlocks .ls-video-trimbar .ls-trim-handle:hover,#studyBlocks .ls-video-trimbar .ls-trim-handle:focus { background:#222;color:white; }
+#studyBlocks .ls-video-trim-toggle[aria-expanded=true]:hover { background:#f4f4f4;color:#222; }
+#studyBlocks .ls-video-trimbar .ls-trim-playhead:hover { background:transparent; }
+
+/* Keep the actual page boundary above the video pickup surface and its hover stacking context. */
+html body:not(.reading-study) #studyBlocks.document-drop .ls-doc-cell:has(> .ls-video-block) > .ls-block-edge-r {display:flex!important;z-index:75;pointer-events:auto!important;}
+html body.ls-resizing-col #studyBlocks.document-drop .ls-video-block,html body.ls-resizing-col #studyBlocks.document-drop .ls-video-block * {transition:none!important;}

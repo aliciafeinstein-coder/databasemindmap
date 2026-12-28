@@ -1,0 +1,1412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%230f172a'/%3E%3Crect x='5' y='12' width='22' height='8' rx='4' fill='%23ffffff'/%3E%3C/svg%3E" />
+<title>Branch B1: Elastic (Orig) Toolbar</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+
+  :root {
+    --studio-bg: transparent;
+    --ink: #0f172a;
+    --capsule-h: 46px;
+    --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  }
+
+  html, body {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    overflow: hidden;
+    justify-content: center;
+    user-select: none;
+  }
+
+  /* Toolbar Arena with generous dropdown clearance */
+  .toolbar-arena {
+    position: relative;
+    height: 260px;
+    width: 100%;
+    max-width: 720px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 24px;
+  }
+
+  /* PURE WHITE FLOATING CAPSULE */
+  .toolbar-capsule {
+    position: absolute;
+    left: 50%;
+    top: 14px;
+    height: var(--capsule-h);
+    background: #ffffff;
+    border-radius: 999px;
+    border: none;
+    box-shadow:
+      0 0 0 1px rgba(15, 23, 42, 0.085),
+      0 1px 2px rgba(15, 23, 42, 0.045),
+      0 10px 28px -6px rgba(15, 23, 42, 0.10),
+      0 3px 8px -2px rgba(15, 23, 42, 0.04),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    will-change: transform, width;
+    z-index: 20;
+  }
+
+  .active-bracket {
+    position: absolute;
+    bottom: 2px;
+    height: 1.5px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent 0%, rgba(15, 23, 42, 0.20) 15%, rgba(15, 23, 42, 0.24) 50%, rgba(15, 23, 42, 0.20) 85%, transparent 100%);
+    pointer-events: none;
+    opacity: 0;
+    will-change: transform, width, opacity;
+    z-index: 26;
+  }
+
+  .tb-group {
+    position: absolute;
+    top: 6px;
+    height: 34px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    will-change: transform, width, opacity;
+    z-index: 22;
+    cursor: pointer;
+    transition: box-shadow 200ms ease, background-color 200ms ease;
+  }
+  .tb-group.elevated {
+    z-index: 28;
+    background: #ffffff;
+    box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.11), 0 1px 2px rgba(15, 23, 42, 0.05), 0 0 0 1px rgba(15, 23, 42, 0.06);
+  }
+  .tb-group.active-flat {
+    z-index: 25;
+    background: rgba(15, 23, 42, 0.028);
+  }
+
+  .grp-collapsed {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #1e293b;
+    will-change: opacity, transform;
+  }
+  .tb-group:hover .grp-collapsed { color: #0f172a; }
+  .tb-group.receded .grp-collapsed { color: #64748b; }
+  .tb-group.receded:hover .grp-collapsed { color: #0f172a; }
+
+  .grp-expanded {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    overflow: hidden;
+    will-change: opacity, transform;
+  }
+
+  .tb-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: #475569;
+    height: 30px;
+    width: 32px;
+    border-radius: 7px;
+    padding: 0;
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background-color 110ms ease, color 110ms ease, transform 90ms ease;
+    flex-shrink: 0;
+  }
+  .tb-btn:hover { background: rgba(15, 23, 42, 0.055); color: #0f172a; }
+  .tb-btn:active { transform: scale(0.95); }
+  .tb-btn.is-active { color: #0f172a; background: rgba(15, 23, 42, 0.065); }
+  .tb-btn.is-active::after {
+    content: "";
+    position: absolute;
+    bottom: 3px;
+    left: 9px;
+    right: 9px;
+    height: 1.75px;
+    border-radius: 2px;
+    background: #0f172a;
+  }
+  .tb-btn.no-bar.is-active::after { display: none; }
+
+  .standalone-btn {
+    width: 32px;
+    height: 30px;
+    border-radius: 7px;
+    border: none;
+    background: transparent;
+    color: #1e293b;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    transition: background-color 110ms ease, color 110ms ease;
+  }
+  .standalone-btn:hover { background: rgba(15, 23, 42, 0.055); color: #0f172a; }
+  .standalone-btn.is-active { color: #0f172a; background: rgba(15, 23, 42, 0.065); }
+  .standalone-btn.is-active::after {
+    content: "";
+    position: absolute;
+    bottom: 3px;
+    left: 8px;
+    right: 8px;
+    height: 1.75px;
+    border-radius: 2px;
+    background: #0f172a;
+  }
+
+  .font-field-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    width: 114px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    cursor: pointer;
+    color: #0f172a;
+    font-size: 13.5px;
+    transition: background-color 120ms ease;
+  }
+  .font-field-btn:hover { background: rgba(15, 23, 42, 0.045); }
+  .font-field-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .font-field-chev { flex-shrink: 0; opacity: 0.45; transition: transform 150ms ease, opacity 150ms ease; }
+  .font-field-btn[aria-expanded="true"] .font-field-chev { transform: rotate(180deg); opacity: 0.85; }
+
+  .size-step-btn {
+    width: 28px;
+    height: 30px;
+    border: none;
+    background: transparent;
+    border-radius: 7px;
+    color: #475569;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 110ms ease, color 110ms ease;
+  }
+  .size-step-btn:hover { background: rgba(15, 23, 42, 0.06); color: #0f172a; }
+  .size-val { width: 32px; text-align: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: #0f172a; pointer-events: none; }
+
+  .collapsed-active-dot {
+    position: absolute;
+    bottom: 3px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #0f172a;
+    opacity: 0;
+  }
+  .collapsed-active-dot.show { opacity: 0.7; }
+  .color-bar {
+    position: absolute;
+    bottom: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 14px;
+    height: 2.5px;
+    border-radius: 2px;
+  }
+
+  /* Secondary Dropdowns */
+  .dropdown-host { position: absolute; left: 50%; top: 70px; z-index: 55; pointer-events: none; }
+  .dropdown-panel {
+    position: absolute;
+    top: 0;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.09);
+    border-radius: 14px;
+    box-shadow: 0 2px 4px rgba(15, 23, 42, 0.04), 0 14px 36px -6px rgba(15, 23, 42, 0.14), 0 4px 12px -2px rgba(15, 23, 42, 0.06);
+    opacity: 0;
+    transform: translateY(-4px) scale(0.988);
+    pointer-events: none;
+    transition: opacity 80ms ease, transform 90ms ease;
+    overflow: hidden;
+  }
+  .dropdown-panel.open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+    transition: opacity 140ms ease, transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .dd-font { width: 232px; padding: 8px; }
+  .dd-search-wrap { position: relative; margin-bottom: 6px; }
+  .dd-search-icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: #94a3b8; pointer-events: none; }
+  .dd-search {
+    width: 100%;
+    border: 1px solid rgba(15, 23, 42, 0.09);
+    background: #f8fafc;
+    border-radius: 9px;
+    padding: 5px 9px 5px 27px;
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--ink);
+    outline: none;
+  }
+  .dd-search:focus { border-color: rgba(15, 23, 42, 0.25); background: #fff; }
+  .dd-section-label { font-size: 10px; font-weight: 600; color: #94a3b8; padding: 3px 6px 2px; display: flex; justify-content: space-between; }
+  .dd-font-list { max-height: 112px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
+  .dd-font-row { display: flex; align-items: center; justify-content: space-between; padding: 5px 7px; border-radius: 7px; cursor: pointer; }
+  .dd-font-row:hover { background: #f1f5f9; }
+  .dd-font-row.selected { background: rgba(15, 23, 42, 0.06); }
+  .dd-font-name { font-size: 13.5px; color: #0f172a; }
+  .dd-fav-btn { border: none; background: transparent; padding: 2px; cursor: pointer; color: #cbd5e1; display: inline-flex; border-radius: 5px; }
+  .dd-fav-btn.fav { color: #e11d48; }
+
+  .dd-color { width: 232px; padding: 9px 11px 11px; }
+  .dd-color-tabs { display: flex; gap: 4px; margin-bottom: 8px; border-bottom: 1px solid rgba(15, 23, 42, 0.07); padding-bottom: 6px; }
+  .dd-color-tab { flex: 1; border: none; background: transparent; font-family: inherit; font-size: 11px; font-weight: 500; color: #64748b; padding: 3px 6px; border-radius: 7px; cursor: pointer; }
+  .dd-color-tab.active { background: rgba(15, 23, 42, 0.07); color: #0f172a; font-weight: 600; }
+  .swatch-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .swatch { width: 25px; height: 25px; border-radius: 7px; border: 1px solid rgba(15, 23, 42, 0.12); cursor: pointer; transition: transform 100ms ease; }
+  .swatch:hover { transform: scale(1.1); }
+  .swatch.selected { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #0f172a; }
+  .swatch-none { background: linear-gradient(135deg, #fff 45%, #ef4444 48%, #ef4444 52%, #fff 55%); }
+
+  .dd-list { width: 210px; padding: 8px 10px; }
+  .dd-list-title { font-size: 10px; font-weight: 600; color: #94a3b8; margin-bottom: 6px; padding: 0 4px; }
+  .dd-list-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .dd-list-opt { border: 1px solid rgba(15, 23, 42, 0.08); background: #fafafa; border-radius: 8px; padding: 6px 4px; font-family: inherit; font-size: 12px; color: #334155; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .dd-list-opt.selected { background: #fff; border-color: #0f172a; color: #0f172a; font-weight: 600; }
+  .dd-list-opt span.sub { font-size: 9.5px; color: #94a3b8; font-weight: 400; }
+</style>
+</head>
+<body>
+  <div class="toolbar-arena" id="toolbarArena">
+    <div class="toolbar-capsule" id="toolbarCapsule" role="toolbar" aria-label="Text formatting toolbar">
+      <div class="active-bracket" id="activeBracket"></div>
+    </div>
+
+    <!-- Secondary Dropdowns -->
+    <div class="dropdown-host" id="dropdownHost">
+      <div class="dropdown-panel dd-font" id="ddFont">
+        <div class="dd-search-wrap">
+          <svg class="dd-search-icon" width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="9" cy="9" r="6"/><path d="M13.5 13.5L17.5 17.5" stroke-linecap="round"/>
+          </svg>
+          <input class="dd-search" id="fontSearchInput" type="text" placeholder="Search fonts..." autocomplete="off" />
+        </div>
+        <div id="fontListBody"></div>
+      </div>
+      <div class="dropdown-panel dd-color" id="ddColor">
+        <div class="dd-color-tabs" id="colorTabs">
+          <button class="dd-color-tab active" data-ch="text" type="button">Text</button>
+          <button class="dd-color-tab" data-ch="highlight" type="button">Highlight</button>
+          <button class="dd-color-tab" data-ch="underline" type="button">Underline</button>
+        </div>
+        <div class="swatch-grid" id="swatchGrid"></div>
+      </div>
+      <div class="dropdown-panel dd-list" id="ddList">
+        <div class="dd-list-title" id="listDropdownTitle">List marker style</div>
+        <div class="dd-list-grid" id="listOptGrid"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  const CONFIG = {
+  "label": "Branch B1: Elastic (Orig)",
+  "kind": "elastic",
+  "objective": "elastic",
+  "defaultOrder": [
+    "F",
+    "S",
+    "T",
+    "C",
+    "K",
+    "A",
+    "L"
+  ],
+  "M_cap": 14,
+  "constW": false,
+  "elevation": true,
+  "recede": true,
+  "brakingGate": true,
+  "arcDefer": true,
+  "rhoBlend": 0.0
+};
+
+  // =========================================================================
+  // 1. TOOLBAR GROUPS & CONSTITUENT METADATA
+  // =========================================================================
+  const GROUPS = {
+    F: { id: 'F', name: 'Font family',    c: 34, e: 118, expandable: true,  subs: [{ id:'font', label:'Fraunces', w:114 }] },
+    S: { id: 'S', name: 'Font size',      c: 34, e:  92, expandable: true,  subs: [{ id:'dec', label:'−', w:28 }, { id:'val', label:'15', w:32 }, { id:'inc', label:'+', w:28 }] },
+    T: { id: 'T', name: 'Formatting',     c: 34, e: 134, expandable: true,  subs: [{ id:'bold', label:'B', w:32 }, { id:'italic', label:'I', w:32 }, { id:'underline', label:'U', w:32 }, { id:'strike', label:'S', w:32 }] },
+    C: { id: 'C', name: 'Capitalisation', c: 34, e:  34, expandable: false, subs: [{ id:'caps', label:'AA', w:32 }] },
+    K: { id: 'K', name: 'Colour',         c: 34, e: 100, expandable: true,  subs: [{ id:'text', label:'A', w:32 }, { id:'highlight', label:'Hi', w:32 }, { id:'underline', label:'U', w:32 }] },
+    A: { id: 'A', name: 'Alignment',      c: 34, e: 134, expandable: true,  subs: [{ id:'left', label:'L', w:32 }, { id:'center', label:'C', w:32 }, { id:'right', label:'R', w:32 }, { id:'justify', label:'J', w:32 }] },
+    L: { id: 'L', name: 'Lists',          c: 34, e: 100, expandable: true,  subs: [{ id:'checkbox', label:'☐', w:32 }, { id:'bullet', label:'•', w:32 }, { id:'numbered', label:'1.', w:32 }] },
+  };
+  Object.values(GROUPS).forEach(g => {
+    g.delta = g.e - g.c;
+    const gap = 2;
+    const tot = g.subs.reduce((s, x) => s + x.w, 0) + gap * Math.max(0, g.subs.length - 1);
+    let p = -tot / 2;
+    g.subs.forEach(s => {
+      s.relL = p;
+      s.relR = p + s.w;
+      s.relX = p + s.w / 2;
+      p += s.w + gap;
+    });
+  });
+
+  const FONTS = [
+    { name: 'Fraunces',       css: 'Georgia, "Iowan Old Style", serif', fav: true },
+    { name: 'Baskerville',    css: 'Baskerville, "Times New Roman", Georgia, serif', fav: true },
+    { name: 'Inter',          css: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', fav: true },
+    { name: 'Charter',        css: 'Charter, Georgia, serif', fav: false },
+    { name: 'Avenir Next',    css: '"Avenir Next", Avenir, sans-serif', fav: false },
+    { name: 'Helvetica Neue', css: '"Helvetica Neue", Helvetica, Arial, sans-serif', fav: false },
+    { name: 'Optima',         css: 'Optima, Candara, sans-serif', fav: false },
+    { name: 'Palatino',       css: '"Palatino Linotype", Palatino, serif', fav: false },
+    { name: 'SF Mono',        css: 'ui-monospace, "SF Mono", Menlo, monospace', fav: false },
+  ];
+  const PALETTES = {
+    text: ['#0f172a', '#334155', '#dc2626', '#ea580c', '#ca8a04', '#059669', '#0284c7', '#2563eb', '#7c3aed', '#db2777', '#64748b', null],
+    highlight: ['#fef08a', '#fed7aa', '#fecaca', '#fbcfe8', '#e9d5ff', '#bfdbfe', '#bae6fd', '#a7f3d0', '#dcfce7', '#e2e8f0', '#fde68a', null],
+    underline: ['#7c3aed', '#2563eb', '#059669', '#dc2626', '#ea580c', '#db2777', '#0284c7', '#0f172a', '#ca8a04', '#0d9488', '#64748b', null],
+  };
+  const LIST_STYLES = {
+    checkbox: [{ id:'box', sym:'☐', label:'Open' }, { id:'check', sym:'☑', label:'Checked' }, { id:'round', sym:'○', label:'Circle' }],
+    bullet:   [{ id:'disc', sym:'•', label:'Disc' }, { id:'hollow', sym:'◦', label:'Hollow' }, { id:'square', sym:'▪', label:'Square' }],
+    numbered: [{ id:'dec', sym:'1.', label:'Decimal' }, { id:'alpha', sym:'a.', label:'Alpha' }, { id:'roman', sym:'i.', label:'Roman' }],
+  };
+
+  // =========================================================================
+  // 2. SHARED MATH HELPERS & DUAL-BRANCH GEOMETRY SOLVERS
+  // =========================================================================
+  function projectBoxSumRange(v, lo, hi, sLo, sHi) {
+    const n = v.length;
+    const out = new Array(n);
+    let cur = 0;
+    for (let j = 0; j < n; j++) {
+      const c = Math.max(lo[j], Math.min(hi[j], v[j]));
+      out[j] = c;
+      cur += c;
+    }
+    if (cur >= sLo - 1e-6 && cur <= sHi + 1e-6) return out;
+    const target = cur < sLo ? sLo : sHi;
+    let a = -150, b = 150;
+    for (let it = 0; it < 26; it++) {
+      const mid = 0.5 * (a + b);
+      let sv = 0;
+      for (let j = 0; j < n; j++) sv += Math.max(lo[j], Math.min(hi[j], v[j] + mid));
+      if (sv < target) a = mid; else b = mid;
+    }
+    const lam = 0.5 * (a + b);
+    for (let j = 0; j < n; j++) out[j] = Math.max(lo[j], Math.min(hi[j], v[j] + lam));
+    return out;
+  }
+
+  function makeCollapsedState(order, g0 = 8.0, p0 = 10.0) {
+    const N = order.length;
+    const c = order.map(id => GROUPS[id].c);
+    const S0 = c.reduce((a, b) => a + b, 0) + (N - 1) * g0;
+    const W0 = S0 + 2 * p0;
+    const x = new Array(N), l = new Array(N), r = new Array(N);
+    let pos = -S0 / 2;
+    for (let i = 0; i < N; i++) {
+      l[i] = pos; r[i] = pos + c[i]; x[i] = pos + c[i] / 2;
+      pos += c[i] + g0;
+    }
+    return { M: 0, S: S0, W: W0, pad: p0, L: -W0 / 2, R: W0 / 2, w: c, g: new Array(N - 1).fill(g0), x, l, r };
+  }
+
+  function solveStateFunctionalTable(order, cfg) {
+    const N = order.length;
+    const c = order.map(id => GROUPS[id].c);
+    const e = order.map(id => GROUPS[id].e);
+    const expIdx = [];
+    for (let i = 0; i < N; i++) if (GROUPS[order[i]].expandable) expIdx.push(i);
+    const K = expIdx.length;
+
+    const s0 = makeCollapsedState(order, 8.0, 10.0);
+    const dc = cfg.delta_c;
+    const wState = expIdx.map(s => order.map((_, i) => (i === s ? e[i] : c[i] - dc)));
+    const sumW = wState.map(row => row.reduce((a, b) => a + b, 0));
+    const lb = expIdx.map(s => Array.from({ length: N - 1 }, (_, j) => (j === s - 1 || j === s) ? cfg.g_adj_min : cfg.g_min));
+    const ub = expIdx.map(() => new Array(N - 1).fill(cfg.g_max));
+
+    const G_lo = lb.map(r => r.reduce((a, b) => a + b, 0));
+    const G_hi = ub.map(r => r.reduce((a, b) => a + b, 0));
+    let W_exp = null;
+    let effConst = cfg.constW;
+    if (effConst) {
+      let minW = -Infinity, maxW = Infinity;
+      for (let k = 0; k < K; k++) {
+        minW = Math.max(minW, sumW[k] + G_lo[k] + 20.0);
+        maxW = Math.min(maxW, sumW[k] + G_hi[k] + 30.0);
+      }
+      W_exp = minW + Math.min(6.0, Math.max(0, maxW - minW));
+      if (W_exp > maxW + 1e-6) effConst = false;
+      else {
+        for (let k = 0; k < K; k++) {
+          G_lo[k] = Math.max(G_lo[k], (W_exp - 30.0) - sumW[k]);
+          G_hi[k] = Math.min(G_hi[k], (W_exp - 20.0) - sumW[k]);
+        }
+      }
+    }
+
+    const g = expIdx.map((_, k) => projectBoxSumRange(new Array(N - 1).fill(8.0), lb[k], ub[k], G_lo[k], G_hi[k]));
+    const M = new Array(K).fill(0);
+    const bareX = wState.map(wk => wk.map((_, i) => {
+      let lw = 0, rw = 0;
+      for (let j = 0; j < i; j++) lw += wk[j];
+      for (let j = i + 1; j < N; j++) rw += wk[j];
+      return 0.5 * (lw - rw);
+    }));
+
+    function computeX(k) {
+      const gk = g[k], mk = M[k], bx = bareX[k];
+      const pref = new Array(N).fill(0);
+      for (let j = 0; j < N - 1; j++) pref[j + 1] = pref[j] + gk[j];
+      const tot = pref[N - 1];
+      return bx.map((bxi, i) => mk + bxi + pref[i] - 0.5 * tot);
+    }
+
+    const steps = 1500;
+    for (let it = 0; it < steps; it++) {
+      const frac = it / steps;
+      const lr = 0.42 / (1.0 + 0.0045 * it);
+      const xs = expIdx.map((_, k) => computeX(k));
+      const gradG = Array.from({ length: K }, () => new Array(N - 1).fill(0));
+      const gradM = new Array(K).fill(0);
+
+      if (cfg.objective === 'edge_margin') {
+        const terms = [];
+        for (let kb = 0; kb < K; kb++) {
+          const b = expIdx[kb];
+          for (let ka = -1; ka < K; ka++) {
+            if (ka === kb) continue;
+            const xab = ka === -1 ? s0.x[b] : xs[ka][b];
+            const wab = ka === -1 ? c[b] : (c[b] - dc);
+            const hc = 0.5 * (e[b] - wab);
+            const diff = xab - xs[kb][b];
+            terms.push([-diff - hc, -1, ka, kb, b]);
+            terms.push([ diff - hc,  1, ka, kb, b]);
+          }
+        }
+        const beta = 0.4 + 6.5 * Math.pow(frac, 1.5);
+        let mx = -Infinity;
+        for (let i = 0; i < terms.length; i++) if (terms[i][0] > mx) mx = terms[i][0];
+        let Z = 0;
+        const wts = terms.map(t => { const w = Math.exp(beta * (t[0] - mx)); Z += w; return w; });
+        for (let i = 0; i < terms.length; i++) {
+          const p = wts[i] / Z;
+          const [, sgn, ka, kb, b] = terms[i];
+          gradM[kb] -= sgn * p;
+          for (let j = 0; j < N - 1; j++) gradG[kb][j] -= sgn * p * (j < b ? 0.5 : -0.5);
+          if (ka >= 0) {
+            gradM[ka] += sgn * p;
+            for (let j = 0; j < N - 1; j++) gradG[ka][j] += sgn * p * (j < b ? 0.5 : -0.5);
+          }
+        }
+      } else {
+        const eccTerms = [];
+        for (let kb = 0; kb < K; kb++) {
+          const b = expIdx[kb];
+          for (let ka = -1; ka < K; ka++) {
+            if (ka === kb) continue;
+            const xab = ka === -1 ? s0.x[b] : xs[ka][b];
+            const wab = ka === -1 ? c[b] : (c[b] - dc);
+            const hc = 0.5 * (e[b] - wab);
+            const diff = xab - xs[kb][b];
+            const dq = 0.18 * diff / e[b];
+            gradM[kb] -= dq;
+            for (let j = 0; j < N - 1; j++) gradG[kb][j] -= dq * (j < b ? 0.5 : -0.5);
+            if (ka >= 0) {
+              gradM[ka] += dq;
+              for (let j = 0; j < N - 1; j++) gradG[ka][j] += dq * (j < b ? 0.5 : -0.5);
+            }
+            eccTerms.push([ diff / hc,  1.0 / hc, ka, kb, b]);
+            eccTerms.push([-diff / hc, -1.0 / hc, ka, kb, b]);
+          }
+        }
+        const beta = 2.0 + 18.0 * frac;
+        let mx = -Infinity;
+        for (let i = 0; i < eccTerms.length; i++) if (eccTerms[i][0] > mx) mx = eccTerms[i][0];
+        let Z = 0;
+        const wts = eccTerms.map(t => { const w = Math.exp(beta * (t[0] - mx)); Z += w; return w; });
+        for (let i = 0; i < eccTerms.length; i++) {
+          const p = 22.0 * (wts[i] / Z) * eccTerms[i][1];
+          const [, , ka, kb, b] = eccTerms[i];
+          gradM[kb] -= p;
+          for (let j = 0; j < N - 1; j++) gradG[kb][j] -= p * (j < b ? 0.5 : -0.5);
+          if (ka >= 0) {
+            gradM[ka] += p;
+            for (let j = 0; j < N - 1; j++) gradG[ka][j] += p * (j < b ? 0.5 : -0.5);
+          }
+        }
+      }
+
+      for (let k = 0; k < K; k++) {
+        const mg = g[k].reduce((a, b) => a + b, 0) / (N - 1);
+        for (let j = 0; j < N - 1; j++) {
+          gradG[k][j] += 0.015 * (g[k][j] - mg);
+          if (j > 0) gradG[k][j] += 0.008 * (g[k][j] - g[k][j - 1]);
+          if (j < N - 2) gradG[k][j] += 0.008 * (g[k][j] - g[k][j + 1]);
+        }
+        if (cfg.M_max > 0) gradM[k] += 0.008 * M[k];
+        g[k] = projectBoxSumRange(g[k].map((v, j) => v - lr * gradG[k][j]), lb[k], ub[k], G_lo[k], G_hi[k]);
+        if (cfg.M_max > 0) M[k] = Math.max(-cfg.M_max, Math.min(cfg.M_max, M[k] - lr * gradM[k]));
+      }
+    }
+
+    const states = { '-1': s0 };
+    for (let k = 0; k < K; k++) {
+      const sIdx = expIdx[k];
+      const xk = computeX(k), wk = wState[k], gk = g[k];
+      const Sk = sumW[k] + gk.reduce((a, b) => a + b, 0);
+      const padk = effConst ? 0.5 * (W_exp - Sk) : 10.0;
+      const Wk = Sk + 2 * padk;
+      const Mk = M[k];
+      states[sIdx] = {
+        M: Mk, S: Sk, W: Wk, pad: padk, L: Mk - Wk / 2, R: Mk + Wk / 2,
+        w: wk, g: gk, x: xk,
+        l: xk.map((v, i) => v - wk[i] / 2),
+        r: xk.map((v, i) => v + wk[i] / 2),
+      };
+    }
+    return states;
+  }
+
+  function solveBranchBStep(order, bIdx, xSeen, wPrevB, prevState, cfg) {
+    const N = order.length;
+    const c = order.map(id => GROUPS[id].c);
+    const e = order.map(id => GROUPS[id].e);
+    const dc = cfg.delta_c;
+    const w = order.map((_, i) => (i === bIdx ? e[i] : c[i] - dc));
+    const sumW = w.reduce((a, b) => a + b, 0);
+
+    const lb = Array.from({ length: N - 1 }, (_, j) => (j === bIdx - 1 || j === bIdx) ? cfg.g_adj_min : cfg.g_min);
+    const ub = new Array(N - 1).fill(cfg.g_max);
+    let G_lo = lb.reduce((a, b) => a + b, 0);
+    let G_hi = ub.reduce((a, b) => a + b, 0);
+    const constW = cfg.constW ? 370.0 : null;
+    if (constW !== null) {
+      G_lo = Math.max(G_lo, (constW - 30.0) - sumW);
+      G_hi = Math.min(G_hi, (constW - 20.0) - sumW);
+      if (G_lo > G_hi) {
+        const m = Math.max(lb.reduce((a, b) => a + b, 0), Math.min(ub.reduce((a, b) => a + b, 0), 0.5 * (G_lo + G_hi)));
+        G_lo = G_hi = m;
+      }
+    }
+
+    const rhoB = cfg.rhoB || 0;
+    const xTarget = xSeen - rhoB;
+    const bareX = w.map((_, i) => {
+      let lw = 0, rw = 0;
+      for (let j = 0; j < i; j++) lw += w[j];
+      for (let j = i + 1; j < N; j++) rw += w[j];
+      return 0.5 * (lw - rw);
+    });
+
+    let g = projectBoxSumRange(new Array(N - 1).fill(8.0), lb, ub, G_lo, G_hi);
+    let M = 0.0;
+    const halfCap = 0.5 * (e[bIdx] - wPrevB);
+    const safeLim = Math.max(2.0, halfCap - 4.0);
+    const M_cap = cfg.M_cap;
+    const wPin = 70.0, wM = cfg.wM || 0.25, wG = 0.25, wSm = 0.12, wMove = 0.02;
+
+    for (let it = 0; it < 130; it++) {
+      const lr = 0.012 / (1.0 + 0.015 * it);
+      const pref = new Array(N).fill(0);
+      for (let j = 0; j < N - 1; j++) pref[j + 1] = pref[j] + g[j];
+      const totG = pref[N - 1];
+      const x = bareX.map((bxi, i) => M + bxi + pref[i] - 0.5 * totG);
+
+      const errPin = x[bIdx] - xTarget;
+      const errCap = x[bIdx] - xSeen;
+      let capPen = 0;
+      if (Math.abs(errCap) > safeLim) {
+        capPen = 220.0 * (errCap - Math.sign(errCap) * safeLim);
+      }
+
+      const dXb = 2.0 * wPin * errPin + capPen;
+      let gradM = dXb + 2.0 * wM * M;
+      const gradG = new Array(N - 1).fill(0);
+      for (let j = 0; j < N - 1; j++) {
+        gradG[j] += dXb * (j < bIdx ? 0.5 : -0.5) + 2.0 * wG * (g[j] - 8.0);
+        if (j > 0) gradG[j] += 2.0 * wSm * (g[j] - g[j - 1]);
+        if (j < N - 2) gradG[j] += 2.0 * wSm * (g[j] - g[j + 1]);
+      }
+      if (prevState) {
+        for (let i = 0; i < N; i++) {
+          if (i === bIdx) continue;
+          const di = 2.0 * wMove * (x[i] - prevState.x[i]);
+          gradM += di;
+          for (let j = 0; j < N - 1; j++) gradG[j] += di * (j < i ? 0.5 : -0.5);
+        }
+      }
+      M = Math.max(-M_cap, Math.min(M_cap, M - lr * gradM));
+      g = projectBoxSumRange(g.map((v, j) => v - lr * gradG[j]), lb, ub, G_lo, G_hi);
+    }
+
+    const pref = new Array(N).fill(0);
+    for (let j = 0; j < N - 1; j++) pref[j + 1] = pref[j] + g[j];
+    const totG = pref[N - 1];
+    const x = bareX.map((bxi, i) => M + bxi + pref[i] - 0.5 * totG);
+    const S = sumW + totG;
+    const pad = constW !== null ? Math.max(10.0, Math.min(15.0, 0.5 * (constW - S))) : 10.0;
+    const W = S + 2 * pad;
+    return {
+      M, S, W, pad, L: M - W / 2, R: M + W / 2, w, g, x,
+      l: x.map((v, i) => v - w[i] / 2),
+      r: x.map((v, i) => v + w[i] / 2),
+    };
+  }
+
+  // =========================================================================
+  // 3. APPLICATION STATE
+  // =========================================================================
+  const app = {
+    order: CONFIG.defaultOrder.slice(),
+    toggles: {
+      brakingGate: CONFIG.brakingGate,
+      arcDefer: CONFIG.arcDefer,
+      elevation: CONFIG.elevation,
+      recede: CONFIG.recede,
+      constW: CONFIG.constW,
+      steering: true,
+      holdAA: true,
+    },
+    M_cap: CONFIG.M_cap,
+    rhoBlend: CONFIG.rhoBlend,
+
+    fmt: {
+      fontIdx: 0, size: 15, bold: true, italic: false, underline: false, strike: false,
+      uppercase: false, textColor: '#0f172a', highlightColor: null, underlineColor: '#7c3aed',
+      activeColorChannel: 'text', align: 'left', listType: null,
+      listStyle: { checkbox: 'box', bullet: 'disc', numbered: 'dec' },
+      lastFmtIcon: 'bold',
+    },
+
+    sfTable: null,
+    curSettled: null,
+    activeState: -1,
+    hoveredGroupIdx: -1,
+    activeDropdown: null,
+    fontSearch: '',
+    dropdownPinned: false,
+
+    anim: {
+      fromSnap: null, toSnap: null, cur: null,
+      fromAlphas: [0,0,0,0,0,0,0], toAlphas: [0,0,0,0,0,0,0], curAlphas: [0,0,0,0,0,0,0],
+      startTime: 0, duration: 220, u: 1,
+    },
+
+    ptr: {
+      x: 0, y: 0, vx: 0, vy: 0, speed: 0,
+      lastTime: 0, lastMoveTime: 0,
+      lastAnchorForDropdown: null, steeringActive: false,
+      brakeStart: 0, pendingStart: 0, pendingTarget: null,
+      exitStart: 0,
+    },
+  };
+
+  function getActiveRepOffset(gid) {
+    const g = GROUPS[gid];
+    if (gid === 'F' || gid === 'S' || gid === 'C') return 0;
+    const f = app.fmt;
+    if (gid === 'T') {
+      const id = f[f.lastFmtIcon] ? f.lastFmtIcon : (f.bold ? 'bold' : f.italic ? 'italic' : f.underline ? 'underline' : 'strike');
+      return (g.subs.find(s => s.id === id) || g.subs[0]).relX;
+    }
+    if (gid === 'K') return (g.subs.find(s => s.id === f.activeColorChannel) || g.subs[0]).relX;
+    if (gid === 'A') return (g.subs.find(s => s.id === f.align) || g.subs[0]).relX;
+    if (gid === 'L') return (g.subs.find(s => s.id === (f.listType || 'bullet')) || g.subs[1]).relX;
+    return 0;
+  }
+
+  // =========================================================================
+  // 4. SVG ICONS & TOOLBAR DOM
+  // =========================================================================
+  const iconSerifF = () => `<svg width="17" height="17" viewBox="0 0 20 20" fill="none"><text x="10" y="15.2" text-anchor="middle" font-family="Georgia, Baskerville, serif" font-size="16.5" font-weight="600" fill="currentColor">F</text></svg>`;
+  const iconTT = () => `<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="M3.5 9.5H8.5M6 9.5V15.5"/><path d="M10.5 5H17.5M14 5V15.5"/></svg>`;
+  const iconBold = () => `<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4.8H11a2.6 2.6 0 0 1 0 5.2H6.5V4.8Z"/><path d="M6.5 10H11.6a2.7 2.7 0 0 1 0 5.4H6.5V10Z"/></svg>`;
+  const iconItalic = () => `<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M12.5 4.8H8.5M11.5 15.2H7.5M11 4.8L9 15.2"/></svg>`;
+  const iconUnderline = () => `<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M6.2 4.8V9.6a3.8 3.8 0 0 0 7.6 0V4.8"/><path d="M5.5 15.6H14.5"/></svg>`;
+  const iconStrike = () => `<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4.5 10H15.5"/><path d="M13.2 6.8C12.8 5.4 11.6 4.7 10 4.7C8.2 4.7 7 5.6 7 6.9C7 7.8 7.5 8.4 8.7 8.9"/><path d="M12.6 11.7C13 12.1 13.2 12.6 13.2 13.2C13.2 14.5 11.8 15.4 9.9 15.4C8.2 15.4 7 14.6 6.6 13.3"/></svg>`;
+  const iconTextColor = () => `<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M6.2 13.5L10 4.5L13.8 13.5"/><path d="M7.5 10.7H12.5"/></svg>`;
+  const iconHighlight = () => `<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11.6 4.6L15.1 8.1L9.2 14H5.7V10.5L11.6 4.6Z"/><path d="M10.1 6.1L13.6 9.6"/></svg>`;
+  const iconUnderlineColor = () => `<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="M6.4 4.6V9.2a3.6 3.6 0 0 0 7.2 0V4.6"/></svg>`;
+  function iconAlign(t) {
+    if (t === 'center') return `<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="M4 5.5H16M6.5 8.8H13.5M4.5 12.1H15.5M7 15.4H13"/></svg>`;
+    if (t === 'right')  return `<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="M4 5.5H16M8 8.8H16M5.5 12.1H16M9.5 15.4H16"/></svg>`;
+    if (t === 'justify')return `<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="M4 5.5H16M4 8.8H16M4 12.1H16M4 15.4H16"/></svg>`;
+    return `<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="M4 5.5H16M4 8.8H12M4 12.1H14.5M4 15.4H10.5"/></svg>`;
+  }
+  function iconList(t) {
+    if (t === 'checkbox') return `<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="4.5" height="4.5" rx="1"/><path d="M4.6 6.8L5.6 7.8L7.2 5.7"/><path d="M10.5 6.8H16.5"/><rect x="3.5" y="11.2" width="4.5" height="4.5" rx="1"/><path d="M10.5 13.5H16.5"/></svg>`;
+    if (t === 'numbered') return `<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 5.3L5.6 4.5V8.3M4.4 8.3H6.7"/><path d="M4.4 12.1C4.4 11.4 5 11 5.6 11C6.3 11 6.7 11.4 6.7 12C6.7 12.8 4.4 13.5 4.4 14.8H6.8"/><path d="M9.8 6.4H16.4M9.8 10.2H16.4M9.8 14H16.4"/></svg>`;
+    return `<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><circle cx="5" cy="6.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="5" cy="10.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="5" cy="14.2" r="1.1" fill="currentColor" stroke="none"/><path d="M8.8 6.2H16.2M8.8 10.2H16.2M8.8 14.2H16.2"/></svg>`;
+  }
+
+  const toolbarArena = document.getElementById('toolbarArena');
+  const capsuleEl = document.getElementById('toolbarCapsule');
+  const activeBracketEl = document.getElementById('activeBracket');
+  const ddFont = document.getElementById('ddFont');
+  const ddColor = document.getElementById('ddColor');
+  const ddList = document.getElementById('ddList');
+  const fontSearchInput = document.getElementById('fontSearchInput');
+
+  let groupEls = [];
+
+  function buildToolbarDOM() {
+    groupEls.forEach(el => el.remove());
+    groupEls = [];
+    app.order.forEach((gid, idx) => {
+      const grp = GROUPS[gid];
+      const el = document.createElement('div');
+      el.className = 'tb-group';
+      el.dataset.gid = gid;
+      el.dataset.idx = String(idx);
+      if (gid === 'C') {
+        el.innerHTML = `<button class="standalone-btn" data-action="toggle-caps" title="Capitalisation (standalone toggle)">aa</button>`;
+      } else {
+        el.innerHTML = `<div class="grp-collapsed"></div><div class="grp-expanded" style="width:${grp.e}px; margin-left:${-grp.e / 2}px;"></div>`;
+      }
+      el.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('[data-action]');
+        if (!btn) {
+          if (grp.expandable && app.activeState !== idx) {
+            ev.stopPropagation();
+            commitTransition(idx);
+          }
+          return;
+        }
+        ev.stopPropagation();
+        handleControlAction(btn.dataset.action, btn.dataset.val, idx);
+      });
+      if (gid === 'K') {
+        el.addEventListener('pointerover', (ev) => {
+          const btn = ev.target.closest('[data-action="color-ch"]');
+          if (btn && app.activeState === idx) {
+            const ch = btn.dataset.val;
+            if (app.fmt.activeColorChannel !== ch) {
+              app.fmt.activeColorChannel = ch;
+              renderColorDropdown();
+              refreshGroupVisuals();
+            }
+            openDropdown('color', idx);
+          }
+        });
+      }
+      capsuleEl.appendChild(el);
+      groupEls.push(el);
+    });
+    populateExpandedContents();
+    refreshGroupVisuals();
+  }
+
+  function populateExpandedContents() {
+    groupEls.forEach((el) => {
+      const gid = el.dataset.gid;
+      const exp = el.querySelector('.grp-expanded');
+      if (!exp) return;
+      if (gid === 'F') {
+        exp.innerHTML = `<button class="font-field-btn" data-action="toggle-font-dd" aria-expanded="false"><span class="font-field-label" id="lblFontName"></span><svg class="font-field-chev" width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4.5L6 7.5L9 4.5"/></svg></button>`;
+      } else if (gid === 'S') {
+        exp.innerHTML = `<button class="size-step-btn" data-action="size-dec"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 8H12.5"/></svg></button><span class="size-val" id="lblFontSize">15</span><button class="size-step-btn" data-action="size-inc"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 8H12.5M8 3.5V12.5"/></svg></button>`;
+      } else if (gid === 'T') {
+        exp.innerHTML = `<button class="tb-btn" data-action="fmt" data-val="bold">${iconBold()}</button><button class="tb-btn" data-action="fmt" data-val="italic">${iconItalic()}</button><button class="tb-btn" data-action="fmt" data-val="underline">${iconUnderline()}</button><button class="tb-btn" data-action="fmt" data-val="strike">${iconStrike()}</button>`;
+      } else if (gid === 'K') {
+        exp.innerHTML = `<button class="tb-btn no-bar" data-action="color-ch" data-val="text">${iconTextColor()}<span class="color-bar" data-cbar="text"></span></button><button class="tb-btn no-bar" data-action="color-ch" data-val="highlight">${iconHighlight()}<span class="color-bar" data-cbar="highlight"></span></button><button class="tb-btn no-bar" data-action="color-ch" data-val="underline">${iconUnderlineColor()}<span class="color-bar" data-cbar="underline"></span></button>`;
+      } else if (gid === 'A') {
+        exp.innerHTML = `<button class="tb-btn" data-action="align" data-val="left">${iconAlign('left')}</button><button class="tb-btn" data-action="align" data-val="center">${iconAlign('center')}</button><button class="tb-btn" data-action="align" data-val="right">${iconAlign('right')}</button><button class="tb-btn" data-action="align" data-val="justify">${iconAlign('justify')}</button>`;
+      } else if (gid === 'L') {
+        exp.innerHTML = `<button class="tb-btn" data-action="list" data-val="checkbox">${iconList('checkbox')}</button><button class="tb-btn" data-action="list" data-val="bullet">${iconList('bullet')}</button><button class="tb-btn" data-action="list" data-val="numbered">${iconList('numbered')}</button>`;
+      }
+    });
+  }
+
+  function refreshGroupVisuals() {
+    const f = app.fmt;
+    const curFont = FONTS[f.fontIdx];
+    groupEls.forEach((el) => {
+      const gid = el.dataset.gid;
+      if (gid === 'C') {
+        const b = el.querySelector('.standalone-btn');
+        b.textContent = f.uppercase ? 'AA' : 'aa';
+        b.classList.toggle('is-active', f.uppercase);
+        return;
+      }
+      const col = el.querySelector('.grp-collapsed');
+      if (gid === 'F') {
+        col.innerHTML = iconSerifF();
+        const lbl = el.querySelector('#lblFontName');
+        if (lbl) { lbl.textContent = curFont.name; lbl.style.fontFamily = curFont.css; }
+        const fb = el.querySelector('.font-field-btn');
+        if (fb) fb.setAttribute('aria-expanded', app.activeDropdown === 'font' ? 'true' : 'false');
+      } else if (gid === 'S') {
+        col.innerHTML = iconTT();
+        const sz = el.querySelector('#lblFontSize');
+        if (sz) sz.textContent = String(f.size);
+      } else if (gid === 'T') {
+        const rep = f[f.lastFmtIcon] ? f.lastFmtIcon : (f.bold ? 'bold' : f.italic ? 'italic' : f.underline ? 'underline' : f.strike ? 'strike' : 'bold');
+        const svg = rep === 'bold' ? iconBold() : rep === 'italic' ? iconItalic() : rep === 'underline' ? iconUnderline() : iconStrike();
+        col.innerHTML = `${svg}<span class="collapsed-active-dot ${(f.bold||f.italic||f.underline||f.strike) ? 'show' : ''}"></span>`;
+        el.querySelectorAll('[data-action="fmt"]').forEach(b => b.classList.toggle('is-active', !!f[b.dataset.val]));
+      } else if (gid === 'K') {
+        const ch = f.activeColorChannel;
+        const svg = ch === 'highlight' ? iconHighlight() : ch === 'underline' ? iconUnderlineColor() : iconTextColor();
+        const colVal = ch === 'highlight' ? (f.highlightColor || '#e2e8f0') : ch === 'underline' ? (f.underlineColor || '#cbd5e1') : (f.textColor || '#0f172a');
+        col.innerHTML = `${svg}<span class="color-bar" style="background:${colVal};"></span>`;
+        const bT = el.querySelector('[data-cbar="text"]'), bH = el.querySelector('[data-cbar="highlight"]'), bU = el.querySelector('[data-cbar="underline"]');
+        if (bT) bT.style.background = f.textColor || '#cbd5e1';
+        if (bH) bH.style.background = f.highlightColor || '#e2e8f0';
+        if (bU) bU.style.background = f.underlineColor || '#cbd5e1';
+        el.querySelectorAll('[data-action="color-ch"]').forEach(b => b.classList.toggle('is-active', b.dataset.val === ch && app.activeDropdown === 'color'));
+      } else if (gid === 'A') {
+        col.innerHTML = iconAlign(f.align);
+        el.querySelectorAll('[data-action="align"]').forEach(b => b.classList.toggle('is-active', b.dataset.val === f.align));
+      } else if (gid === 'L') {
+        col.innerHTML = `${iconList(f.listType || 'bullet')}<span class="collapsed-active-dot ${f.listType ? 'show' : ''}"></span>`;
+        el.querySelectorAll('[data-action="list"]').forEach(b => b.classList.toggle('is-active', b.dataset.val === f.listType));
+      }
+    });
+  }
+
+  function handleControlAction(action, val, idx) {
+    const f = app.fmt;
+    if (action === 'toggle-caps') {
+      f.uppercase = !f.uppercase;
+      if (!app.toggles.holdAA && app.activeState !== -1) commitTransition(-1);
+    } else if (action === 'toggle-font-dd') {
+      if (app.activeDropdown === 'font') closeDropdowns(); else openDropdown('font', idx);
+    } else if (action === 'size-dec') f.size = Math.max(10, f.size - 1);
+    else if (action === 'size-inc') f.size = Math.min(28, f.size + 1);
+    else if (action === 'fmt') { f[val] = !f[val]; if (f[val]) f.lastFmtIcon = val; }
+    else if (action === 'color-ch') { f.activeColorChannel = val; renderColorDropdown(); openDropdown('color', idx); }
+    else if (action === 'align') f.align = val;
+    else if (action === 'list') {
+      if (f.listType === val) { f.listType = null; closeDropdowns(); }
+      else { f.listType = val; renderListDropdown(); openDropdown('list', idx); }
+    }
+    refreshGroupVisuals();
+  }
+
+  // =========================================================================
+  // 5. SECONDARY DROPDOWNS & STEERING CORRIDOR
+  // =========================================================================
+  function renderFontDropdown() {
+    const q = app.fontSearch.trim().toLowerCase();
+    const listBody = document.getElementById('fontListBody');
+    const filtered = FONTS.map((ft, idx) => ({ ...ft, idx })).filter(ft => ft.name.toLowerCase().includes(q));
+    listBody.innerHTML = `<div class="dd-section-label"><span>Fonts</span><span>${filtered.length}</span></div><div class="dd-font-list">${
+      filtered.map(ft => `<div class="dd-font-row${ft.idx === app.fmt.fontIdx ? ' selected' : ''}" data-font-idx="${ft.idx}">
+        <span class="dd-font-name" style="font-family:${ft.css};">${ft.name}</span>
+        <button class="dd-fav-btn${ft.fav ? ' fav' : ''}" data-fav-idx="${ft.idx}" type="button">&#9829;</button>
+      </div>`).join('')
+    }</div>`;
+  }
+  document.getElementById('fontListBody').addEventListener('click', (ev) => {
+    const fav = ev.target.closest('[data-fav-idx]');
+    if (fav) { ev.stopPropagation(); FONTS[Number(fav.dataset.favIdx)].fav = !FONTS[Number(fav.dataset.favIdx)].fav; renderFontDropdown(); return; }
+    const row = ev.target.closest('[data-font-idx]');
+    if (row) { app.fmt.fontIdx = Number(row.dataset.fontIdx); renderFontDropdown(); refreshGroupVisuals(); }
+  });
+  fontSearchInput.addEventListener('input', () => { app.fontSearch = fontSearchInput.value; renderFontDropdown(); });
+  fontSearchInput.addEventListener('focus', () => { app.dropdownPinned = true; });
+  fontSearchInput.addEventListener('blur', () => { app.dropdownPinned = false; });
+
+  function renderColorDropdown() {
+    const ch = app.fmt.activeColorChannel;
+    document.querySelectorAll('.dd-color-tab').forEach(t => t.classList.toggle('active', t.dataset.ch === ch));
+    const cur = ch === 'highlight' ? app.fmt.highlightColor : ch === 'underline' ? app.fmt.underlineColor : app.fmt.textColor;
+    document.getElementById('swatchGrid').innerHTML = PALETTES[ch].map(hex => {
+      const sel = hex === cur ? ' selected' : '';
+      return hex === null
+        ? `<button class="swatch swatch-none${sel}" data-swatch="none" type="button" title="None"></button>`
+        : `<button class="swatch${sel}" data-swatch="${hex}" style="background:${hex};" type="button" title="${hex}"></button>`;
+    }).join('');
+  }
+  document.getElementById('colorTabs').addEventListener('click', (ev) => {
+    const t = ev.target.closest('[data-ch]'); if (!t) return;
+    app.fmt.activeColorChannel = t.dataset.ch; renderColorDropdown(); refreshGroupVisuals();
+  });
+  document.getElementById('swatchGrid').addEventListener('click', (ev) => {
+    const sw = ev.target.closest('[data-swatch]'); if (!sw) return;
+    const val = sw.dataset.swatch === 'none' ? null : sw.dataset.swatch;
+    const ch = app.fmt.activeColorChannel;
+    if (ch === 'text') app.fmt.textColor = val || '#0f172a';
+    else if (ch === 'highlight') app.fmt.highlightColor = val;
+    else if (ch === 'underline') { app.fmt.underlineColor = val; if (val) app.fmt.underline = true; }
+    renderColorDropdown(); refreshGroupVisuals();
+  });
+
+  function renderListDropdown() {
+    const lt = app.fmt.listType || 'bullet';
+    document.getElementById('listDropdownTitle').textContent = lt === 'checkbox' ? 'Checkbox style' : lt === 'numbered' ? 'Numbering style' : 'Bullet marker style';
+    const cur = app.fmt.listStyle[lt];
+    document.getElementById('listOptGrid').innerHTML = LIST_STYLES[lt].map(opt => `
+      <button class="dd-list-opt${opt.id === cur ? ' selected' : ''}" data-lstyle="${opt.id}" type="button"><span>${opt.sym}</span><span class="sub">${opt.label}</span></button>
+    `).join('');
+  }
+  document.getElementById('listOptGrid').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-lstyle]'); if (!b) return;
+    const lt = app.fmt.listType || 'bullet';
+    app.fmt.listStyle[lt] = b.dataset.lstyle; app.fmt.listType = lt;
+    renderListDropdown(); refreshGroupVisuals();
+  });
+
+  function getOpenDropdownEl() {
+    return app.activeDropdown === 'font' ? ddFont : app.activeDropdown === 'color' ? ddColor : app.activeDropdown === 'list' ? ddList : null;
+  }
+  function openDropdown(kind) {
+    app.activeDropdown = kind;
+    ddFont.classList.toggle('open', kind === 'font');
+    ddColor.classList.toggle('open', kind === 'color');
+    ddList.classList.toggle('open', kind === 'list');
+    if (kind === 'font') renderFontDropdown();
+    if (kind === 'color') renderColorDropdown();
+    if (kind === 'list') renderListDropdown();
+    refreshGroupVisuals();
+  }
+  function closeDropdowns() {
+    if (!app.activeDropdown) return;
+    app.activeDropdown = null;
+    app.dropdownPinned = false;
+    app.ptr.steeringActive = false;
+    ddFont.classList.remove('open');
+    ddColor.classList.remove('open');
+    ddList.classList.remove('open');
+    refreshGroupVisuals();
+  }
+
+  function pointInTriangle(px, py, ax, ay, bx, by, cx, cy) {
+    const v0x = cx - ax, v0y = cy - ay, v1x = bx - ax, v1y = by - ay, v2x = px - ax, v2y = py - ay;
+    const d00 = v0x*v0x+v0y*v0y, d01 = v0x*v1x+v0y*v1y, d02 = v0x*v2x+v0y*v2y, d11 = v1x*v1x+v1y*v1y, d12 = v1x*v2x+v1y*v2y;
+    const inv = 1 / (d00 * d11 - d01 * d01 || 1e-9);
+    const u = (d11 * d02 - d01 * d12) * inv, v = (d00 * d12 - d01 * d02) * inv;
+    return u >= -0.02 && v >= -0.02 && u + v <= 1.02;
+  }
+
+  function checkDropdownSteering(clientX, clientY) {
+    const ddEl = getOpenDropdownEl();
+    if (!ddEl || !app.toggles.steering) { app.ptr.steeringActive = false; return false; }
+    const arenaRect = toolbarArena.getBoundingClientRect();
+    const ddRect = ddEl.getBoundingClientRect();
+    const px = clientX - arenaRect.left, py = clientY - arenaRect.top;
+    if (clientX >= ddRect.left - 8 && clientX <= ddRect.right + 8 && clientY >= ddRect.top - 10 && clientY <= ddRect.bottom + 8) {
+      app.ptr.steeringActive = false;
+      return true;
+    }
+    let anchor = app.ptr.lastAnchorForDropdown;
+    const cur = app.anim.cur || app.curSettled;
+    if (!anchor && app.activeState >= 0 && cur) anchor = { x: arenaRect.width / 2 + cur.x[app.activeState], y: 37 };
+    if (!anchor) return false;
+    const tlx = ddRect.left - arenaRect.left - 20, tly = ddRect.top - arenaRect.top + 4, trx = ddRect.right - arenaRect.left + 20;
+    const inBridge = app.activeState >= 0 && cur && px >= arenaRect.width / 2 + cur.l[app.activeState] - 8 && px <= arenaRect.width / 2 + cur.r[app.activeState] + 8 && py >= 48 && py <= tly + 6;
+    const inTri = pointInTriangle(px, py, anchor.x, anchor.y - 8, tlx, tly, trx, tly);
+    if ((inTri && app.ptr.vy > -45 && py > anchor.y - 6) || inBridge) {
+      app.ptr.steeringActive = true;
+      return true;
+    }
+    app.ptr.steeringActive = false;
+    return false;
+  }
+
+  // =========================================================================
+  // 6. STATE TRANSITIONS & CONVEX ANIMATION
+  // =========================================================================
+  function getEngineNextState(prevSettled, nextIdx) {
+    if (nextIdx === -1) return makeCollapsedState(app.order);
+    if (CONFIG.kind === 'sf') {
+      return app.sfTable[nextIdx];
+    }
+    const xSeen = prevSettled.x[nextIdx];
+    const wPrevB = prevSettled.w[nextIdx];
+    const gid = app.order[nextIdx];
+    const rhoB = getActiveRepOffset(gid) * app.rhoBlend;
+    return solveBranchBStep(app.order, nextIdx, xSeen, wPrevB, prevSettled, {
+      delta_c: app.toggles.recede ? 4.0 : 0.0,
+      g_min: 4.0,
+      g_max: 15.0,
+      g_adj_min: app.toggles.elevation ? 3.0 : 4.0,
+      M_cap: app.M_cap,
+      constW: app.toggles.constW,
+      rhoB,
+      wM: app.M_cap > 0 ? 0.25 : 0.0,
+    });
+  }
+
+  function cloneSnap(st) {
+    return {
+      M: st.M, S: st.S, W: st.W, pad: st.pad, L: st.L, R: st.R,
+      w: st.w.slice(), g: st.g.slice(), x: st.x.slice(), l: st.l.slice(), r: st.r.slice(),
+    };
+  }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function easeMonotone(t) { const s = 1 - t; return 1 - s * s * s * (1 + 0.35 * t); }
+
+  function snapToState(st, idx) {
+    app.curSettled = cloneSnap(st);
+    app.activeState = idx;
+    const alphas = app.order.map((_, i) => (i === idx ? 1 : 0));
+    app.anim.fromSnap = cloneSnap(st);
+    app.anim.toSnap = cloneSnap(st);
+    app.anim.cur = cloneSnap(st);
+    app.anim.fromAlphas = alphas.slice();
+    app.anim.toAlphas = alphas.slice();
+    app.anim.curAlphas = alphas.slice();
+    app.anim.u = 1;
+  }
+
+  function commitTransition(nextIdx) {
+    if (nextIdx === app.activeState) return;
+    if (nextIdx >= 0) app.ptr.exitStart = 0;
+
+    const prevIdx = app.activeState;
+    const prevSettled = app.curSettled || makeCollapsedState(app.order);
+
+    if (app.activeDropdown) {
+      const ng = nextIdx >= 0 ? app.order[nextIdx] : null;
+      if (!((app.activeDropdown === 'font' && ng === 'F') || (app.activeDropdown === 'color' && ng === 'K') || (app.activeDropdown === 'list' && ng === 'L'))) {
+        closeDropdowns();
+      }
+    }
+
+    const nextSettled = getEngineNextState(prevSettled, nextIdx);
+
+    app.curSettled = cloneSnap(nextSettled);
+    app.activeState = nextIdx;
+    app.anim.fromSnap = app.anim.cur ? cloneSnap(app.anim.cur) : cloneSnap(prevSettled);
+    app.anim.toSnap = cloneSnap(nextSettled);
+    app.anim.fromAlphas = app.anim.curAlphas.slice();
+    app.anim.toAlphas = app.order.map((_, i) => (i === nextIdx ? 1 : 0));
+    app.anim.startTime = performance.now();
+    app.anim.duration = (prevIdx === -1 || nextIdx === -1) ? 225 : 215;
+    app.anim.u = 0;
+
+    if (nextIdx >= 0) {
+      const arenaRect = toolbarArena.getBoundingClientRect();
+      const targetAnchorX = arenaRect.width / 2 + nextSettled.x[nextIdx];
+      const ptrRelX = app.ptr.x ? (app.ptr.x - arenaRect.left) : targetAnchorX;
+      const clampedX = Math.max(arenaRect.width / 2 + nextSettled.l[nextIdx], Math.min(arenaRect.width / 2 + nextSettled.r[nextIdx], ptrRelX));
+      app.ptr.lastAnchorForDropdown = { x: clampedX, y: 37 };
+
+      const gid = app.order[nextIdx];
+      if (gid === 'F') openDropdown('font');
+      else if (gid === 'K') openDropdown('color');
+      else if (gid === 'L' && app.fmt.listType) openDropdown('list');
+    } else {
+      app.ptr.lastAnchorForDropdown = null;
+    }
+  }
+
+  // =========================================================================
+  // 7. EXIT-AWARE KINEMATIC BRAKING GATE & ANGULAR ARC DEFERRAL (60 Hz Tick)
+  // =========================================================================
+  function getVoronoiGroupAtX(worldX, cur) {
+    if (worldX < cur.L - 6 || worldX > cur.R + 6) return -1;
+    if (app.activeState >= 0) {
+      const a = app.activeState;
+      if (worldX >= cur.l[a] - 2 && worldX <= cur.r[a] + 2) return a;
+    }
+    const N = app.order.length;
+    for (let i = 0; i < N; i++) {
+      const lb = i === 0 ? cur.L - 6 : 0.5 * (cur.r[i - 1] + cur.l[i]);
+      const rb = i === N - 1 ? cur.R + 6 : 0.5 * (cur.r[i] + cur.l[i + 1]);
+      if (worldX >= lb && worldX <= rb) return i;
+    }
+    return -1;
+  }
+
+  function processPointerFrame(clientX, clientY) {
+    const now = performance.now();
+    const dt = Math.max(4, now - (app.ptr.lastTime || now - 16)) / 1000;
+    const dx = clientX - app.ptr.x, dy = clientY - app.ptr.y;
+    const dist = Math.hypot(dx, dy);
+
+    const ivx = dx / dt, ivy = dy / dt, ispd = Math.hypot(ivx, ivy);
+    app.ptr.vx = app.ptr.vx * 0.45 + ivx * 0.55;
+    app.ptr.vy = app.ptr.vy * 0.45 + ivy * 0.55;
+    app.ptr.speed = app.ptr.speed * 0.45 + ispd * 0.55;
+    app.ptr.x = clientX; app.ptr.y = clientY;
+    app.ptr.lastTime = now;
+    if (dist > 0.6) app.ptr.lastMoveTime = now;
+
+    evaluatePointerLogic(clientX, clientY, now);
+  }
+
+  function evaluatePointerLogic(clientX, clientY, now) {
+    const cur = app.anim.cur || app.curSettled;
+    if (!cur) return;
+
+    const arenaRect = toolbarArena.getBoundingClientRect();
+    const worldX = clientX - (arenaRect.left + arenaRect.width / 2);
+    const relY = clientY - arenaRect.top;
+    const capsuleCenterY = 37;
+    const dyFromCenter = relY - capsuleCenterY;
+
+    if (checkDropdownSteering(clientX, clientY)) {
+      app.ptr.exitStart = 0;
+      app.ptr.pendingTarget = null;
+      return;
+    }
+
+    const inBand = (Math.abs(dyFromCenter) <= 25) && (worldX >= cur.L - 8 && worldX <= cur.R + 8);
+    const inGrace = (Math.abs(dyFromCenter) <= 36) && (worldX >= cur.L - 22 && worldX <= cur.R + 22);
+
+    const vOut = Math.abs(dyFromCenter) > 1 ? (dyFromCenter > 0 ? app.ptr.vy : -app.ptr.vy) : Math.abs(app.ptr.vy);
+    const inOrbit = (Math.abs(dyFromCenter) <= 58) && (worldX >= cur.L - 30 && worldX <= cur.R + 30);
+    const horizArc = app.toggles.arcDefer && inOrbit && (Math.abs(app.ptr.vx) > 1.15 * Math.abs(app.ptr.vy) || vOut <= 15);
+
+    if (inBand) {
+      app.ptr.exitStart = 0;
+      const hit = getVoronoiGroupAtX(worldX, cur);
+      app.hoveredGroupIdx = hit;
+
+      if (hit >= 0 && hit === app.activeState) {
+        app.ptr.lastAnchorForDropdown = { x: clientX - arenaRect.left, y: relY };
+        app.ptr.pendingTarget = null;
+        return;
+      }
+
+      if (hit >= 0) {
+        const gid = app.order[hit];
+        if (!GROUPS[gid].expandable) {
+          app.ptr.pendingTarget = null;
+          if (!app.toggles.holdAA && app.activeState !== -1) commitTransition(-1);
+          return;
+        }
+
+        if (app.ptr.pendingTarget !== hit) {
+          app.ptr.pendingTarget = hit;
+          app.ptr.pendingStart = now;
+          app.ptr.brakeStart = 0;
+        }
+        const elapsed = now - app.ptr.pendingStart;
+
+        if (!app.toggles.brakingGate) {
+          const norm = Math.max(0, Math.min(1, (app.ptr.speed - 110) / 350));
+          const dwell = 38 + 147 * norm;
+          if (elapsed >= dwell) {
+            app.ptr.pendingTarget = null;
+            commitTransition(hit);
+          }
+        } else {
+          const cx = cur.x[hit];
+          const exitingCell = (worldX > cx + 2 && app.ptr.vx > 22) || (worldX < cx - 2 && app.ptr.vx < -22);
+          const trulyBraking = (app.ptr.speed < 48) && !exitingCell;
+          if (trulyBraking) {
+            if (!app.ptr.brakeStart) app.ptr.brakeStart = now;
+            if (now - app.ptr.brakeStart >= 32) {
+              app.ptr.pendingTarget = null;
+              app.ptr.brakeStart = 0;
+              commitTransition(hit);
+            }
+          } else {
+            app.ptr.brakeStart = 0;
+            if (elapsed >= 300) {
+              app.ptr.pendingTarget = null;
+              commitTransition(hit);
+            }
+          }
+        }
+      }
+    } else if (inGrace || horizArc) {
+      app.hoveredGroupIdx = -1;
+      app.ptr.exitStart = 0;
+      app.ptr.pendingTarget = null;
+    } else {
+      app.hoveredGroupIdx = -1;
+      app.ptr.pendingTarget = null;
+      if (app.activeState !== -1 && !app.dropdownPinned) {
+        if (!app.ptr.exitStart) app.ptr.exitStart = now;
+        const exitWait = (vOut > 220 ? 140 : 285);
+        if (now - app.ptr.exitStart >= exitWait) {
+          app.ptr.exitStart = 0;
+          commitTransition(-1);
+        }
+      }
+    }
+  }
+
+  function renderLoop(now) {
+    if (now - app.ptr.lastMoveTime > 36 && app.ptr.speed > 2) {
+      app.ptr.speed *= 0.65;
+      app.ptr.vx *= 0.65;
+      app.ptr.vy *= 0.65;
+      if (app.ptr.speed < 4) { app.ptr.speed = 0; app.ptr.vx = 0; app.ptr.vy = 0; }
+      if (app.ptr.x) evaluatePointerLogic(app.ptr.x, app.ptr.y, now);
+    } else if (app.ptr.pendingTarget !== null || app.ptr.exitStart > 0) {
+      evaluatePointerLogic(app.ptr.x, app.ptr.y, now);
+    }
+
+    const a = app.anim;
+    if (a.u < 1) {
+      const raw = Math.min(1, (now - a.startTime) / a.duration);
+      a.u = raw;
+      const t = easeMonotone(raw);
+      const f = a.fromSnap, to = a.toSnap;
+      const N = app.order.length;
+      const cur = {
+        M: lerp(f.M, to.M, t), S: lerp(f.S, to.S, t), W: lerp(f.W, to.W, t),
+        pad: lerp(f.pad, to.pad, t), L: lerp(f.L, to.L, t), R: lerp(f.R, to.R, t),
+        w: new Array(N), g: new Array(N - 1), x: new Array(N), l: new Array(N), r: new Array(N),
+      };
+      for (let i = 0; i < N; i++) {
+        cur.w[i] = lerp(f.w[i], to.w[i], t);
+        cur.l[i] = lerp(f.l[i], to.l[i], t);
+        cur.r[i] = lerp(f.r[i], to.r[i], t);
+        cur.x[i] = lerp(f.x[i], to.x[i], t);
+        a.curAlphas[i] = lerp(a.fromAlphas[i], a.toAlphas[i], t);
+      }
+      for (let j = 0; j < N - 1; j++) cur.g[j] = lerp(f.g[j], to.g[j], t);
+      a.cur = cur;
+    }
+
+    const cur = a.cur;
+    if (cur) {
+      capsuleEl.style.width = `${cur.W.toFixed(2)}px`;
+      capsuleEl.style.transform = `translate3d(${cur.L.toFixed(2)}px, 0, 0)`;
+
+      const anyExp = Math.max(...a.curAlphas);
+      const useElev = app.toggles.elevation;
+      const useRec = app.toggles.recede;
+      let bracketShown = false;
+
+      for (let i = 0; i < groupEls.length; i++) {
+        const el = groupEls[i];
+        const alpha = a.curAlphas[i];
+        const relLeft = cur.l[i] - cur.L;
+        const liftY = (useElev && alpha > 0.02) ? -1.2 * alpha : 0;
+
+        el.style.width = `${cur.w[i].toFixed(2)}px`;
+        el.style.transform = `translate3d(${relLeft.toFixed(2)}px, ${liftY.toFixed(2)}px, 0)`;
+
+        const isAct = alpha > 0.45;
+        const isRec = anyExp > 0.35 && alpha < 0.15;
+        el.classList.toggle('elevated', useElev && isAct);
+        el.classList.toggle('active-flat', !useElev && isAct);
+        el.classList.toggle('receded', useRec && isRec);
+
+        const gid = app.order[i];
+        if (gid === 'C') {
+          const rs = (useRec && isRec) ? (1 - 0.08 * anyExp) : 1;
+          const ro = (useRec && isRec) ? (app.hoveredGroupIdx === i ? 0.95 : 0.56) : 1;
+          el.style.opacity = ro.toFixed(3);
+          const btn = el.querySelector('.standalone-btn');
+          if (btn) btn.style.transform = `scale(${rs.toFixed(3)})`;
+        } else {
+          const col = el.querySelector('.grp-collapsed');
+          const exp = el.querySelector('.grp-expanded');
+          const colOp = Math.max(0, 1 - alpha * 2.8);
+          const expOp = Math.max(0, Math.min(1, (alpha - 0.18) / 0.55));
+          const rs = (useRec && isRec) ? (1 - 0.09 * anyExp) : 1;
+          const ro = (useRec && isRec) ? (app.hoveredGroupIdx === i ? 0.94 : 0.54) : 1;
+          col.style.opacity = (colOp * ro).toFixed(3);
+          col.style.transform = `scale(${((1 - 0.12 * alpha) * rs).toFixed(3)})`;
+          col.style.pointerEvents = alpha > 0.32 ? 'none' : 'auto';
+          exp.style.opacity = expOp.toFixed(3);
+          exp.style.transform = `scale(${(0.92 + 0.08 * alpha).toFixed(3)})`;
+          exp.style.pointerEvents = alpha > 0.32 ? 'auto' : 'none';
+          el.style.opacity = '1';
+        }
+        if (alpha > 0.2 && app.activeState === i) {
+          bracketShown = true;
+          activeBracketEl.style.opacity = Math.min(1, alpha * 1.15).toFixed(3);
+          activeBracketEl.style.width = `${(cur.w[i] - 12).toFixed(2)}px`;
+          activeBracketEl.style.transform = `translate3d(${(relLeft + 6).toFixed(2)}px, 0, 0)`;
+        }
+      }
+      if (!bracketShown) activeBracketEl.style.opacity = '0';
+
+      const ddEl = getOpenDropdownEl();
+      if (ddEl && app.activeState >= 0) {
+        const pw = ddEl.offsetWidth || 230;
+        const halfStage = (toolbarArena.clientWidth / 2) - 16;
+        let dl = cur.x[app.activeState] - pw / 2;
+        dl = Math.max(-halfStage, Math.min(halfStage - pw, dl));
+        ddEl.style.left = `${dl.toFixed(1)}px`;
+      }
+    }
+    requestAnimationFrame(renderLoop);
+  }
+
+  window.addEventListener('pointermove', (ev) => {
+    processPointerFrame(ev.clientX, ev.clientY);
+  });
+
+  document.addEventListener('pointerdown', (ev) => {
+    if (!toolbarArena.contains(ev.target)) {
+      app.dropdownPinned = false;
+      closeDropdowns();
+      if (app.activeState !== -1) commitTransition(-1);
+    }
+  });
+
+  // =========================================================================
+  // 8. INITIALIZE
+  // =========================================================================
+  renderFontDropdown();
+  renderColorDropdown();
+  renderListDropdown();
+
+  if (CONFIG.kind === 'sf') {
+    app.sfTable = solveStateFunctionalTable(app.order, {
+      objective: CONFIG.objective,
+      M_max: app.M_cap,
+      delta_c: app.toggles.recede ? 4.0 : 0.0,
+      g_min: 4.5,
+      g_max: 14.5,
+      g_adj_min: app.toggles.elevation ? 3.0 : 4.5,
+      constW: app.toggles.constW,
+    });
+  }
+
+  buildToolbarDOM();
+  snapToState(makeCollapsedState(app.order), -1);
+  requestAnimationFrame(renderLoop);
+})();
+</script>
+</body>
+</html>
