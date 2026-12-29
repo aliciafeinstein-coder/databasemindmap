@@ -9,11 +9,43 @@ const clock = (m) =>
       ":" +
       String(m % 60).padStart(2, "0") +
       (m >= 1440 ? " +" + Math.floor(m / 1440) + "d" : "");
+let trip = null;
+$("menu").onclick = () => {
+  $("more").hidden = !$("more").hidden;
+};
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#menu")) $("more").hidden = true;
+});
+function icon(name) {
+  const paths = {
+    Walk: "M14 4a1.5 1.5 0 1 0 0 .01 M6 13l2-4 4-2 3 5 4 1 M12 8l-2 6 4 3 1 5 M10 14l-1 4-4 3",
+    Tram: "M6 7q6-2 12 0v10H6z M6 12h12 M9 17l-3 4m9-4 3 4M9 3h6m-3 0v3M9 15h.1m6 0h.1",
+    Bus: "M5 17V6q0-3 7-3t7 3v11H5z M5 12h14M7 18v2m10-2v2M8 15h1m6 0h1M5 6h14",
+    Taxi: "M3 17v-6l3-6h12l3 6v6z M3 11h18M6 18v2m12-2v2M6 14h1m10 0h1",
+    pin: "M12 22s8-8 8-13a8 8 0 1 0-16 0c0 5 8 13 8 13Z M15 9a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+    clock: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 6v6l4 2",
+    plus: "M5 12h14M12 5v14",
+    edit: "M4 20l1-5L17 3l4 4L9 19zM14 6l4 4",
+    more: "M5 12h.1M12 12h.1M19 12h.1",
+    go: "M3 10 21 3l-7 18-3-8z",
+    route: "M4 18h12a4 4 0 0 0 0-8H9a3 3 0 0 1 0-6h11",
+  };
+  const d =
+    paths[name] ||
+    paths[{ Train: "Tram", Coach: "Bus", Car: "Taxi" }[name]] ||
+    paths.route;
+  return (
+    '<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="' +
+    d +
+    '"/></svg>'
+  );
+}
+$("go").innerHTML = icon("go") + "Start journey";
 const colors = {
   Walk: "#55685b",
-  Tram: "#196e69",
-  Coach: "#6253ae",
-  Bus: "#ad582b",
+  Tram: "#087e95",
+  Coach: "#7050e9",
+  Bus: "#c3622b",
   Taxi: "#8a477b",
   Train: "#286492",
   Cycle: "#467029",
@@ -32,7 +64,7 @@ const map = L.map("map", { zoomControl: false, worldCopyJump: true }).setView(
   [53.18, -1.34],
   9,
 );
-L.control.zoom({ position: "topright" }).addTo(map);
+L.control.zoom({ position: "bottomright" }).addTo(map);
 let loaded = false;
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
@@ -56,14 +88,19 @@ const place = (i) => j.places[j.visits[i].place],
 const say = (s) => ($("status").textContent = s);
 const focus = (pts) => {
   if (pts.length)
-    map.fitBounds(pts, { padding: [36, 36], maxZoom: 16, animate: false });
+    map.fitBounds(pts, {
+      paddingTopLeft: [innerWidth > 760 ? 462 : 38, 65],
+      paddingBottomRight: [48, 55],
+      maxZoom: 16,
+      animate: false,
+    });
 };
 const fit = () =>
   focus(j.visits.map((_, i) => point(place(i))).filter(Boolean));
-$("fitList").onclick = $("fit").onclick = fit;
+$("fit").onclick = fit;
 new ResizeObserver(() => {
   map.invalidateSize();
-  if (!me) fit();
+  if (!me && !selection) fit();
 }).observe($("map"));
 function draw() {
   layer.clearLayers();
@@ -91,7 +128,8 @@ function draw() {
       l = j.legs[i];
     const pts = [point(place(i)), point(place(i + 1))];
     L.polyline(pts, {
-      weight: selection === "l" + i ? 10 : 5,
+      opacity: trip && selection !== "l" + i ? 0.32 : 1,
+      weight: selection === "l" + i ? 7 : 4,
       color: colors[l.mode] || "#326556",
       dashArray: l.mode === "Walk" ? "4 9" : null,
     }).addTo(layer);
@@ -120,12 +158,13 @@ function draw() {
   }
 }
 function render() {
+  $("go").disabled = !j.legs.length;
   $("title").value = j.name;
   $("undo").disabled = !past.length;
   const rows = Journey.schedule(j),
     issues = rows.filter((r) => r.margin < 0 || r.late).length;
   $("overview").innerHTML =
-    '<div class="meta"><button class="mini" id="start">Start ' +
+    '<div class="meta"><button class="mini" id="start">Leave at ' +
     clock(j.start) +
     "</button><span>" +
     j.visits.length +
@@ -159,7 +198,7 @@ function render() {
           l = j.legs[i],
           p = place(i);
         const sub = [
-          !point(p) ? "Set pin" : "",
+          !point(p) && !trip ? "Choose location" : "",
           v.activity,
           clock(v.at),
           v.stay ? v.stay + " min" : "",
@@ -207,20 +246,20 @@ function render() {
           (colors[l.mode] || "#326556") +
           '" data-id="l' +
           i +
-          '"><span>' +
+          '"><i>' +
+          icon(l.mode) +
+          "</i><span>" +
           esc(l.mode) +
           (l.service ? " · " + esc(l.service) : "") +
           '<span class="sub">' +
           detail +
           "</span></span><time>" +
-          clock(r.depart) +
-          " → " +
-          clock(r.end) +
+          (l.fixed != null ? clock(r.depart) : "") +
           "</time></button>"
         );
       })
       .join("") ||
-    '<p class="hint">Tap the map to place your first stop, or choose Add stop to enter coordinates.</p>';
+    '<p class="hint">Tap the map to place your first stop, or search for a place with + Stop.</p>';
   document.querySelectorAll("[data-id]").forEach((b) => {
     b.classList.toggle("active", b.dataset.id === selection);
     b.onclick = () => openItem(b.dataset.id);
@@ -231,7 +270,7 @@ function change(fn) {
   const before = structuredClone(j);
   try {
     fn();
-    if (!Journey.valid(j)) throw Error("Check the values and coordinates.");
+    if (!Journey.valid(j)) throw Error("Check the stop and timing details.");
   } catch (e) {
     j = before;
     alert(e.message);
@@ -287,12 +326,16 @@ function field(id, label, value, type = "text", required = false) {
 const pair = (a, b) => '<div class="pair">' + a + b + "</div>";
 function edit(title, html, handler, actions = {}) {
   $("fields").innerHTML =
-    "<h2>" + esc(title) + "</h2>" + html + '<div class="options"></div>';
+    '<h2 id="sheetTitle">' +
+    esc(title) +
+    "</h2>" +
+    html +
+    '<div class="options"></div>';
   for (const [name, fn] of Object.entries(actions)) {
     const b = document.createElement("button");
     b.textContent = name;
     b.type = "button";
-    b.className = "mini";
+    b.className = "option";
     b.onclick = () => {
       $("editor").close();
       fn();
@@ -319,9 +362,14 @@ function edit(title, html, handler, actions = {}) {
     if (handler(o) !== false) $("editor").close();
   };
   $("editor").showModal();
+  $("editor").scrollTop = 0;
+  $("editor").onclick = (e) => {
+    if (e.target === $("editor")) $("editor").close();
+  };
 }
 $("cancel").onclick = () => $("editor").close();
 function choose(ids, k) {
+  if (trip) return;
   if (ids.length === 1) return openItem(k + ids[0]);
   const opts = {};
   for (const i of ids)
@@ -335,6 +383,15 @@ function choose(ids, k) {
   edit(k === "l" ? "Choose direction" : "Choose visit", "", null, opts);
 }
 function openItem(id) {
+  if (trip) {
+    const k = +id.slice(1);
+    focus(
+      [point(place(k)), id[0] === "l" ? point(place(k + 1)) : null].filter(
+        Boolean,
+      ),
+    );
+    return;
+  }
   selection = id;
   render();
   const i = +id.slice(1);
@@ -367,16 +424,16 @@ function openItem(id) {
           field("fixed", "Fixed departure", l.fixed, "time"),
           field("buffer", "Min. transfer (min)", l.buffer, "number"),
         ) +
-        '<p class="hint">Leave departure blank for flexible timing. Delay adds to travel time. All times are manually supplied.</p>' +
-        field("ticket", "Booking note (stored locally)", l.ticket),
+        "<details><summary>Booking note</summary>" +
+        field("ticket", "Saved locally", l.ticket) +
+        "</details>",
       (o) => change(() => Object.assign(l, o)),
       { "Insert stop": () => add(i + 1) },
     );
   } else {
     const v = j.visits[i],
       p = place(i);
-    if (point(p))
-      map.setView(point(p), Math.max(14, map.getZoom()), { animate: false });
+    if (point(p)) focus([point(p)]);
     const actions = {
       "Move pin": () => pick(i),
       "Insert after": () => add(i + 1),
@@ -393,39 +450,63 @@ function openItem(id) {
       if (confirm("Remove this visit and its activity?"))
         reorder(j.visits.filter((x) => x !== v));
     };
+    const r = Journey.schedule(j)[i],
+      next = j.legs[i];
+    const activity = () =>
+      edit(
+        p.name,
+        field("activity", "Activity", v.activity) +
+          pair(
+            field("at", "Start time", v.at, "time"),
+            field("stay", "Minutes here", v.stay, "number"),
+          ),
+        (o) => change(() => Object.assign(v, o)),
+      );
+    const rename = () => findPlace(i, true);
+    delete actions["Move pin"];
     edit(
-      "Stop " + (i + 1),
-      field("name", "Place name · shared by all visits", p.name, "text", true) +
-        field("activity", "Activity for this visit", v.activity) +
-        pair(
-          field("at", "Fixed start", v.at, "time"),
-          field("stay", "Stay (min)", v.stay, "number"),
-        ) +
-        coords(p) +
-        '<p class="hint">Changing the pin updates every visit here. Times use the same local day.</p>',
-      (o) =>
-        change(() => {
-          Object.assign(p, position(o));
-          Object.assign(v, { activity: o.activity, at: o.at, stay: o.stay });
-        }),
-      actions,
+      p.name,
+      '<div class="arrival">' +
+        icon("clock") +
+        (i ? "Arrive " : "Leave ") +
+        clock(r.arrival) +
+        (next ? " <em>·</em> Depart " + clock(r.depart) : "") +
+        '</div><div id="placeActions"></div>',
+      null,
     );
+    function action(symbol, label, detail, fn) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "action";
+      button.innerHTML =
+        "<i>" +
+        icon(symbol) +
+        "</i><span>" +
+        esc(label) +
+        (detail ? '<span class="sub">' + esc(detail) + "</span>" : "") +
+        "</span><b>›</b>";
+      button.onclick = () => {
+        $("editor").close();
+        fn();
+      };
+      $("placeActions").append(button);
+    }
+    if (next)
+      action(
+        next.mode,
+        (next.service || next.mode) + " to " + place(i + 1).name,
+        next.mode + " · " + next.minutes + " min",
+        () => openItem("l" + i),
+      );
+    action(
+      "clock",
+      v.activity || "Add activity",
+      [clock(v.at), v.stay ? v.stay + " min" : ""].filter(Boolean).join(" · "),
+      activity,
+    );
+    action("pin", point(p) ? "Change place" : "Choose location", "", rename);
+    action("more", "Organise stops", "", () => edit(p.name, "", null, actions));
   }
-}
-function coords(p) {
-  return pair(
-    field("lat", "Latitude", p.lat),
-    field("lng", "Longitude", p.lng),
-  );
-}
-function position(o) {
-  if (!o.name || !o.lat !== !o.lng)
-    throw Error("Enter a name and either both coordinates or neither.");
-  return {
-    name: o.name,
-    lat: o.lat ? Number(o.lat) : null,
-    lng: o.lng ? Number(o.lng) : null,
-  };
 }
 function reorder(vs, p) {
   let plan;
@@ -458,81 +539,433 @@ $("status").onclick = () => {
   say("");
 };
 map.on("click", (e) => {
-  const p = {
-    lat: +e.latlng.lat.toFixed(6),
-    lng: +e.latlng.wrap().lng.toFixed(6),
-  };
-  if (placing !== null) {
-    const t = place(placing);
-    change(() => Object.assign(t, p));
-  } else add(j.visits.length, p);
+  if (trip) return;
+  const pin = { lat: e.latlng.lat, lng: e.latlng.wrap().lng };
+  if (typeof placing === "function") {
+    const fn = placing;
+    placing = null;
+    say("");
+    fn(pin);
+  } else if (placing !== null) {
+    const target = place(placing);
+    change(() => Object.assign(target, pin));
+  } else add(j.visits.length, pin);
 });
-function add(index, p = { lat: null, lng: null }) {
-  const options = {};
-  j.places.forEach(
-    (x, k) => (options["Reuse " + (k + 1) + " · " + x.name] = () => insert(k)),
+const cache = new Map();
+async function searchPlaces(q, signal) {
+  const code = q.toUpperCase().replace(/\s/g, ""),
+    postcode = /^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(code);
+  const url = postcode
+    ? "https://api.postcodes.io/postcodes/" + code
+    : "https://photon.komoot.io/api/?" + new URLSearchParams({ q, limit: 6 });
+  if (cache.has(url)) return cache.get(url);
+  const response = await fetch(url, {
+    signal,
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+  });
+  if (response.status === 404) return [];
+  if (!response.ok) throw Error("Search unavailable");
+  const { result, features } = await response.json();
+  const hits = postcode
+    ? [
+        {
+          name: result.postcode,
+          detail: result.admin_district,
+          lat: result.latitude,
+          lng: result.longitude,
+        },
+      ]
+    : features.map(({ geometry, properties: p }) => {
+        const street = [p.housenumber, p.street].filter(Boolean).join(" ");
+        const name = p.housenumber
+          ? street
+          : p.name || street || p.postcode || q;
+        const kind = {
+          tram_stop: "Tram stop",
+          bus_stop: "Bus stop",
+          station: "Station",
+          hospital: "Hospital",
+          platform: "Platform",
+        }[p.osm_value];
+        const detail = [
+          ...new Set(
+            [kind, street, p.district, p.city, p.postcode, p.country].filter(
+              (x) => x && x !== name,
+            ),
+          ),
+        ].join(", ");
+        return {
+          name,
+          detail,
+          lat: geometry.coordinates[1],
+          lng: geometry.coordinates[0],
+        };
+      });
+  const distinct = hits.filter(
+    (p, i) =>
+      hits.findIndex((x) => x.name === p.name && x.detail === p.detail) === i,
   );
-  function insert(k, newPlace) {
-    const vs = j.visits.slice();
-    vs.splice(index, 0, Journey.visit(k));
-    return reorder(vs, newPlace);
-  }
+  cache.set(url, distinct);
+  return distinct;
+}
+function findPlace(index, replacing = false) {
+  const current = replacing ? place(index) : null;
+  const submit = (p, known) => {
+    if (current) {
+      if (
+        j.visits.filter((v) => v.place === j.visits[index].place).length > 1 &&
+        !confirm("Update all visits to " + current.name + "?")
+      )
+        return;
+      if (!change(() => Object.assign(current, p))) return;
+    } else {
+      const vs = j.visits.slice();
+      vs.splice(index, 0, Journey.visit(known ?? j.places.length));
+      if (!reorder(vs, known == null ? p : null)) return;
+    }
+    $("editor").close();
+    selection = "v" + index;
+    render();
+    focus([point(place(index))].filter(Boolean));
+    document
+      .querySelector('[data-id="v' + index + '"]')
+      ?.scrollIntoView({ block: "nearest" });
+  };
   edit(
-    "Add stop",
-    field("name", "New place name", "", "text", true) +
-      coords(p) +
-      '<p class="hint">Tap the map to prefill coordinates or reuse a place below. New connections start as 10-minute walks.</p>',
-    (o) => {
-      try {
-        const ok = insert(j.places.length, position(o));
-        if (ok) fit();
-        return ok;
-      } catch (e) {
-        alert(e.message);
-        return false;
+    current ? "Change place" : "Add stop",
+    '<div class="search"><input id="query" type="search" placeholder="Place, address or postcode" aria-label="Place, address or postcode" maxlength="140" enterkeyhint="search"><button type="submit" id="lookup">Search</button></div><div id="matches" aria-live="polite"></div><div class="credit">Search via Photon / OpenStreetMap and Postcodes.io</div>',
+    null,
+  );
+  const panel = $("matches"),
+    query = $("query");
+  function option(label, detail, fn, symbol = "pin") {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "action";
+    b.innerHTML =
+      "<i>" +
+      icon(symbol) +
+      "</i><span>" +
+      esc(label) +
+      '<span class="sub">' +
+      esc(detail) +
+      "</span></span>";
+    b.onclick = fn;
+    panel.append(b);
+  }
+  const pin = () => {
+    $("editor").close();
+    if (current) pick(index);
+    else {
+      placing = (xy) => add(index, xy);
+      say("Tap the map to drop a pin · tap here to cancel");
+    }
+  };
+  let request;
+  function local() {
+    request?.abort();
+    request = null;
+    panel.replaceChildren();
+    const q = query.value.trim().toLowerCase();
+    if (!q) {
+      option("Choose on map", "", pin);
+      if (navigator.geolocation)
+        option(
+          "Use current location",
+          "",
+          () => {
+            panel.textContent = "Finding your position…";
+            navigator.geolocation.getCurrentPosition(
+              ({ coords }) => {
+                if (
+                  !panel.isConnected ||
+                  !$("editor").open ||
+                  query.value.trim()
+                )
+                  return;
+                panel.replaceChildren();
+                option(
+                  current?.name || "Current location",
+                  "Use this position · ±" + Math.round(coords.accuracy) + " m",
+                  () =>
+                    submit({
+                      name: current?.name || "Current location",
+                      lat: coords.latitude,
+                      lng: coords.longitude,
+                    }),
+                );
+                option("Choose on map", "", pin);
+              },
+              () => {
+                if (!panel.isConnected || query.value.trim()) return;
+                local();
+                panel.prepend(
+                  "Location unavailable. Try search or choose on the map.",
+                );
+              },
+              { enableHighAccuracy: true, timeout: 12000 },
+            );
+          },
+          "go",
+        );
+      if (current)
+        option(
+          "Rename place",
+          "",
+          () => {
+            $("editor").close();
+            edit(
+              "Rename place",
+              field("name", "Name", current.name, "text", true),
+              (o) =>
+                change(() => {
+                  if (!o.name) throw Error("Enter a name");
+                  current.name = o.name;
+                }),
+            );
+          },
+          "edit",
+        );
+    }
+    const seen = new Set();
+    if (!current)
+      for (const { place: k } of j.visits) {
+        const p = j.places[k];
+        if (seen.has(k) || !p.name.toLowerCase().includes(q)) continue;
+        seen.add(k);
+        option(p.name, "Use again", () => submit(p, k), "route");
       }
+  }
+  local();
+  query.oninput = local;
+  $("editor").addEventListener("close", () => request?.abort(), { once: true });
+  $("form").onsubmit = async (e) => {
+    e.preventDefault();
+    const q = query.value.trim();
+    if (!q) return;
+    request?.abort();
+    const controller = (request = new AbortController());
+    panel.textContent = "Searching…";
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+      const hits = await searchPlaces(q, controller.signal);
+      if (controller.signal.aborted) return;
+      panel.replaceChildren();
+      if (!hits.length)
+        panel.textContent = "No places found. Try adding the town.";
+      for (const { name, detail, lat, lng } of hits)
+        option(name, detail, () => submit({ name, lat, lng }));
+    } catch {
+      if (request !== controller || query.value.trim() !== q) return;
+      panel.textContent = "Search unavailable. Try again or use the map.";
+    } finally {
+      clearTimeout(timer);
+    }
+    option("Choose on map", "", pin);
+  };
+}
+function add(index, p) {
+  if (!p) return findPlace(index);
+  edit(
+    "Dropped pin",
+    field("name", "Name this stop", "", "text", true),
+    (o) => {
+      if (!o.name) return false;
+      const vs = j.visits.slice();
+      vs.splice(index, 0, Journey.visit(j.places.length));
+      return reorder(vs, { name: o.name, ...p });
     },
-    options,
   );
 }
-$("add").onclick = () => add(j.visits.length);
+$("add").onclick = () => findPlace(j.visits.length);
+function guide() {
+  const i = trip.index,
+    l = j.legs[i],
+    r = Journey.schedule(j)[i],
+    v = j.visits[i];
+  const target = place(i + 1),
+    here = place(i),
+    arrived = trip.near,
+    finished = arrived && !j.legs[i + 1];
+  const service = [l.service, l.mode].filter(Boolean).join(" · ");
+  const current = arrived ? j.visits[i + 1] : v;
+  const next = arrived ? j.legs[i + 1] : l;
+  let title = arrived
+    ? "Near " + target.name
+    : (l.mode === "Walk" ? "Walk to " : "Next stop · ") + target.name;
+  let line = arrived
+    ? [
+        current.activity,
+        clock(current.at),
+        next
+          ? "Next · " + (next.service || next.mode) + " to " + place(i + 2).name
+          : "Last stop",
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : service + "  ·  " + clock(r.depart) + " → " + clock(r.end);
+  const note = trip.paused
+    ? "Location paused"
+    : trip.error ||
+      (!point(target)
+        ? "Missing destination pin. End and set it to track this leg."
+        : trip.message || "Waiting for GPS…");
+  $("guide").innerHTML =
+    "<small>" +
+    (trip.paused
+      ? "PAUSED"
+      : finished
+        ? "FINAL STOP"
+        : "LEG " + (i + 1) + " OF " + j.legs.length) +
+    "</small><h2>" +
+    esc(title) +
+    "</h2><div>" +
+    esc(line) +
+    '</div><div class="signal">' +
+    esc(note) +
+    "</div>";
+  const sel = arrived ? "v" + (i + 1) : "l" + i;
+  if (selection !== sel) {
+    selection = sel;
+    render();
+    document
+      .querySelector('[data-id="' + sel + '"]')
+      ?.scrollIntoView({ block: "center" });
+    focus([point(here), point(target)].filter(Boolean));
+  }
+}
+function observe(c) {
+  if (!trip || trip.paused) return;
+  trip.error = "";
+  const target = point(place(trip.index + 1));
+  if (!target) return guide();
+  const dist = map.distance([c.latitude, c.longitude], target);
+  const accuracy = Math.ceil(c.accuracy);
+  trip.message =
+    (dist > 1000 ? (dist / 1000).toFixed(1) + " km" : Math.round(dist) + " m") +
+    " to pin · ±" +
+    accuracy +
+    " m";
+  if (accuracy > 55) {
+    trip.count = 0;
+    trip.message = "Low GPS accuracy · waiting for a clearer position";
+  } else {
+    const now = Date.now();
+    if (now - trip.lastFix > 90000) trip.count = 0;
+    trip.lastFix = now;
+    const hit = trip.near ? dist > 140 + accuracy : dist < 85;
+    trip.count = hit ? trip.count + 1 : 0;
+    if (trip.count >= 2) {
+      trip.count = 0;
+      if (!trip.near) trip.near = true;
+      else if (trip.index < j.legs.length - 1) {
+        trip.index++;
+        trip.near = false;
+        trip.message = "Left the previous stop · check your service";
+      }
+    }
+  }
+  guide();
+}
 function stopGPS() {
   if (watch !== null) navigator.geolocation.clearWatch(watch);
   watch = null;
   me?.remove();
   me = null;
-  $("gps").textContent = "Locate me";
+  $("gps").textContent = trip ? "Recenter" : "Locate me";
   say("");
 }
-$("gps").onclick = () => {
-  if (watch !== null) return stopGPS();
+function problem(message) {
+  stopGPS();
+  if (trip) {
+    trip.error = message;
+    guide();
+    $("pause").textContent = "Retry GPS";
+  } else say(message);
+}
+function locate() {
   if (!navigator.geolocation)
-    return say("Location unavailable. Use HTTPS and allow location access.");
-  $("gps").textContent = "Stop location";
-  say("Waiting for location…");
-  watch = navigator.geolocation.watchPosition(
+    return problem("GPS unavailable. Open over HTTPS and allow location.");
+  $("gps").textContent = trip ? "Recenter" : "Stop location";
+  if (!trip) say("Waiting for location…");
+  const handle = navigator.geolocation.watchPosition(
     ({ coords: c }) => {
+      if (watch !== handle) return;
       const xy = [c.latitude, c.longitude];
       if (!me) {
         me = L.circleMarker(xy, {
           radius: 8,
           color: "white",
           weight: 3,
-          fillColor: "#286ce0",
+          fillColor: "#336df4",
           fillOpacity: 1,
         }).addTo(map);
-        map.panTo(xy);
+        if (!trip) focus([xy]);
       } else me.setLatLng(xy);
-      say(
-        "Position accuracy ±" + Math.round(c.accuracy) + " m · location only",
-      );
+      if (trip) {
+        observe(c);
+        if (!map.getBounds().contains(xy))
+          focus([xy, point(place(trip.index + 1))].filter(Boolean));
+      } else say("Position accuracy ±" + Math.round(c.accuracy) + " m");
     },
-    () => {
-      stopGPS();
-      say("Could not locate you. Check permission and HTTPS.");
+    (e) => {
+      if (watch !== handle) return;
+      if (e.code === 1)
+        return problem("Location blocked. Allow GPS to track this journey.");
+      if (trip) {
+        trip.message = "GPS interrupted · waiting for location…";
+        guide();
+      } else say("Waiting for GPS…");
     },
-    { enableHighAccuracy: true, timeout: 20000 },
+    { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
   );
+  watch = handle;
+}
+$("gps").onclick = () => {
+  if (trip) {
+    if (me) focus([me.getLatLng()]);
+    return;
+  }
+  if (watch !== null) stopGPS();
+  else locate();
+};
+function travelUI(on) {
+  document.body.classList.toggle("travel", on);
+  for (const id of ["pause", "end"]) $(id).hidden = !on;
+  for (const id of ["add", "go"]) $(id).hidden = on;
+  $("pause").textContent = "Pause";
+  $("gps").hidden = false;
+  if (on) $("gps").textContent = "Recenter";
+  selection = "";
+  placing = null;
+  stopGPS();
+}
+$("go").onclick = () => {
+  if (!j.legs.length) return;
+  trip = { index: 0, count: 0, near: false };
+  travelUI(true);
+  guide();
+  locate();
+};
+$("pause").onclick = () => {
+  if (!trip) return;
+  const resume = trip.paused || trip.error;
+  trip.paused = !resume;
+  trip.error = "";
+  trip.message = "";
+  trip.count = 0;
+  stopGPS();
+  $("pause").textContent = resume ? "Pause" : "Resume";
+  guide();
+  if (resume) locate();
+};
+$("end").onclick = () => {
+  trip = null;
+  travelUI(false);
+  $("guide").innerHTML = "";
+  render();
+  fit();
 };
 window.addEventListener("pagehide", stopGPS);
 if (embedded) {
@@ -563,7 +996,7 @@ if (embedded) {
     const old = JSON.parse(localStorage.getItem(key));
     if (Journey.valid(old)) j = old;
   } catch {}
-  $("save").textContent = "Save locally";
+  $("save").textContent = "Save";
   $("save").onclick = () => {
     try {
       localStorage.setItem(key, JSON.stringify(j));

@@ -9,7 +9,7 @@ function journeySummary(plan) {
     .slice(0, 5)
     .map((v) => plan.places[v.place].name)
     .join(" → ");
-  return `<button type="button" class="journey-open" style="display:block;text-align:left;width:100%;padding:14px;border:0;border-radius:12px;color:#24574b;background:#e8f3ec;cursor:pointer;white-space:normal;overflow-wrap:anywhere;font:14px/1.5 system-ui">
+  return `<button type="button" class="journey-open" style="display:block;text-align:left;width:100%;padding:14px;border:0;border-radius:12px;color:#5035c2;background:#f2efff;cursor:pointer;white-space:normal;overflow-wrap:anywhere;font:14px/1.5 system-ui">
     <strong>Open planner ↗</strong> · ${plan.visits.length} stops · ${fixed} fixed departures
     ${issues ? '<b style="color:#ab452b"> · ' + issues + " conflicts</b>" : ""}
     <br>${escapeHTML(path)}${plan.visits.length > 5 ? " …" : ""}</button>`;
