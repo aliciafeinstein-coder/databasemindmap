@@ -12452,6 +12452,8 @@ function copyDrawerItemBetweenScopes(itemId, fromScope, toScope, opts = {}) {
 // =========================================================================
 
 const SLASH_COMMANDS = [
+  { id:'journey', slash:'journey', label:'Journey', desc:'Insert a journey planner', group:'Media',
+    icon:'table', aliases:['travel','trip','route'], contexts:['page'], action:{type:'journey'} },
   // --- Media ---
   {
     id: 'audio',
@@ -12883,6 +12885,10 @@ function executeSlashCommandOnPageNode(refNodeId, cmdId, opts = {}) {
   const cmd = SLASH_COMMANDS.find(c => c.id === cmdId);
   if (!ref || !cmd || !cmd.action) return null;
   const act = cmd.action;
+  if (act.type === 'journey') {
+    openJourneyPage(null, ref, opts);
+    return ref;
+  }
   const remainingText = typeof opts.remainingText === 'string' ? opts.remainingText.trim() : '';
   const remainingHtml = typeof opts.remainingHtml === 'string' ? opts.remainingHtml.trim() : '';
   const hasRich = remainingText && /<(b|strong|i|em|u|s|strike|mark|span)\b/i.test(remainingHtml);

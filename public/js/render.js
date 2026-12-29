@@ -3864,6 +3864,7 @@ function cardMarkup(n, pos, selSet) {
         ${widgets.outerHTML}
         <div class="node-body">
           ${orderedBlocksHTML}
+          ${n.journey && typeof journeySummary === 'function' ? journeySummary(n.journey) : ''}
           ${underPreviewHTML}
         </div>
         ${foldHTML}

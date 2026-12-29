@@ -865,10 +865,10 @@
       <button id="btn-pop-open-home" type="button" class="maps-pop-home-link">Open Home →</button>
     </div>
     <div class="maps-list" id="maps-list"></div>
-    <div class="maps-pop-footer">
+    <div class="maps-pop-footer" style="flex-wrap:wrap">
       <button id="btn-pop-freeform" type="button" class="tb-btn primary maps-pop-create-btn">+ Freeform</button>
       <button id="btn-pop-page" type="button" class="tb-btn maps-pop-create-btn">+ Page</button>
-      <button id="btn-pop-blank" type="button" class="tb-btn maps-pop-create-btn">+ Mind Map</button>
+      <button id="btn-pop-blank" type="button" class="tb-btn maps-pop-create-btn">+ Mind Map</button><button id="btn-pop-journey" type="button" class="tb-btn maps-pop-create-btn">+ Journey Page</button>
     </div>
   </div>
 
@@ -2421,7 +2421,7 @@
                 <h2 class="home-create-title">Scrollable Page</h2>
                 <p class="home-create-desc">Single vertical container for arranging cards into editorial sections with dynamic reading scroll.</p>
                 <div class="home-create-actions">
-                  <button id="btn-home-blank-page" type="button" class="home-pill-btn primary">+ Blank Page</button>
+                  <button id="btn-home-blank-page" type="button" class="home-pill-btn primary">+ Blank Page</button><button id="btn-home-journey" type="button" class="home-pill-btn">+ Journey Page</button>
                   <button id="btn-home-starter-page" type="button" class="home-pill-btn">Starter Page</button>
                 </div>
               </div>
@@ -2666,6 +2666,8 @@
   <script defer src="js/datablocks-ui.js"></script>
   <script defer src="js/component-creator.js"></script>
   <script defer src="js/color-studio.js"></script>
+  <script defer src="journey/engine.js"></script>
+  <script defer src="journey/page.js"></script>
   <script defer src="js/interactions.js"></script>
 </body>
 </html>
