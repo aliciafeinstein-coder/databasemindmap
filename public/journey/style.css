@@ -686,3 +686,11 @@ summary {
 #matches button {
   color: var(--ink);
 }
+.mode-pin,.place-marker .pin{width:30px;height:30px;padding:0;display:grid;place-items:center;border-radius:50%;background:var(--mode,#25243c);border:2px solid white;color:white;box-shadow:0 2px 6px #29294740}
+.place-marker .selectedPin{background:#6448e8}
+.mode-pin{border-radius:10px}
+.number svg{width:16px;height:16px}
+.computed{padding:12px;background:#f2efff;color:#5641bb;font-weight:550;border-radius:12px;margin-top:12px}
+.leaflet-control-attribution{font-size:9px}
+#legend{pointer-events:none}
+@media(max-width:760px){section{height:43%}#legend{bottom:34px;left:6px}#map .leaflet-control-attribution{font-size:8px}}

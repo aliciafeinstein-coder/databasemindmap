@@ -2,7 +2,7 @@
 const Journey = (() => {
   const leg = (
     mode = "Walk",
-    minutes = 10,
+    minutes = 0,
     service = "",
     fixed = null,
     buffer = 0,
@@ -27,11 +27,11 @@ const Journey = (() => {
       legs: [
         leg("Walk", 10),
         leg("Tram", 50, "NET"),
-        leg("Coach", 50, "FlixBus", 745, 15),
+        { ...leg("Coach", 50, "FlixBus", 745, 15), bookedEnd: 795 },
         leg("Tram", 25, "Yellow", null, 10),
         leg("Bus", 30, "120 + walk", null, 5),
         leg("Taxi", 30, "Uber"),
-        leg("Coach", 50, "FlixBus", 985, 15),
+        { ...leg("Coach", 50, "FlixBus", 985, 15), bookedEnd: 1035 },
         leg("Tram", 45, "NET", null, 10),
         leg("Walk", 10),
       ],
@@ -39,7 +39,8 @@ const Journey = (() => {
   }
   function schedule(j) {
     let arrival = j.start,
-      broken = false;
+      broken = false,
+      unknown = false;
     return j.visits.map((v, i) => {
       const l = j.legs[i],
         late = v.at == null ? 0 : Math.max(0, arrival - v.at);
@@ -48,7 +49,20 @@ const Journey = (() => {
       const gap = depart - ready,
         margin = gap - (l?.buffer || 0);
       const end = l ? depart + l.minutes + l.delay : ready;
-      const row = { arrival, ready, depart, gap, margin, end, late, broken };
+      const row = {
+        arrival,
+        ready,
+        depart,
+        gap,
+        margin,
+        end,
+        late,
+        broken,
+        unknown,
+      };
+      unknown = Boolean(
+        l && (!l.minutes || (unknown && v.at == null && l.fixed == null)),
+      );
       broken ||= late > 0 || gap < 0;
       arrival = end;
       return row;
@@ -128,7 +142,8 @@ const Journey = (() => {
           str(l.mode) &&
           str(l.service) &&
           str(l.ticket) &&
-          n(l.minutes) &&
+          n(l.minutes, 1000000) &&
+          (l.bookedEnd == null || n(l.bookedEnd)) &&
           n(l.buffer) &&
           n(l.delay) &&
           (l.fixed === null || n(l.fixed)),

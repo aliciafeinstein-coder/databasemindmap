@@ -18,6 +18,16 @@ document.addEventListener("click", (e) => {
 });
 function icon(name) {
   const paths = {
+    home: "M3 10 12 3 21 10v11h-6v-7H9v7H3Z",
+    hospital: "M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z",
+    transfer: "M3 7h17l-4-4 M21 17H4l4 4 M20 7l-4 4 M4 17l4-4",
+    Coach:
+      "M2 16V6q0-2 2-2h13q3 0 4 6l1 6h-3M6 16h8M2 11h19M8 5v6m6-6v6 M9 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M20 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0",
+    Tube: "M4 10a8.3 8.3 0 0 1 16 0M4 14a8.3 8.3 0 0 0 16 0M1 10h22v4H1z",
+    Train:
+      "M5 14V6q0-4 7-4t7 4v8q0 3-3 3H8q-3 0-3-3M5 10h14M12 3v7M8 14h.1m7.9 0h.1M9 17l-4 5m10-5 4 5M7 20h10",
+    Cycle:
+      "M9 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0M23 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0M5 16l4-8h7l-5 8-3-11H6m13 11-4-12h3",
     Walk: "M14 4a1.5 1.5 0 1 0 0 .01 M6 13l2-4 4-2 3 5 4 1 M12 8l-2 6 4 3 1 5 M10 14l-1 4-4 3",
     Tram: "M6 7q6-2 12 0v10H6z M6 12h12 M9 17l-3 4m9-4 3 4M9 3h6m-3 0v3M9 15h.1m6 0h.1",
     Bus: "M5 17V6q0-3 7-3t7 3v11H5z M5 12h14M7 18v2m10-2v2M8 15h1m6 0h1M5 6h14",
@@ -50,6 +60,7 @@ const colors = {
   Train: "#286492",
   Cycle: "#467029",
   Car: "#425272",
+  Tube: "#c52f57",
 };
 const embedded = parent !== window,
   key = "dimensionelle.journey.v1";
@@ -60,28 +71,20 @@ let j = Journey.sample(),
   dirty = false,
   watch = null,
   me = null;
-const map = L.map("map", { zoomControl: false, worldCopyJump: true }).setView(
-  [53.18, -1.34],
-  9,
-);
+const map = L.map("map", {
+  zoomControl: false,
+  worldCopyJump: true,
+  zoomSnap: 0.25,
+}).setView([53.18, -1.34], 9);
 L.control.zoom({ position: "bottomright" }).addTo(map);
-let loaded = false;
+installAtlas(map).catch(() => {
+  $("legend").textContent = "Local map unavailable · online tiles only";
+});
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
   attribution:
-    '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
-})
-  .on("tileload", () => {
-    loaded = true;
-    $("legend").textContent =
-      "Straight connections · approximate pins · manual timings";
-  })
-  .on("tileerror", () => {
-    if (!loaded)
-      $("legend").textContent =
-        "Basemap unavailable · straight connections only";
-  })
-  .addTo(map);
+    '<a href="https://www.openstreetmap.org/fixthemap">Fix the map</a> · OSRM',
+}).addTo(map);
 const layer = L.layerGroup().addTo(map);
 const place = (i) => j.places[j.visits[i].place],
   point = (p) => (p.lat == null ? null : [p.lat, p.lng]);
@@ -100,64 +103,331 @@ const fit = () =>
 $("fit").onclick = fit;
 new ResizeObserver(() => {
   map.invalidateSize();
-  if (!me && !selection) fit();
+  const i = Number(selection.slice(1));
+  if (selection.startsWith("l") && j.legs[i]) {
+    focus([...endpoints(i), me?.getLatLng()].filter(Boolean));
+  } else if (selection.startsWith("v") && j.visits[i] && point(place(i))) {
+    focus([point(place(i))]);
+  } else if (!me) fit();
 }).observe($("map"));
+const roadModes = { Walk: "foot", Cycle: "bike", Car: "car", Taxi: "car" };
+const speeds = {
+  Walk: 4.8,
+  Cycle: 15,
+  Car: 35,
+  Taxi: 30,
+  Train: 67,
+  Bus: 16,
+  Tram: 20,
+  Coach: 54,
+  Tube: 32,
+};
+const roadCache = new Map(),
+  pending = new Set();
+let queue = Promise.resolve();
+function endpoints(i) {
+  return [point(place(i)), point(place(i + 1))];
+}
+function routeKey(mode, pts) {
+  return (
+    mode +
+    "|" +
+    pts.map((p) => (p ? p.map((n) => n.toFixed(6)).join(",") : "?")).join("|")
+  );
+}
+function requestRoad(key, mode, pts) {
+  if (pending.has(key) || roadCache.has(key)) return;
+  pending.add(key);
+  queue = queue.then(async () => {
+    if (!j.legs.some((l, i) => routeKey(l.mode, endpoints(i)) === key)) {
+      pending.delete(key);
+      return;
+    }
+    const coords = pts
+      .map(([a, b]) => b.toFixed(6) + "," + a.toFixed(6))
+      .join(";");
+    const abort = new AbortController(),
+      timer = setTimeout(() => abort.abort(), 11000);
+    try {
+      const url =
+        "https://routing.openstreetmap.de/routed-" +
+        roadModes[mode] +
+        "/route/v1/driving/" +
+        coords +
+        "?overview=simplified&geometries=geojson";
+      const response = await fetch(url, {
+        signal: abort.signal,
+        credentials: "omit",
+      });
+      if (!response.ok) throw Error();
+      const data = await response.json(),
+        r = data.routes?.[0];
+      if (
+        !r?.geometry?.coordinates?.length ||
+        !Number.isFinite(r.duration) ||
+        r.duration <= 0 ||
+        data.waypoints?.some((w) => w.distance > 400)
+      )
+        throw Error();
+      const line = r.geometry.coordinates.map(([x, y]) => [y, x]);
+      roadCache.set(key, {
+        minutes: Math.max(1, Math.ceil(r.duration / 60)),
+        km: r.distance / 1000,
+        line,
+      });
+    } catch {
+      roadCache.set(key, null);
+    } finally {
+      clearTimeout(timer);
+      pending.delete(key);
+    }
+    if (j.legs.some((l, i) => routeKey(l.mode, endpoints(i)) === key)) {
+      render();
+      if (trip) guide();
+      const input = $("form").elements.mode;
+      if (input && $("duration") && selection.startsWith("l")) {
+        const k = +selection.slice(1);
+        if (j.legs[k]?.mode === input.value)
+          $("duration").textContent = description(calculations[k]);
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+  });
+}
+function calculate(l, i, refresh = true) {
+  const pts = endpoints(i),
+    key = routeKey(l.mode, pts);
+  if (
+    l.service === "FlixBus" &&
+    l.mode === "Coach" &&
+    l.minutes === 50 &&
+    [745, 985].includes(l.fixed) &&
+    l.bookedEnd == null
+  )
+    l.bookedEnd = l.fixed + 50;
+  if (l.bookedEnd != null && l.fixed != null && l.bookedEnd > l.fixed)
+    return { minutes: l.bookedEnd - l.fixed, source: "Booked" };
+  if (pts.some((x) => !x)) return { minutes: 0, source: "Choose location" };
+  const direct = map.distance(...pts) / 1000;
+  const route = roadCache.get(key);
+  if (route) return { ...route, source: "Routed" };
+  if (l.routedKey === key && l.minutes > 0 && !roadCache.has(key)) {
+    if (refresh && roadModes[l.mode]) requestRoad(key, l.mode, pts);
+    return { minutes: l.minutes, source: "Last route" };
+  }
+  if (refresh && roadModes[l.mode] && direct > 0.02)
+    requestRoad(key, l.mode, pts);
+  const minutes = Math.max(
+    1,
+    Math.ceil((direct * 1.25 * 60) / (speeds[l.mode] || 25)),
+  );
+  return { minutes, source: "Estimate" };
+}
+function description(calc) {
+  if (!calc.minutes) return "Choose location";
+  return (
+    (calc.source === "Estimate" ? "≈ " : "") +
+    calc.minutes +
+    " min · " +
+    (calc.km ? calc.km.toFixed(1) + " km · Routed" : calc.source)
+  );
+}
+let calculations = [];
+function recalculate() {
+  calculations = j.legs.map((l, i) => {
+    const calc = calculate(l, i);
+    l.minutes = calc.minutes;
+    if (calc.source === "Routed") l.routedKey = routeKey(l.mode, endpoints(i));
+    else if (calc.source !== "Last route") delete l.routedKey;
+    return calc;
+  });
+}
+function symbol(i) {
+  const p = place(i),
+    name = p.name.toLowerCase();
+  if (/home|house/.test(name)) return "home";
+  if (/hospital|clinic|medical/.test(name)) return "hospital";
+  if (/interchange|station|park and ride|phoenix park/.test(name))
+    return "transfer";
+  if (j.visits[i].activity) return "clock";
+  if (/compton acres/.test(name)) return "Tram";
+  return "pin";
+}
+const dashes = {
+  Walk: "1 8",
+  Tram: "12 4",
+  Coach: null,
+  Bus: "8 5",
+  Train: "15 3 3 3",
+  Tube: "14 4",
+  Car: null,
+  Taxi: "8 4",
+  Cycle: "3 6",
+};
 function draw() {
   layer.clearLayers();
-  const groups = new Map();
+  const groups = new Map(),
+    pairs = new Map();
   j.visits.forEach((v, i) => {
-    const a = point(place(i));
-    if (!a) return;
-    const ids = groups.get(v.place) || [];
-    ids.push(i);
-    groups.set(v.place, ids);
+    if (!point(place(i))) return;
+    if (!groups.has(v.place)) groups.set(v.place, []);
+    groups.get(v.place).push(i);
   });
-  // One hit area per geographical pair, with a chooser for there-and-back legs.
-  const pairs = new Map();
   j.legs.forEach((l, i) => {
-    const a = point(place(i)),
-      b = point(place(i + 1));
-    if (!a || !b) return;
-    const k = [a.join(), b.join()].sort().join("|");
-    const ids = pairs.get(k) || [];
-    ids.push(i);
-    pairs.set(k, ids);
+    const pts = endpoints(i);
+    if (pts.some((x) => !x)) return;
+    const k = pts
+      .map((x) => x.join())
+      .sort()
+      .join("|");
+    if (!pairs.has(k)) pairs.set(k, []);
+    pairs.get(k).push(i);
   });
-  for (const ids of pairs.values()) {
-    const i = ids.find((k) => selection === "l" + k) ?? ids[0],
-      l = j.legs[i];
-    const pts = [point(place(i)), point(place(i + 1))];
-    L.polyline(pts, {
-      opacity: trip && selection !== "l" + i ? 0.32 : 1,
-      weight: selection === "l" + i ? 7 : 4,
-      color: colors[l.mode] || "#326556",
-      dashArray: l.mode === "Walk" ? "4 9" : null,
-    }).addTo(layer);
-    L.polyline(pts, { weight: 20, opacity: 0, bubblingMouseEvents: false })
-      .addTo(layer)
-      .on("click", () => choose(ids, "l"));
+  const screen = (p) => map.latLngToContainerPoint(p),
+    geo = (p) => map.containerPointToLatLng(p);
+  const occupied = [],
+    size = map.getSize();
+  function reserve(p, r, preferred = 0) {
+    const onScreen = p.x >= 0 && p.x <= size.x && p.y >= 0 && p.y <= size.y;
+    if (!onScreen) return p;
+    for (const d of [0, 32, 46, 61, 80, 102, 130]) {
+      for (let a = 0; a < 16; a++) {
+        const angle = preferred + (a * Math.PI) / 8;
+        const q = p.add([Math.cos(angle) * d, Math.sin(angle) * d]);
+        if (
+          q.x < r + 3 ||
+          q.x > size.x - r - 3 ||
+          q.y < r + 5 ||
+          q.y > size.y - r - (innerWidth <= 760 ? 33 : 15)
+        )
+          continue;
+        if (occupied.every((o) => q.distanceTo(o.p) > r + o.r + 3)) {
+          occupied.push({ p: q, r });
+          return q;
+        }
+      }
+    }
+    return p;
   }
-  for (const ids of groups.values()) {
-    const p = place(ids[0]),
-      active = ids.some((i) => selection === "v" + i);
-    L.marker(point(p), {
-      title: p.name,
-      icon: L.divIcon({
-        className: "",
-        iconSize: [28, 28],
-        html:
-          '<div class="pin ' +
-          (active ? "selectedPin" : "") +
-          '">' +
-          ids.map((i) => i + 1).join("·") +
-          "</div>",
-      }),
+  function badge(p, q, html, title, fn, kind) {
+    if (p.distanceTo(q) > 2) {
+      L.polyline([geo(p), geo(q)], {
+        color: "#514e6a",
+        weight: 1.4,
+        opacity: 0.67,
+        interactive: false,
+      }).addTo(layer);
+      L.circleMarker(geo(p), {
+        radius: 3,
+        weight: 1,
+        color: "white",
+        fillOpacity: 1,
+        fillColor: "#393455",
+        interactive: false,
+      }).addTo(layer);
+    }
+    L.marker(geo(q), {
+      title,
+      alt: title,
+      icon: L.divIcon({ className: kind, iconSize: [30, 30], html }),
     })
       .addTo(layer)
-      .on("click", () => choose(ids, "v"));
+      .on("click", fn);
+  }
+  for (const ids of groups.values()) {
+    const i = ids[0],
+      p = place(i),
+      pos = screen(point(p)),
+      q = reserve(pos, 16, i % 2 ? Math.PI : 0);
+    const active = ids.some((k) => selection === "v" + k);
+    badge(
+      pos,
+      q,
+      '<div class="pin ' +
+        (active ? "selectedPin" : "") +
+        '">' +
+        icon(symbol(i)) +
+        "</div>",
+      p.name,
+      () => choose(ids, "v"),
+      "place-marker",
+    );
+  }
+  const badges = [];
+  for (const ids of pairs.values()) {
+    const unique = ids.filter(
+      (i, k) =>
+        ids.findIndex((n) => j.legs[n].mode === j.legs[i].mode) === k ||
+        calculations[i]?.line,
+    );
+    for (const [index, i] of unique.entries()) {
+      const l = j.legs[i],
+        color = colors[l.mode] || "#6754ef",
+        route = calculations[i]?.line;
+      const linked = route ? [i] : ids.filter((k) => j.legs[k].mode === l.mode);
+      const active = linked.some((k) => selection === "l" + k);
+      let pts = route || endpoints(i);
+      const a = screen(pts[0]),
+        b = screen(pts.at(-1)),
+        dist = a.distanceTo(b);
+      if (unique.length > 1 && dist > 1 && !route) {
+        const offset =
+          (index - (unique.length - 1) / 2) *
+          15 *
+          (a.y > b.y || (a.y === b.y && a.x > b.x) ? -1 : 1);
+        const delta = L.point(
+          ((b.y - a.y) / dist) * offset,
+          ((a.x - b.x) / dist) * offset,
+        );
+        pts = [
+          geo(a),
+          geo(a.multiplyBy(0.75).add(b.multiplyBy(0.25)).add(delta)),
+          geo(b.multiplyBy(0.75).add(a.multiplyBy(0.25)).add(delta)),
+          geo(b),
+        ];
+      }
+      const width = active ? 6 : 4;
+      L.polyline(pts, {
+        weight: width + 3,
+        color: "white",
+        opacity: 0.9,
+        interactive: false,
+      }).addTo(layer);
+      const line = L.polyline(pts, {
+        weight: width,
+        color,
+        opacity: trip && !active ? 0.45 : 1,
+        dashArray: dashes[l.mode],
+        interactive: false,
+      }).addTo(layer);
+      L.polyline(pts, { weight: 15, opacity: 0, bubblingMouseEvents: false })
+        .addTo(layer)
+        .on("click", () => choose(linked, "l"));
+      badges.push({ p: screen(line.getCenter()), l, color, linked, i, dist });
+    }
+  }
+  for (const { p, l, color, linked, i, dist } of badges.sort(
+    (a, b) => b.dist - a.dist,
+  )) {
+    if (dist < 58 && selection !== "l" + i) continue;
+    const q = reserve(p, 16, i % 2 ? 0 : Math.PI);
+    badge(
+      p,
+      q,
+      '<div class="mode-pin" style="--mode:' +
+        color +
+        '">' +
+        icon(l.mode) +
+        "</div>",
+      l.mode + " · " + place(i).name + " → " + place(i + 1).name,
+      () => choose(linked, "l"),
+      "mode-marker",
+    );
   }
 }
+map.on("zoomend moveend", draw);
 function render() {
+  recalculate();
   $("go").disabled = !j.legs.length;
   $("title").value = j.name;
   $("undo").disabled = !past.length;
@@ -172,17 +442,23 @@ function render() {
     (issues
       ? " · " + issues + " conflicts"
       : rows.length
-        ? " · Ends " + clock(rows.at(-1).ready)
+        ? rows.at(-1).unknown
+          ? " · Location needed"
+          : " · Ends " + clock(rows.at(-1).ready)
         : "") +
     "</span></div>";
-  const latest = Journey.latestStart(j);
+  const latest = calculations.some((x) => !x.minutes)
+    ? null
+    : Journey.latestStart(j);
   $("start").onclick = () =>
     edit(
       "Start time",
       field("start", "Leave at", j.start, "time", true) +
         '<p class="hint">' +
         (latest == null
-          ? "No feasible same-day suggestion. Check fixed times and durations."
+          ? calculations.some((x) => !x.minutes)
+            ? "Choose the missing locations to calculate the latest departure."
+            : "No feasible same-day suggestion. Check fixed times and transfers."
           : "Latest start with your current durations, fixed times and transfer buffers: " +
             clock(latest)) +
         "</p>",
@@ -212,25 +488,27 @@ function render() {
           '" data-id="v' +
           i +
           '"><b class="number">' +
-          (i + 1) +
+          icon(symbol(i)) +
           "</b><span>" +
           esc(p.name) +
           '<span class="sub">' +
           esc(sub) +
           "</span></span><time>" +
-          clock(r.arrival) +
+          (r.unknown ? "—" : clock(r.arrival)) +
           "</time></button>";
         if (!l) return s;
         const detail = [
-          l.minutes + " min",
+          description(calculations[i]),
           l.delay ? "+" + l.delay + " delay" : "",
-          l.fixed != null ? "Fixed" : "",
+          l.fixed != null && !l.bookedEnd ? "Fixed" : "",
           l.fixed != null
-            ? r.gap < 0
-              ? "Missed by " + -r.gap + " min"
-              : r.gap +
-                " min transfer · " +
-                (r.margin < 0 ? -r.margin + " short" : r.margin + " spare")
+            ? r.unknown
+              ? ""
+              : r.gap < 0
+                ? "Missed by " + -r.gap + " min"
+                : r.gap +
+                  " min transfer · " +
+                  (r.margin < 0 ? -r.margin + " short" : r.margin + " spare")
             : l.buffer
               ? l.buffer + " min buffer"
               : "",
@@ -374,11 +652,17 @@ function choose(ids, k) {
   const opts = {};
   for (const i of ids)
     opts[
-      i +
-        1 +
-        " · " +
-        place(i).name +
-        (k === "l" ? " → " + place(i + 1).name : "")
+      k === "l"
+        ? clock(Journey.schedule(j)[i].depart) +
+          " · " +
+          place(i).name +
+          " → " +
+          place(i + 1).name
+        : (Journey.schedule(j)[i].unknown
+            ? ""
+            : clock(Journey.schedule(j)[i].arrival) + " · ") +
+          place(i).name +
+          (j.legs[i] ? " → " + place(i + 1).name : " · Finish")
     ] = () => openItem(k + i);
   edit(k === "l" ? "Choose direction" : "Choose visit", "", null, opts);
 }
@@ -415,21 +699,49 @@ function openItem(id) {
           )
           .join("") +
         "</select></label>" +
-        field("service", "Operator, line or service", l.service) +
-        pair(
-          field("minutes", "Duration (min)", l.minutes, "number"),
-          field("delay", "Extra delay (min)", l.delay, "number"),
-        ) +
+        '<label id="serviceField">Operator, line or service<input maxlength="160" name="service" value="' +
+        esc(l.service) +
+        '"></label>' +
+        '<div id="duration" class="computed">' +
+        description(calculations[i]) +
+        "</div>" +
         pair(
           field("fixed", "Fixed departure", l.fixed, "time"),
           field("buffer", "Min. transfer (min)", l.buffer, "number"),
         ) +
-        "<details><summary>Booking note</summary>" +
+        "<details><summary>Timing and booking</summary>" +
+        field("delay", "Extra delay (min)", l.delay, "number") +
         field("ticket", "Saved locally", l.ticket) +
         "</details>",
-      (o) => change(() => Object.assign(l, o)),
+      (o) =>
+        change(() => {
+          if (
+            (o.mode !== l.mode || o.fixed !== l.fixed) &&
+            l.bookedEnd != null
+          ) {
+            if (
+              !confirm(
+                "Replace the booked connection and recalculate its duration?",
+              )
+            )
+              throw Error("Booking kept.");
+            delete l.bookedEnd;
+          }
+          Object.assign(l, o);
+        }),
       { "Insert stop": () => add(i + 1) },
     );
+    const mode = $("form").elements.mode;
+    $("serviceField").hidden = ["Walk", "Cycle", "Car"].includes(mode.value);
+    mode.onchange = () => {
+      $("serviceField").hidden = ["Walk", "Cycle", "Car"].includes(mode.value);
+      $("form").elements.service.value = mode.value === l.mode ? l.service : "";
+      $("duration").textContent = description(
+        mode.value === l.mode
+          ? calculations[i]
+          : calculate({ mode: mode.value }, i, false),
+      );
+    };
   } else {
     const v = j.visits[i],
       p = place(i);
@@ -469,8 +781,10 @@ function openItem(id) {
       '<div class="arrival">' +
         icon("clock") +
         (i ? "Arrive " : "Leave ") +
-        clock(r.arrival) +
-        (next ? " <em>·</em> Depart " + clock(r.depart) : "") +
+        (r.unknown ? "—" : clock(r.arrival)) +
+        (next && (!r.unknown || next.fixed != null)
+          ? " <em>·</em> Depart " + clock(r.depart)
+          : "") +
         '</div><div id="placeActions"></div>',
       null,
     );
@@ -495,7 +809,7 @@ function openItem(id) {
       action(
         next.mode,
         (next.service || next.mode) + " to " + place(i + 1).name,
-        next.mode + " · " + next.minutes + " min",
+        next.mode + " · " + description(calculations[i]),
         () => openItem("l" + i),
       );
     action(
@@ -519,7 +833,7 @@ function reorder(vs, p) {
   if (
     plan.removed.length &&
     !confirm(
-      "Rebuild changed connections as 10-minute walks? Review the new legs afterwards.",
+      "Recalculate changed connections as walks? You can change the transport afterwards.",
     )
   )
     return false;
@@ -804,7 +1118,10 @@ function guide() {
       ]
         .filter(Boolean)
         .join(" · ")
-    : service + "  ·  " + clock(r.depart) + " → " + clock(r.end);
+    : service +
+      (r.unknown || !l.minutes
+        ? ""
+        : "  ·  " + clock(r.depart) + " → " + clock(r.end));
   const note = trip.paused
     ? "Location paused"
     : trip.error ||
