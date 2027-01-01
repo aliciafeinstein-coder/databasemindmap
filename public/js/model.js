@@ -1,6 +1,8 @@
 const STORAGE_V1_KEY = 'dimensionelle.mindspace.v1';
 const STORAGE_V2_KEY = 'dimensionelle.mindspace.library.v2';
 const MEDIA_LIBRARY_STORAGE_KEY = 'dimensionelle.mediaLibrary.v1';
+const GLOBAL_SHELF_STORAGE_KEY = 'dimensionelle.globalShelf.v1';
+const SOURCES_STORAGE_KEY = 'dimensionelle.sources.v1';
 const MEDIA_BLOB_DB_NAME = 'dimensionelle.mediaBlobs.v1';
 const MEDIA_BLOB_STORE_NAME = 'blobs';
 const IDB_MEDIA_PREFIX = 'idb://';
@@ -567,7 +569,7 @@ function getDeterministicCardStackRotation(index, id) {
   return presets[((Number(index) || 0) % presets.length + presets.length) % presets.length];
 }
 
-const VALID_IMAGE_CARD_BGS = ['auto', 'white', 'dark'];
+const VALID_IMAGE_CARD_BGS = ['auto', 'white', 'dark', 'none'];
 
 function isPngImageSrc(raw) {
   if (typeof raw !== 'string') return false;
@@ -775,7 +777,12 @@ function normalizeCanvasMediaConfig(raw = {}) {
   }
   if (mediaType === 'pdf' || mediaType === 'embed') {
     const docSrc = sanitizeDocumentUrl(m.src || rawEmbed || rawUrl);
-    return {
+    const rawPage = Number(m.pdfPage);
+    const pdfPage = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+    const rawPageCnt = Number(m.pageCount);
+    const pageCount = Number.isFinite(rawPageCnt) && rawPageCnt >= 1 ? Math.floor(rawPageCnt) : 0;
+    const cleanThumb = typeof m.thumbSrc === 'string' && m.thumbSrc.trim() ? sanitizeImageSrc(m.thumbSrc) : '';
+    const out = {
       mediaType,
       src: mediaType === 'pdf' ? docSrc : '',
       url: rawUrl,
@@ -789,6 +796,23 @@ function normalizeCanvasMediaConfig(raw = {}) {
       radius: VALID_MEDIA_RADII.includes(m.radius) ? m.radius : 'soft',
       aspect: VALID_MEDIA_ASPECTS.includes(m.aspect) ? m.aspect : 'auto'
     };
+    if (typeof m.sourceId === 'string' && m.sourceId.trim()) out.sourceId = m.sourceId.trim().slice(0, 96);
+    if (typeof m.assetBlobId === 'string' && m.assetBlobId.trim()) out.assetBlobId = m.assetBlobId.trim().slice(0, 96);
+    if (cleanThumb) out.thumbSrc = cleanThumb;
+    if (mediaType === 'pdf') {
+      if (pdfPage > 1) out.pdfPage = pdfPage;
+      if (pageCount > 0) out.pageCount = pageCount;
+    }
+    if (mediaType === 'embed') {
+      if (m.displayMode === 'bookmark') out.displayMode = 'bookmark';
+      if (typeof m.description === 'string' && m.description.trim()) out.description = m.description.trim().slice(0, 320);
+      if (typeof m.domain === 'string' && m.domain.trim()) out.domain = m.domain.trim().slice(0, 120);
+      const cleanCover = typeof m.coverSrc === 'string' && m.coverSrc.trim() ? sanitizeImageSrc(m.coverSrc) : '';
+      if (cleanCover) out.coverSrc = cleanCover;
+      const cleanFav = typeof m.favicon === 'string' && m.favicon.trim() ? sanitizeDocumentUrl(m.favicon) : '';
+      if (cleanFav) out.favicon = cleanFav;
+    }
+    return out;
   }
   if (mediaType === 'gallery') {
     const items = normalizeGalleryItems(m.items, m.src || '', m.caption || '');
@@ -878,12 +902,15 @@ function normalizeCanvasMediaConfig(raw = {}) {
   const embedUrl = mediaType === 'video' && baseEmbed && !parsed?.isDirectVideo
     ? (m.trim !== undefined ? videoTrimUrl(baseEmbed, trim) : baseEmbed)
     : baseEmbed;
-  const isImgPng = mediaType === 'image' && isPngImageSrc(src);
   const origSrc = mediaType === 'image' && m.origSrc ? sanitizeImageSrc(m.origSrc) : '';
   const cardBg = mediaType === 'image' && VALID_IMAGE_CARD_BGS.includes(m.cardBg) ? m.cardBg : 'auto';
+  const isImgPng = mediaType === 'image' && cardBg !== 'none' && isPngImageSrc(src);
   const rawPad = mediaType === 'image' && m.pad !== undefined && m.pad !== null ? Number(m.pad) : NaN;
   const pad = Number.isFinite(rawPad) ? Math.max(0, Math.min(48, Math.round(rawPad))) : undefined;
+  const rawNatRatio = mediaType === 'image' ? Number(m.naturalRatio) : NaN;
+  const naturalRatio = Number.isFinite(rawNatRatio) && rawNatRatio > 0 ? Math.max(0.1, Math.min(10, Math.round(rawNatRatio * 10000) / 10000)) : 0;
   const crop = mediaType === 'image' ? normalizeImageCropMeta(m.crop) : null;
+  const cleanThumb = typeof m.thumbSrc === 'string' && m.thumbSrc.trim() ? sanitizeImageSrc(m.thumbSrc) : '';
   const res = {
     mediaType,
     src,
@@ -897,14 +924,73 @@ function normalizeCanvasMediaConfig(raw = {}) {
     radius: VALID_MEDIA_RADII.includes(m.radius) ? m.radius : (mediaType === 'video' ? 'soft' : 'round'),
     aspect: VALID_MEDIA_ASPECTS.includes(m.aspect) ? m.aspect : 'auto'
   };
+  if (typeof m.sourceId === 'string' && m.sourceId.trim()) res.sourceId = m.sourceId.trim().slice(0, 96);
+  if (typeof m.assetBlobId === 'string' && m.assetBlobId.trim()) res.assetBlobId = m.assetBlobId.trim().slice(0, 96);
+  if (cleanThumb) res.thumbSrc = cleanThumb;
   if (origSrc && origSrc !== src) res.origSrc = origSrc;
   if (cardBg !== 'auto') res.cardBg = cardBg;
   if (pad !== undefined) res.pad = pad;
+  if (naturalRatio > 0) res.naturalRatio = naturalRatio;
   if (crop) res.crop = crop;
   return res;
 }
 
-const VALID_TABLE_CELL_ITEM_KINDS = ['image', 'video', 'audio', 'pdf', 'embed', 'gallery'];
+const VALID_TABLE_CELL_ITEM_KINDS = ['image', 'video', 'audio', 'pdf', 'embed', 'gallery', 'card'];
+
+const PRESERVED_CELL_ITEM_STYLE_KEYS = [
+  'fill', 'textColor', 'borderColor', 'borderStyle', 'borderWidth',
+  'shadow', 'shadowColor', 'shape', 'font', 'size', 'bold', 'italic',
+  'underline', 'strike', 'fontWeight', 'align', 'cardPadding',
+  'letterSpacing', 'lineHeight', 'textTransform', 'widgetColor',
+  'headerStyle', 'icon', 'iconPos', 'iconStyle', 'checkStyle', 'bulletStyle',
+  'numberStyle', 'listRowStyle', 'pattern', 'progressVal', 'rating',
+  'customWidth', 'customHeight'
+];
+
+function sanitizeTableCellItemNodeStyle(rawStyle) {
+  if (!rawStyle || typeof rawStyle !== 'object' || Array.isArray(rawStyle)) return null;
+  const out = {};
+  let hasAny = false;
+  for (const key of PRESERVED_CELL_ITEM_STYLE_KEYS) {
+    const val = rawStyle[key];
+    if (val === undefined || val === null || val === '') continue;
+    if (key === 'customWidth') {
+      const n = Number(val);
+      if (Number.isFinite(n) && n > 0) { out[key] = Math.max(80, Math.min(960, Math.round(n))); hasAny = true; }
+    } else if (key === 'customHeight') {
+      const n = Number(val);
+      if (Number.isFinite(n) && n > 0) { out[key] = Math.max(48, Math.min(900, Math.round(n))); hasAny = true; }
+    } else if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
+      out[key] = val;
+      hasAny = true;
+    }
+  }
+  return hasAny ? out : null;
+}
+
+function sanitizeTableCellCardSnapshot(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const snap = {
+    title: typeof raw.title === 'string' ? raw.title.slice(0, 600) : '',
+    subtitle: typeof raw.subtitle === 'string' ? raw.subtitle.slice(0, 600) : ''
+  };
+  if (typeof raw.titleHtml === 'string' && raw.titleHtml) snap.titleHtml = raw.titleHtml;
+  if (typeof raw.subtitleHtml === 'string' && raw.subtitleHtml) snap.subtitleHtml = raw.subtitleHtml;
+  if (raw.content && typeof raw.content === 'object') snap.content = structuredClone(raw.content);
+  if (Array.isArray(raw.blocks) && raw.blocks.length) {
+    // Strip nested tables inside cell cards to prevent recursive table nesting
+    snap.blocks = structuredClone(raw.blocks.filter(b => b && b.kind !== 'table'));
+  }
+  if (Array.isArray(raw.rows) && raw.rows.length) snap.rows = structuredClone(raw.rows);
+  if (Array.isArray(raw.attachments) && raw.attachments.length) snap.attachments = structuredClone(raw.attachments);
+  if (raw.pageBlock) snap.pageBlock = true;
+  if (raw.pageBlockRole) snap.pageBlockRole = String(raw.pageBlockRole);
+  if (raw.lineType) snap.lineType = String(raw.lineType);
+  if (raw.done) snap.done = true;
+  const cleanSt = sanitizeTableCellItemNodeStyle(raw.style);
+  if (cleanSt) snap.style = cleanSt;
+  return snap;
+}
 
 function normalizeTableCellItem(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -914,14 +1000,37 @@ function normalizeTableCellItem(raw) {
   const id = typeof raw.id === 'string' && raw.id.trim()
     ? raw.id.trim().slice(0, 64)
     : `tci_${Math.random().toString(36).slice(2, 9)}`;
+  if (kind === 'card') {
+    const snap = sanitizeTableCellCardSnapshot(raw.cardSnapshot || raw);
+    const cleanNodeStyle = sanitizeTableCellItemNodeStyle(raw.nodeStyle || snap?.style);
+    const base = {
+      id,
+      kind: 'card',
+      title: typeof raw.title === 'string' ? raw.title.slice(0, 300) : (snap?.title || 'Card'),
+      cardSnapshot: snap || { title: typeof raw.title === 'string' ? raw.title.slice(0, 300) : 'Card', subtitle: '' }
+    };
+    if (raw.width !== undefined && Number.isFinite(Number(raw.width)) && Number(raw.width) > 0) {
+      base.width = Math.max(88, Math.min(960, Math.round(Number(raw.width))));
+    }
+    if (raw.height !== undefined && Number.isFinite(Number(raw.height)) && Number(raw.height) > 0) {
+      base.height = Math.max(48, Math.min(900, Math.round(Number(raw.height))));
+    }
+    if (cleanNodeStyle) base.nodeStyle = cleanNodeStyle;
+    return base;
+  }
   const cfg = normalizeCanvasMediaConfig({
     ...raw,
     mediaType: kind
   });
   const base = { ...cfg, id, kind };
-  if (raw.height !== undefined && Number.isFinite(Number(raw.height))) {
-    base.height = Math.max(48, Math.min(640, Math.round(Number(raw.height))));
+  if (raw.width !== undefined && Number.isFinite(Number(raw.width)) && Number(raw.width) > 0) {
+    base.width = Math.max(80, Math.min(960, Math.round(Number(raw.width))));
   }
+  if (raw.height !== undefined && Number.isFinite(Number(raw.height)) && Number(raw.height) > 0) {
+    base.height = Math.max(48, Math.min(900, Math.round(Number(raw.height))));
+  }
+  const cleanNodeStyle = sanitizeTableCellItemNodeStyle(raw.nodeStyle);
+  if (cleanNodeStyle) base.nodeStyle = cleanNodeStyle;
   return base;
 }
 
@@ -947,6 +1056,10 @@ function normalizeTableCellItems(rawMap, rowCount, colCount) {
 
 function estimateTableCellItemHeight(item) {
   if (!item || typeof item !== 'object') return 0;
+  if (item.height && Number.isFinite(Number(item.height)) && Number(item.height) > 0) {
+    return Math.round(Number(item.height));
+  }
+  if (item.kind === 'card') return 92;
   if (item.kind === 'audio') {
     const nav = item.navigator || 'bar';
     if (nav === 'vinyl') return 296;
@@ -993,13 +1106,15 @@ function tableCellItemsMinWidth(tbl) {
       if (Number(parts[1]) !== c) continue;
       hasAny = true;
       for (const it of items) {
-        if (it && it.kind === 'audio' && (it.navigator === 'vinyl' || it.navigator === 'vinyl-sleeve')) colMin = Math.max(colMin, 240);
+        const savedW = it && Number.isFinite(Number(it.width)) ? Math.round(Number(it.width)) : 0;
+        if (savedW > 0) colMin = Math.max(colMin, Math.min(480, savedW + 14));
+        else if (it && it.kind === 'audio' && (it.navigator === 'vinyl' || it.navigator === 'vinyl-sleeve')) colMin = Math.max(colMin, 240);
         else colMin = Math.max(colMin, 186);
       }
     }
     total += colMin;
   }
-  return hasAny ? Math.min(960, total) : 0;
+  return hasAny ? Math.min(1120, total) : 0;
 }
 
 function remapTableCellItems(cellItems, rowCount, colCount, mapper) {
@@ -1311,6 +1426,9 @@ function normalizeAttachment(raw) {
   } else if (category === 'icon') {
     out.iconStyle = VALID_ICON_STYLES.includes(raw.iconStyle) ? raw.iconStyle : 'line';
   }
+  if (typeof raw.hyperlinkId === 'string' && /^[a-zA-Z0-9_-]{3,64}$/.test(raw.hyperlinkId.trim())) {
+    out.hyperlinkId = raw.hyperlinkId.trim();
+  }
   return out;
 }
 
@@ -1348,6 +1466,19 @@ function normalizeNode(n) {
     n.content = null;
   }
   n.style = n.style && typeof n.style === 'object' ? { ...n.style } : {};
+  if (typeof n.counterGroupId === 'string' && n.counterGroupId.trim()) {
+    n.counterGroupId = n.counterGroupId.trim().slice(0, 80);
+  } else if (typeof n.style.counterGroupId === 'string' && n.style.counterGroupId.trim()) {
+    n.counterGroupId = n.style.counterGroupId.trim().slice(0, 80);
+    delete n.style.counterGroupId;
+  } else {
+    delete n.counterGroupId;
+  }
+  if (n.counterStart !== undefined && n.counterStart !== null) {
+    const cs = Math.round(Number(n.counterStart));
+    if (Number.isFinite(cs) && cs >= 1) n.counterStart = cs;
+    else delete n.counterStart;
+  }
   if (typeof n.capLabel === 'string') n.capLabel = n.capLabel.slice(0, 32);
   if (n.x !== undefined && n.x !== null && Number.isFinite(Number(n.x))) n.x = Math.round(Number(n.x));
   else delete n.x;
@@ -1406,6 +1537,33 @@ function normalizeNode(n) {
         if (trim) cleanVid.trim = trim;
         if (typeof rawBlk.caption === 'string' && rawBlk.caption.trim()) cleanVid.caption = rawBlk.caption.trim().slice(0, 240);
         cleanBlocks.push(cleanVid);
+      } else if (rawBlk.kind === 'embed') {
+        const cleanUrl = typeof rawBlk.url === 'string' ? rawBlk.url.trim().slice(0, 2000) : '';
+        const cleanEmbedUrl = typeof rawBlk.embedUrl === 'string' && rawBlk.embedUrl.trim()
+          ? rawBlk.embedUrl.trim().slice(0, 2000)
+          : cleanUrl;
+        const displayMode = (rawBlk.displayMode === 'bookmark' || rawBlk.displayMode === 'link-card')
+          ? rawBlk.displayMode
+          : 'embed';
+        const coverSrc = typeof rawBlk.coverSrc === 'string' ? rawBlk.coverSrc.trim().slice(0, 2000) : '';
+        const defaultH = displayMode === 'bookmark'
+          ? (coverSrc ? 210 : 124)
+          : (displayMode === 'link-card' ? 104 : 180);
+        const cleanEmb = {
+          id: bid,
+          kind: 'embed',
+          url: cleanUrl,
+          embedUrl: cleanEmbedUrl,
+          displayMode,
+          title: typeof rawBlk.title === 'string' ? rawBlk.title.trim().slice(0, 160) : '',
+          description: typeof rawBlk.description === 'string' ? rawBlk.description.trim().slice(0, 320) : '',
+          domain: typeof rawBlk.domain === 'string' ? rawBlk.domain.trim().slice(0, 120) : '',
+          coverSrc,
+          favicon: typeof rawBlk.favicon === 'string' ? rawBlk.favicon.trim().slice(0, 1200) : '',
+          height: Number.isFinite(Number(rawBlk.height)) ? Math.max(88, Math.min(460, Math.round(Number(rawBlk.height)))) : defaultH
+        };
+        if (typeof rawBlk.caption === 'string' && rawBlk.caption.trim()) cleanEmb.caption = rawBlk.caption.trim().slice(0, 240);
+        cleanBlocks.push(cleanEmb);
       } else if (rawBlk.kind === 'audio') {
         const cleanSrc = sanitizeAudioSrc(rawBlk.src || '');
         const rawDur = Number(rawBlk.duration);
@@ -1677,6 +1835,9 @@ function normalizeNode(n) {
           cleanBlocks.push({ id: bid, kind: 'attachment', attachment: cleanAtt, savedAnchor });
         }
       }
+      if (cleanBlocks.length && cleanBlocks[cleanBlocks.length - 1].id === bid && typeof rawBlk.hyperlinkId === 'string' && /^[a-zA-Z0-9_-]{3,64}$/.test(rawBlk.hyperlinkId.trim())) {
+        cleanBlocks[cleanBlocks.length - 1].hyperlinkId = rawBlk.hyperlinkId.trim();
+      }
     }
     if (cleanBlocks.length) n.blocks = cleanBlocks;
     else delete n.blocks;
@@ -1784,6 +1945,28 @@ function normalizeNode(n) {
     delete n.done;
   }
 
+  // Optional Hyperlink Card metadata (makes any regular styled card act as an editable hyperlink card)
+  const cleanNodeLinkUrl = typeof n.linkUrl === 'string' ? n.linkUrl.trim().slice(0, 2000) : '';
+  if (/^https?:\/\//i.test(cleanNodeLinkUrl)) {
+    n.linkUrl = cleanNodeLinkUrl;
+    const rawDom = typeof n.linkDomain === 'string' ? n.linkDomain.trim().slice(0, 120) : '';
+    n.linkDomain = rawDom || cleanNodeLinkUrl.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0].slice(0, 120);
+    const rawFav = typeof n.linkFavicon === 'string' ? n.linkFavicon.trim().slice(0, 1200) : '';
+    if (/^https?:\/\//i.test(rawFav)) n.linkFavicon = rawFav;
+    else delete n.linkFavicon;
+  } else {
+    delete n.linkUrl;
+    delete n.linkDomain;
+    delete n.linkFavicon;
+  }
+
+  // Unified Hyperlink System attachment ID (cards, nodes, containers, media, page blocks)
+  if (typeof n.hyperlinkId === 'string' && /^[a-zA-Z0-9_-]{3,64}$/.test(n.hyperlinkId.trim())) {
+    n.hyperlinkId = n.hyperlinkId.trim();
+  } else {
+    delete n.hyperlinkId;
+  }
+
   if (n.dataBlock !== undefined && n.dataBlock !== null) {
     const cleanDb = typeof normalizeDataBlock === 'function'
       ? normalizeDataBlock(n.dataBlock, n.nodeKind === 'container')
@@ -1792,6 +1975,31 @@ function normalizeNode(n) {
     else delete n.dataBlock;
   } else if (n.dataBlock === null) {
     delete n.dataBlock;
+  }
+
+  if (n.sourceExcerpt !== undefined && n.sourceExcerpt !== null) {
+    const cleanEx = typeof normalizeNodeSourceExcerpt === 'function'
+      ? normalizeNodeSourceExcerpt(n.sourceExcerpt)
+      : null;
+    if (cleanEx) n.sourceExcerpt = cleanEx;
+    else delete n.sourceExcerpt;
+  } else if (n.sourceExcerpt === null) {
+    delete n.sourceExcerpt;
+  }
+
+  if (Array.isArray(n.sourceRefs) && n.sourceRefs.length) {
+    const seenRefIds = new Set();
+    const cleanRefs = [];
+    for (const rawRef of n.sourceRefs) {
+      const ref = typeof normalizeNodeSourceRef === 'function' ? normalizeNodeSourceRef(rawRef) : null;
+      if (!ref || seenRefIds.has(ref.id)) continue;
+      seenRefIds.add(ref.id);
+      cleanRefs.push(ref);
+    }
+    if (cleanRefs.length) n.sourceRefs = cleanRefs;
+    else delete n.sourceRefs;
+  } else if (n.sourceRefs !== undefined) {
+    delete n.sourceRefs;
   }
 
   organizeBullets(n);
@@ -2026,6 +2234,10 @@ let pageReadingMode = false;
 let nodes = structuredClone(seed).map(normalizeNode);
 let stashItems = [];
 let stashFolders = [];
+let globalShelfItems = [];
+let globalShelfFolders = [];
+let projectLibraryItems = [];
+let projectLibraryFolders = [];
 let mediaLibraryItems = [];
 let mediaLibraryFolders = [];
 let settings = cleanSettings(DEFAULT_SETTINGS);
@@ -2233,17 +2445,44 @@ function ensurePageRoot(list = nodes) {
   return root;
 }
 
+let workspaceUseMode = false;
+
+function isWorkspaceUseMode() {
+  return Boolean((isPageMode() && pageReadingMode) || workspaceUseMode);
+}
+
 function syncBodyModeClass() {
   if (typeof document !== 'undefined' && document.body && document.body.classList) {
     document.body.classList.toggle('is-freeform-mode', isFreeformMode());
     document.body.classList.toggle('is-page-mode', isPageMode());
     document.body.classList.toggle('is-page-reading', isPageMode() && pageReadingMode);
+    document.body.classList.toggle('is-workspace-use-mode', isWorkspaceUseMode());
   }
+}
+
+function setWorkspaceUseMode(on) {
+  const next = Boolean(on);
+  if (isPageMode()) {
+    workspaceUseMode = next;
+    setPageReadingMode(next);
+    return;
+  }
+  if (workspaceUseMode === next) return;
+  if (next) {
+    if (typeof commitInlineEdit === 'function' && editingNodeId) commitInlineEdit(true);
+    if (typeof commitNoteEdit === 'function' && editingNoteId) commitNoteEdit(true);
+    if (typeof closeOverlays === 'function') closeOverlays();
+    clearSelection();
+  }
+  workspaceUseMode = next;
+  syncBodyModeClass();
+  if (typeof render === 'function') render();
+  if (typeof syncToolbar === 'function') syncToolbar();
 }
 
 function setPageReadingMode(on) {
   const next = Boolean(on && isPageMode());
-  if (pageReadingMode === next) return;
+  if (pageReadingMode === next && workspaceUseMode === next) return;
   if (next) {
     if (typeof commitInlineEdit === 'function' && editingNodeId) commitInlineEdit(true);
     if (typeof commitNoteEdit === 'function' && editingNoteId) commitNoteEdit(true);
@@ -2252,6 +2491,7 @@ function setPageReadingMode(on) {
     clearSelection();
   }
   pageReadingMode = next;
+  workspaceUseMode = next;
   syncBodyModeClass();
   if (typeof render === 'function') render();
   if (typeof syncPageCamera === 'function') syncPageCamera({ preserveScroll: true });
@@ -2590,11 +2830,14 @@ function loadLibrary() {
                 settings: cleanSettings(m.settings),
                 nodes: m.nodes.map(normalizeNode),
                 stashFolders: ensureStashFolders(m.stashFolders),
-                stashItems: Array.isArray(m.stashItems) ? m.stashItems.map(normalizeStashItem).filter(Boolean) : []
+                stashItems: Array.isArray(m.stashItems) ? m.stashItems.map(it => normalizeStashItem(it, 'shelf')).filter(Boolean) : [],
+                projectLibraryFolders: ensureMediaLibraryFolders(m.projectLibraryFolders),
+                projectLibraryItems: Array.isArray(m.projectLibraryItems) ? dedupeMediaLibraryItems(m.projectLibraryItems.map(it => normalizeStashItem(it, 'project_library')).filter(it => it && it.kind === 'media')) : []
               };
             })
           };
           loadMediaLibrary();
+          loadGlobalShelf();
           if (typeof loadDataBlocksStore === 'function') loadDataBlocksStore();
           activateMap(library.activeId, false);
           return;
@@ -2616,6 +2859,7 @@ function loadLibrary() {
         };
         library = { activeId: migrated.id, maps: [migrated] };
         loadMediaLibrary();
+        loadGlobalShelf();
         if (typeof loadDataBlocksStore === 'function') loadDataBlocksStore();
         activateMap(migrated.id, false);
         return;
@@ -2636,7 +2880,10 @@ function loadLibrary() {
   nodes = structuredClone(initial.nodes);
   stashFolders = createDefaultStashFolders();
   stashItems = [];
+  projectLibraryFolders = createDefaultMediaLibraryFolders();
+  projectLibraryItems = [];
   loadMediaLibrary();
+  loadGlobalShelf();
   if (typeof loadDataBlocksStore === 'function') loadDataBlocksStore();
   settings = cleanSettings(initial.settings);
   syncBodyModeClass();
@@ -2659,10 +2906,15 @@ function activateMap(mapId, shouldRender = true) {
   library.activeId = m.id;
   workspaceMode = m.mode;
   pageReadingMode = false;
+  workspaceUseMode = false;
   syncBodyModeClass();
   nodes = structuredClone(m.nodes).map(normalizeNode);
   stashFolders = ensureStashFolders(m.stashFolders);
   stashItems = Array.isArray(m.stashItems) ? structuredClone(m.stashItems).map(it => normalizeStashItem(it, 'shelf')).filter(Boolean) : [];
+  projectLibraryFolders = ensureMediaLibraryFolders(m.projectLibraryFolders);
+  projectLibraryItems = Array.isArray(m.projectLibraryItems)
+    ? dedupeMediaLibraryItems(structuredClone(m.projectLibraryItems).map(it => normalizeStashItem(it, 'project_library')).filter(it => it && it.kind === 'media'))
+    : [];
   if (typeof hydrateAllReferencedMediaBlobs === 'function') hydrateAllReferencedMediaBlobs();
   if (workspaceMode === 'page') ensurePageRoot(nodes);
   settings = cleanSettings(m.settings);
@@ -2850,21 +3102,275 @@ function isNumberedSequenceTemplate(tpl) {
   return Boolean(tpl && tpl.style && tpl.style.badgeMode && tpl.style.badgeMode !== 'none');
 }
 
-function sequenceSiblingsForNode(n, tpl, list = nodes) {
-  if (!n || !tpl || n.parent === null) return [];
+function newCounterGroupId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `cg_${crypto.randomUUID()}`;
+  }
+  return `cg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function isCountingCardNode(n) {
+  if (!n || n._studioCard) return false;
+  if (typeof isCanvasContainer === 'function' && isCanvasContainer(n)) return false;
+  if (typeof isPageRoot === 'function' && isPageRoot(n)) return false;
+  if (typeof isStandaloneTable === 'function' && isStandaloneTable(n)) return false;
+  if (typeof isPageTextBlock === 'function' && isPageTextBlock(n)) return false;
+  if (typeof isCanvasMedia === 'function' && isCanvasMedia(n)) return false;
+  const st = n.style || {};
+  const effBadgeMode = st.badgeMode !== undefined ? st.badgeMode : (typeof settings !== 'undefined' ? settings.badgeMode : 'none');
+  if (effBadgeMode && effBadgeMode !== 'none') return true;
+  if (Array.isArray(n.attachments) && n.attachments.some(a => a && a.category === 'badge' && a.auto !== false)) return true;
+  const tpl = sequenceTemplateForNode(n);
+  if (isNumberedSequenceTemplate(tpl)) return true;
+  return false;
+}
+
+function flattenNodesVisualOrder(list = nodes) {
+  if (!Array.isArray(list) || !list.length) return [];
+  const byId = new Map();
+  const childrenMap = new Map();
+  for (const item of list) {
+    if (!item || !item.id) continue;
+    byId.set(item.id, item);
+  }
+  const roots = [];
+  for (const item of list) {
+    if (!item || !item.id) continue;
+    const pid = (item.parent !== null && item.parent !== undefined && byId.has(item.parent) && item.parent !== item.id)
+      ? item.parent
+      : null;
+    if (pid === null) {
+      roots.push(item);
+    } else {
+      let arr = childrenMap.get(pid);
+      if (!arr) {
+        arr = [];
+        childrenMap.set(pid, arr);
+      }
+      arr.push(item);
+    }
+  }
+  // Visit page root first if present so top-to-bottom page flow comes before stray freeform roots
+  roots.sort((a, b) => {
+    const aPage = typeof PAGE_ROOT_ID !== 'undefined' && a.id === PAGE_ROOT_ID ? 0 : 1;
+    const bPage = typeof PAGE_ROOT_ID !== 'undefined' && b.id === PAGE_ROOT_ID ? 0 : 1;
+    return aPage - bPage;
+  });
   const out = [];
-  for (const s of list) {
-    if (s.parent !== n.parent || s._studioCard) continue;
-    const sTpl = sequenceTemplateForNode(s);
-    if (sTpl && sTpl.id === tpl.id) out.push(s);
+  const visited = new Set();
+  const visit = (item) => {
+    if (!item || visited.has(item.id)) return;
+    visited.add(item.id);
+    out.push(item);
+    const kids = childrenMap.get(item.id);
+    if (kids && kids.length) {
+      for (const k of kids) visit(k);
+    }
+  };
+  for (const r of roots) visit(r);
+  for (const item of list) {
+    if (item && item.id && !visited.has(item.id)) visit(item);
+  }
+  return out;
+}
+
+function resolveCounterGroupId(n, list = nodes) {
+  if (!n || n._studioCard) return '';
+  if (typeof n.counterGroupId === 'string' && n.counterGroupId.trim()) {
+    return n.counterGroupId.trim();
+  }
+  const tpl = sequenceTemplateForNode(n);
+  if (tpl || isCountingCardNode(n)) {
+    return `__legacy__::${n.parent === null || n.parent === undefined ? '__root__' : n.parent}::${tpl ? tpl.id : 'badge'}`;
+  }
+  return '';
+}
+
+function getCounterCardPosition(n, list = nodes) {
+  if (!n || n._studioCard) {
+    return { groupId: '', index: 0, displayNum: 1, colorIndex: 0, count: 1, members: n ? [n] : [] };
+  }
+  const groupId = resolveCounterGroupId(n, list);
+  if (!groupId) {
+    const startVal = Number.isFinite(Number(n.counterStart)) && Number(n.counterStart) >= 1 ? Math.round(Number(n.counterStart)) : 1;
+    return { groupId: '', index: 0, displayNum: startVal, colorIndex: Math.max(0, startVal - 1), count: 1, members: [n] };
+  }
+  const flat = flattenNodesVisualOrder(list);
+  const members = flat.filter(item =>
+    !item._studioCard &&
+    resolveCounterGroupId(item, list) === groupId &&
+    (isCountingCardNode(item) || Boolean(sequenceTemplateForNode(item)))
+  );
+  const idx = members.findIndex(item => item.id === n.id);
+  const safeIdx = idx >= 0 ? idx : 0;
+  const rawStart = n.counterStart !== undefined ? n.counterStart : (members[0] && members[0].counterStart !== undefined ? members[0].counterStart : 1);
+  const counterStart = Number.isFinite(Number(rawStart)) && Number(rawStart) >= 1 ? Math.round(Number(rawStart)) : 1;
+  const displayNum = safeIdx + counterStart;
+  const colorIndex = Math.max(0, displayNum - 1);
+  return {
+    groupId,
+    index: safeIdx,
+    displayNum,
+    colorIndex,
+    count: Math.max(1, members.length),
+    members
+  };
+}
+
+function restartCounterGroupAtNode(nodeId) {
+  const target = node(nodeId);
+  if (!target) return false;
+  const info = getCounterCardPosition(target, nodes);
+  if (!info.members.length) return false;
+  const pos = info.members.findIndex(m => m.id === target.id);
+  if (pos < 0) return false;
+  pushHistory();
+  const prevGroupId = target.counterGroupId && !String(target.counterGroupId).startsWith('__legacy__::')
+    ? target.counterGroupId
+    : newCounterGroupId();
+  for (let i = 0; i < pos; i++) {
+    const m = info.members[i];
+    if (!m.counterGroupId) m.counterGroupId = prevGroupId;
+  }
+  const nextGroupId = newCounterGroupId();
+  for (let i = pos; i < info.members.length; i++) {
+    const m = info.members[i];
+    m.counterGroupId = nextGroupId;
+    delete m.counterStart;
+    if (m.style && Array.isArray(m.style.manualSequenceKeys)) {
+      delete m.style.manualSequenceKeys;
+    }
+    delete measuredHeights[m.id];
+  }
+  syncSequenceSiblingStyles();
+  layout();
+  persist();
+  render();
+  toast('Restarted numbering at 1');
+  return true;
+}
+
+function getCounterContinueTarget(n, list = nodes) {
+  if (!n || n._studioCard) return null;
+  if (!isCountingCardNode(n) && !sequenceTemplateForNode(n)) return null;
+  const curPos = getCounterCardPosition(n, list);
+  if (!curPos || curPos.index !== 0) return null;
+  const flat = flattenNodesVisualOrder(list);
+  const myFlatIdx = flat.findIndex(item => item.id === n.id);
+  if (myFlatIdx <= 0) return null;
+  const myGroupId = curPos.groupId;
+  const myTpl = sequenceTemplateForNode(n);
+  const myBadgeStyle = (n.style && n.style.badgeStyle) || '';
+
+  let preferredPrev = null;
+  let fallbackPrev = null;
+  for (let i = myFlatIdx - 1; i >= 0; i--) {
+    const item = flat[i];
+    if (!item || item._studioCard) continue;
+    if (!isCountingCardNode(item) && !sequenceTemplateForNode(item)) continue;
+    const gid = resolveCounterGroupId(item, list);
+    if (!gid || gid === myGroupId) continue;
+    if (!fallbackPrev) fallbackPrev = item;
+    const itemTpl = sequenceTemplateForNode(item);
+    const itemBadgeStyle = (item.style && item.style.badgeStyle) || '';
+    const sameTpl = Boolean(myTpl && itemTpl && myTpl.id === itemTpl.id);
+    const sameBadgeStyle = Boolean(myBadgeStyle && itemBadgeStyle === myBadgeStyle);
+    if (sameTpl || sameBadgeStyle) {
+      preferredPrev = item;
+      break;
+    }
+  }
+
+  const prevCard = preferredPrev || fallbackPrev;
+  if (!prevCard) return null;
+  const prevGroupId = resolveCounterGroupId(prevCard, list);
+  if (!prevGroupId) return null;
+  const priorMembers = [];
+  for (let i = 0; i < myFlatIdx; i++) {
+    const item = flat[i];
+    if (!item || item._studioCard) continue;
+    if (!isCountingCardNode(item) && !sequenceTemplateForNode(item)) continue;
+    if (resolveCounterGroupId(item, list) === prevGroupId) {
+      priorMembers.push(item);
+    }
+  }
+  if (!priorMembers.length) return null;
+  const rawStart = priorMembers[0].counterStart !== undefined ? priorMembers[0].counterStart : 1;
+  const prevStart = Number.isFinite(Number(rawStart)) && Number(rawStart) >= 1 ? Math.round(Number(rawStart)) : 1;
+  const nextNum = prevStart + priorMembers.length;
+  if (nextNum === curPos.displayNum) return null;
+  return {
+    prevGroupId,
+    nextNum,
+    prevCardId: prevCard.id
+  };
+}
+
+function mergeCounterGroupWithPrevious(nodeId) {
+  const target = node(nodeId);
+  if (!target) return false;
+  const cont = getCounterContinueTarget(target, nodes);
+  if (!cont) return false;
+  const curInfo = getCounterCardPosition(target, nodes);
+  if (!curInfo.members.length) return false;
+  const pos = curInfo.members.findIndex(m => m.id === target.id);
+  if (pos < 0) return false;
+  const flat = flattenNodesVisualOrder(nodes);
+  const prevAllMembers = flat.filter(item =>
+    item &&
+    !item._studioCard &&
+    (isCountingCardNode(item) || Boolean(sequenceTemplateForNode(item))) &&
+    resolveCounterGroupId(item, nodes) === cont.prevGroupId
+  );
+  if (!prevAllMembers.length) return false;
+
+  pushHistory();
+  const mergedGroupId = !String(cont.prevGroupId).startsWith('__legacy__::')
+    ? cont.prevGroupId
+    : newCounterGroupId();
+  for (const pm of prevAllMembers) {
+    if (pm.counterGroupId !== mergedGroupId) pm.counterGroupId = mergedGroupId;
+    delete measuredHeights[pm.id];
+  }
+  for (let i = pos; i < curInfo.members.length; i++) {
+    const m = curInfo.members[i];
+    m.counterGroupId = mergedGroupId;
+    delete m.counterStart;
+    if (m.style && Array.isArray(m.style.manualSequenceKeys)) {
+      delete m.style.manualSequenceKeys;
+    }
+    delete measuredHeights[m.id];
+  }
+  syncSequenceSiblingStyles();
+  layout();
+  persist();
+  render();
+  toast(`Continued sequence at ${cont.nextNum}`);
+  return true;
+}
+
+function sequenceSiblingsForNode(n, tpl, list = nodes) {
+  if (!n || !tpl || n._studioCard) return [];
+  const gid = resolveCounterGroupId(n, list);
+  if (!gid) return [];
+  const flat = flattenNodesVisualOrder(list);
+  const hasExplicitGroup = Boolean(n.counterGroupId);
+  const out = [];
+  for (const s of flat) {
+    if (s._studioCard) continue;
+    if (resolveCounterGroupId(s, list) !== gid) continue;
+    if (!hasExplicitGroup) {
+      const sTpl = sequenceTemplateForNode(s);
+      if (!sTpl || sTpl.id !== tpl.id) continue;
+    }
+    out.push(s);
   }
   return out;
 }
 
 function sequenceIndexForNode(n, tpl, list = nodes) {
-  const same = sequenceSiblingsForNode(n, tpl, list);
-  const idx = same.findIndex(s => s.id === n.id);
-  return idx >= 0 ? idx : 0;
+  const info = getCounterCardPosition(n, list);
+  return info.colorIndex;
 }
 
 function sequenceSwatchForNode(n, list = nodes) {
@@ -2873,7 +3379,8 @@ function sequenceSwatchForNode(n, list = nodes) {
   if (!tpl) return null;
   const same = sequenceSiblingsForNode(n, tpl, list);
   if (!isNumberedSequenceTemplate(tpl) && same.length <= 1) return null;
-  const idx = same.length ? Math.max(0, same.findIndex(s => s.id === n.id)) : 0;
+  const posInfo = getCounterCardPosition(n, list);
+  const idx = posInfo.colorIndex;
   const swatch = tpl.siblingPalette[idx % tpl.siblingPalette.length];
   return swatch ? { tpl, idx, swatch } : null;
 }
@@ -2881,26 +3388,36 @@ function sequenceSwatchForNode(n, list = nodes) {
 function syncSequenceSiblingStyles(parentIds = null, list = nodes) {
   const filterSet = parentIds == null ? null : new Set(Array.isArray(parentIds) ? parentIds : [parentIds]);
   const groups = new Map();
-  for (const n of list) {
+  const flat = flattenNodesVisualOrder(list);
+  for (const n of flat) {
     if (n._studioCard) continue;
     const tpl = sequenceTemplateForNode(n);
-    if (!tpl) continue;
+    const counting = isCountingCardNode(n);
+    if (!tpl && !counting) continue;
     if (filterSet && !filterSet.has(n.parent)) continue;
-    const key = `${n.parent === null ? '__root__' : n.parent}::${tpl.id}`;
+    const key = resolveCounterGroupId(n, list);
+    if (!key) continue;
     let entry = groups.get(key);
     if (!entry) {
-      entry = { tpl, items: [] };
+      entry = { items: [] };
       groups.set(key, entry);
     }
     entry.items.push(n);
   }
-  for (const { tpl, items } of groups.values()) {
-    const syncSwatches = isNumberedSequenceTemplate(tpl) || items.length > 1;
+  for (const { items } of groups.values()) {
+    const firstStartRaw = items[0] && items[0].counterStart !== undefined ? Number(items[0].counterStart) : 1;
+    const baseStart = Number.isFinite(firstStartRaw) && firstStartRaw >= 1 ? Math.round(firstStartRaw) : 1;
     items.forEach((n, idx) => {
+      const tpl = sequenceTemplateForNode(n);
+      if (!tpl) return;
+      const syncSwatches = isNumberedSequenceTemplate(tpl) || items.length > 1;
       n.style = n.style || {};
       n.style.templateId = tpl.id;
       if (!syncSwatches) return;
-      const swatch = tpl.siblingPalette[idx % tpl.siblingPalette.length];
+      const itemStartRaw = n.counterStart !== undefined ? Number(n.counterStart) : baseStart;
+      const itemStart = Number.isFinite(itemStartRaw) && itemStartRaw >= 1 ? Math.round(itemStartRaw) : 1;
+      const colorIdx = Math.max(0, idx + itemStart - 1);
+      const swatch = tpl.siblingPalette[colorIdx % tpl.siblingPalette.length];
       if (!swatch) return;
       const manual = Array.isArray(n.style.manualSequenceKeys) ? n.style.manualSequenceKeys : [];
       for (const [k, v] of Object.entries(swatch)) {
@@ -3062,8 +3579,9 @@ function nodeSize(n) {
       return { width, height };
     }
     if (m.mediaType === 'embed') {
-      const width = stMedia.customWidth || 380;
-      const height = stMedia.customHeight || ((hasContent ? 240 : 184) + capH);
+      const width = stMedia.customWidth || (m.displayMode === 'bookmark' ? 320 : 380);
+      const bmH = m.coverSrc ? 238 : (m.description ? 132 : 96);
+      const height = stMedia.customHeight || ((m.displayMode === 'bookmark' ? bmH : (hasContent ? 240 : 184)) + capH);
       return { width, height };
     }
     if (m.mediaType === 'gallery') {
@@ -3098,8 +3616,9 @@ function nodeSize(n) {
     }
     const width = stMedia.customWidth || (m.mediaType === 'video' ? 380 : 340);
     const ratioMap = { '16:9': 9 / 16, '4:3': 3 / 4, '1:1': 1, '4:5': 5 / 4 };
-    const ratio = ratioMap[m.aspect] || (m.mediaType === 'video' ? 9 / 16 : (hasContent ? 0.66 : 0.56));
-    const height = stMedia.customHeight || (Math.max(140, Math.round(width * ratio)) + capH);
+    const natRatio = (m.mediaType === 'image' && Number(m.naturalRatio) > 0) ? Number(m.naturalRatio) : 0;
+    const ratio = ratioMap[m.aspect] || (natRatio > 0 ? natRatio : (m.mediaType === 'video' ? 9 / 16 : (hasContent ? 0.66 : 0.56)));
+    const height = stMedia.customHeight || (Math.max(120, Math.round(width * ratio)) + capH);
     return { width, height };
   }
   if (isPageTextBlock(n)) {
@@ -3220,12 +3739,15 @@ function nodeSize(n) {
   const hasBlocks = Array.isArray(n.blocks) && n.blocks.length > 0;
   const hasRows = Array.isArray(n.rows) && n.rows.length > 0;
   if (!st.customWidth && !(editingLockedWidth && editingLockedWidth.id === n.id)) {
+    if (n.linkUrl && !isPageTextBlock(n)) {
+      width = Math.max(width, 260);
+    }
     if (hasTable) {
       const cols = n.table.rows[0] ? n.table.rows[0].length : 2;
       const mediaMinW = tableCellItemsMinWidth(n.table);
       const hasMediaCells = mediaMinW > 0;
       const perCol = hasMediaCells ? 184 : 86;
-      const maxAutoW = hasMediaCells ? 960 : 360;
+      const maxAutoW = hasMediaCells ? 1120 : 360;
       width = Math.max(width, Math.min(maxAutoW, Math.max(mediaMinW, cols * perCol + 44)));
     }
     if (hasRows) {
@@ -3250,6 +3772,7 @@ function nodeSize(n) {
     if (hasBlocks) {
       for (const blk of n.blocks) {
         if (blk.kind === 'image' || blk.kind === 'video') width = Math.max(width, 240);
+        else if (blk.kind === 'embed') width = Math.max(width, 280);
         else if (blk.kind === 'audio') width = Math.max(width, blk.navigator === 'vinyl-sleeve' ? 324 : (blk.src ? 336 : 240));
         else if (isListGroup(blk) || blk.textBox) continue;
         else if (blk.paragraph && (blk.lineType==='bullet' || blk.lineType==='check')) width=Math.max(width,Math.min(320,blk.text.length*7.4+56));
@@ -3303,13 +3826,18 @@ function nodeSize(n) {
 
   const shapePadX = contentPad + (!hasSideIcon && hasIcon ? 22 : 0) + (hasInlineBadge ? 32 : 0);
   const titleCharsPerLine = Math.max(8, Math.floor((width - shapePadX) / charW));
-  const titleLines = isStandaloneTable(n) ? 0 : Math.max(1, Math.ceil((n.title || '').length / titleCharsPerLine));
+  const omitTitleHeight = isStandaloneTable(n) || isHeaderlessCard(n, editingNodeId === n.id && !editingSubtitle);
+  const titleLines = omitTitleHeight ? 0 : Math.max(1, Math.ceil((n.title || '').length / titleCharsPerLine));
   let minHeight = isStandaloneTable(n)
     ? 0
-    : (24 + titleLines * Math.round(st.size * 1.4) + overhangVertH + duotoneVertH);
+    : ((omitTitleHeight ? 18 : 24) + titleLines * Math.round(st.size * 1.4) + overhangVertH + duotoneVertH);
   if (!isStandaloneTable(n) && n.subtitle) minHeight += 20;
+  if (!isStandaloneTable(n) && n.linkUrl) {
+    minHeight += 30;
+    if (!n.subtitle) minHeight += 18;
+  }
   if (!isStandaloneTable(n) && contentLines > 0) {
-    minHeight += 6 + contentLines * (hasWideNumBadge ? 15.5 : 19);
+    minHeight += (omitTitleHeight ? 0 : 6) + contentLines * (hasWideNumBadge ? 15.5 : 19);
   }
   if (!isStandaloneTable(n)) {
     if (overhangPos === 'left-spine' || overhangPos === 'right-spine') minHeight = Math.max(minHeight, 92);
@@ -3335,6 +3863,7 @@ function nodeSize(n) {
     for (const blk of n.blocks) {
       if (blk.kind === 'image') minHeight += (blk.src ? (blk.height || 114) : 84) + 12;
       else if (blk.kind === 'video') minHeight += (blk.embedUrl ? (blk.height || 132) : 96) + 12;
+      else if (blk.kind === 'embed') minHeight += (blk.height || (blk.displayMode === 'bookmark' ? (blk.coverSrc ? 210 : 124) : (blk.displayMode === 'link-card' ? 104 : 180))) + 12;
       else if (blk.kind === 'audio') minHeight += (blk.navigator === 'vinyl-sleeve' ? Math.max(blk.height || 0, 224) : (blk.src ? (blk.height || 108) : 96)) + 12;
       else if (isListGroup(blk)) minHeight += 4;
       else if (blk.textBox) {
@@ -3494,6 +4023,9 @@ function layout() {
           : (Math.max(140, Math.min(200, Math.round(slotW * 0.55))) + capH);
       }
       if (mCfg.mediaType === 'embed') {
+        if (mCfg.displayMode === 'bookmark') {
+          return (mCfg.coverSrc ? 210 : (mCfg.description ? 124 : 92)) + capH;
+        }
         return hasMediaContent
           ? Math.max(160, Math.min(mode === 'full' ? 500 : 380, Math.round(slotW * 0.62))) + capH
           : (Math.max(140, Math.min(190, Math.round(slotW * 0.5))) + capH);
@@ -3543,6 +4075,12 @@ function layout() {
       if (explicitRatio) {
         const minH = mode === 'full' ? 180 : (mode === 'row' ? 140 : 120);
         return Math.max(minH, Math.round(slotW * explicitRatio)) + capH;
+      }
+      const natRatio = (mCfg.mediaType === 'image' && Number(mCfg.naturalRatio) > 0) ? Number(mCfg.naturalRatio) : 0;
+      if (natRatio > 0) {
+        const minH = mode === 'full' ? 140 : 100;
+        const maxH = mode === 'full' ? 760 : 640;
+        return Math.max(minH, Math.min(maxH, Math.round(slotW * natRatio))) + capH;
       }
       if (mode === 'full') {
         const autoRatio = mCfg.mediaType === 'video' ? 9 / 16 : (hasMediaContent ? 0.52 : 0.34);
@@ -4248,7 +4786,14 @@ function plan(list = nodes) {
 
 
 function pushHistory(snapshot) {
-  history.push(snapshot || { nodes: structuredClone(nodes), settings: structuredClone(settings), stashItems: structuredClone(stashItems), stashFolders: structuredClone(stashFolders) });
+  history.push(snapshot || {
+    nodes: structuredClone(nodes),
+    settings: structuredClone(settings),
+    stashItems: structuredClone(stashItems),
+    stashFolders: structuredClone(stashFolders),
+    projectLibraryItems: structuredClone(projectLibraryItems),
+    projectLibraryFolders: structuredClone(projectLibraryFolders)
+  });
   if (history.length > 80) history.shift();
   future = [];
 }
@@ -4257,11 +4802,20 @@ function undo() {
   if (!history.length) return false;
   const fromPositions = structuredClone(renderedPositions);
   const prevIds = new Set(nodes.map(n => n.id));
-  future.push({ nodes: structuredClone(nodes), settings: structuredClone(settings), stashItems: structuredClone(stashItems), stashFolders: structuredClone(stashFolders) });
+  future.push({
+    nodes: structuredClone(nodes),
+    settings: structuredClone(settings),
+    stashItems: structuredClone(stashItems),
+    stashFolders: structuredClone(stashFolders),
+    projectLibraryItems: structuredClone(projectLibraryItems),
+    projectLibraryFolders: structuredClone(projectLibraryFolders)
+  });
   const prev = history.pop();
   nodes = structuredClone(prev.nodes).map(normalizeNode);
   if (Array.isArray(prev.stashFolders)) stashFolders = ensureStashFolders(structuredClone(prev.stashFolders));
-  if (Array.isArray(prev.stashItems)) stashItems = structuredClone(prev.stashItems).map(normalizeStashItem).filter(Boolean);
+  if (Array.isArray(prev.stashItems)) stashItems = structuredClone(prev.stashItems).map(it => normalizeStashItem(it, 'shelf')).filter(Boolean);
+  if (Array.isArray(prev.projectLibraryFolders)) projectLibraryFolders = ensureMediaLibraryFolders(structuredClone(prev.projectLibraryFolders));
+  if (Array.isArray(prev.projectLibraryItems)) projectLibraryItems = structuredClone(prev.projectLibraryItems).map(it => normalizeStashItem(it, 'project_library')).filter(it => it && it.kind === 'media');
   settings = cleanSettings(prev.settings);
   setSelection(activeSelectedIds());
   measuredHeights = {};
@@ -4279,11 +4833,20 @@ function redo() {
   if (!future.length) return false;
   const fromPositions = structuredClone(renderedPositions);
   const prevIds = new Set(nodes.map(n => n.id));
-  history.push({ nodes: structuredClone(nodes), settings: structuredClone(settings), stashItems: structuredClone(stashItems), stashFolders: structuredClone(stashFolders) });
+  history.push({
+    nodes: structuredClone(nodes),
+    settings: structuredClone(settings),
+    stashItems: structuredClone(stashItems),
+    stashFolders: structuredClone(stashFolders),
+    projectLibraryItems: structuredClone(projectLibraryItems),
+    projectLibraryFolders: structuredClone(projectLibraryFolders)
+  });
   const next = future.pop();
   nodes = structuredClone(next.nodes).map(normalizeNode);
   if (Array.isArray(next.stashFolders)) stashFolders = ensureStashFolders(structuredClone(next.stashFolders));
-  if (Array.isArray(next.stashItems)) stashItems = structuredClone(next.stashItems).map(normalizeStashItem).filter(Boolean);
+  if (Array.isArray(next.stashItems)) stashItems = structuredClone(next.stashItems).map(it => normalizeStashItem(it, 'shelf')).filter(Boolean);
+  if (Array.isArray(next.projectLibraryFolders)) projectLibraryFolders = ensureMediaLibraryFolders(structuredClone(next.projectLibraryFolders));
+  if (Array.isArray(next.projectLibraryItems)) projectLibraryItems = structuredClone(next.projectLibraryItems).map(it => normalizeStashItem(it, 'project_library')).filter(it => it && it.kind === 'media');
   settings = cleanSettings(next.settings);
   setSelection(activeSelectedIds());
   measuredHeights = {};
@@ -4683,11 +5246,24 @@ function persist() {
       m.nodes = structuredClone(nodes);
       m.stashFolders = ensureStashFolders(stashFolders);
       m.stashItems = structuredClone(stashItems);
+      m.projectLibraryFolders = ensureMediaLibraryFolders(projectLibraryFolders);
+      m.projectLibraryItems = structuredClone(projectLibraryItems);
       m.settings = cleanSettings(settings);
       m.updatedAt = Date.now();
     }
-    if (localStorage && typeof localStorage.setItem === 'function') {
+    if (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.setItem === 'function') {
       localStorage.setItem(STORAGE_V2_KEY, JSON.stringify(library));
+    }
+    if (typeof idbWriteStateBackup === 'function') {
+      idbWriteStateBackup('library', library);
+    }
+    if (typeof window !== 'undefined' && window.MindspaceCloud) {
+      if (m && typeof window.MindspaceCloud.scheduleSyncWorkspace === 'function') {
+        window.MindspaceCloud.scheduleSyncWorkspace(m);
+      }
+      if (typeof window.MindspaceCloud.scheduleSyncMeta === 'function') {
+        window.MindspaceCloud.scheduleSyncMeta();
+      }
     }
   } catch (_) {}
 }
@@ -4794,11 +5370,29 @@ function hexToRgba(hex, alpha) {
 
 function sanitizeInlineHTML(raw) {
   if (typeof raw !== 'string' || !raw) return '';
-  const allowedTags = new Set(['b', 'strong', 'i', 'em', 'u', 's', 'strike', 'mark', 'span', 'font']);
+  const allowedTags = new Set(['a', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'mark', 'span', 'font']);
   return raw.replace(/<\/?([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>/g, (match, tagName, attrs) => {
     const tag = String(tagName || '').toLowerCase();
     if (!allowedTags.has(tag)) return '';
     if (match.startsWith('</')) return tag === 'font' ? '</span>' : `</${tag}>`;
+    if (tag === 'a') {
+      const hlinkMatch = /data-hlink-id\s*=\s*"([a-zA-Z0-9_-]{3,64})"/i.exec(attrs || '') || /data-hlink-id\s*=\s*'([a-zA-Z0-9_-]{3,64})'/i.exec(attrs || '');
+      if (hlinkMatch) {
+        const hid = hlinkMatch[1];
+        return `<a href="#hlink:${hid}" data-hlink-id="${hid}" class="inline-hlink">`;
+      }
+      const hrefMatch = /href\s*=\s*"([^"]*)"/i.exec(attrs || '') || /href\s*=\s*'([^']*)'/i.exec(attrs || '');
+      const rawHref = hrefMatch
+        ? hrefMatch[1].replace(/&amp;/gi, '&').replace(/&quot;|&#0*34;|&#x0*22;/gi, '"').trim()
+        : '';
+      if (!/^https?:\/\//i.test(rawHref)) return '<span>';
+      const safeHref = rawHref.replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const clsMatch = /class\s*=\s*"([^"]*)"/i.exec(attrs || '') || /class\s*=\s*'([^']*)'/i.exec(attrs || '');
+      const rawCls = clsMatch ? clsMatch[1] : '';
+      const clsTokens = rawCls.split(/\s+/).filter(c => c === 'inline-web-link' || c === 'is-badge');
+      if (!clsTokens.includes('inline-web-link')) clsTokens.unshift('inline-web-link');
+      return `<a href="${safeHref}" class="${clsTokens.join(' ')}" target="_blank" rel="noopener noreferrer">`;
+    }
     if (tag === 'span' || tag === 'font') {
       const styleParts = [];
       const styleMatch = /style\s*=\s*"([^"]*)"/i.exec(attrs || '') || /style\s*=\s*'([^']*)'/i.exec(attrs || '');
@@ -4991,6 +5585,9 @@ function applyStyleChange(patch, opts = {}) {
         descendants(sel.id).forEach(d => targetMap.set(d.id, d));
       }
     });
+    const batchBadgeGroupId = ('badgeMode' in normalizedPatch && normalizedPatch.badgeMode && normalizedPatch.badgeMode !== 'none')
+      ? newCounterGroupId()
+      : '';
     targetMap.forEach(t => {
       if (isFramelessAudioObject(t)) return;
       if (touchesFont) stripInlineFontFamilyFromNode(t);
@@ -5003,6 +5600,11 @@ function applyStyleChange(patch, opts = {}) {
         nodePatch.textColor = '';
       }
       t.style = { ...(t.style || {}), ...nodePatch };
+      if (batchBadgeGroupId && !t.counterGroupId && isCountingCardNode(t)) {
+        t.counterGroupId = batchBadgeGroupId;
+      } else if ('badgeMode' in nodePatch && nodePatch.badgeMode === 'none' && !isCountingCardNode(t)) {
+        delete t.counterGroupId;
+      }
       if (('shape' in nodePatch || 'edgeCut' in nodePatch) && typeof enforceAttachmentFrameGuardrails === 'function') {
         enforceAttachmentFrameGuardrails(t);
       }
@@ -5092,6 +5694,10 @@ function addFreeformCard(x, y, opts = {}) {
         y: ny,
         title: typeof opts.title === 'string' ? opts.title : 'New card',
         subtitle: typeof opts.subtitle === 'string' ? opts.subtitle : '',
+        ...(opts.linkUrl ? { linkUrl: opts.linkUrl } : {}),
+        ...(opts.linkDomain ? { linkDomain: opts.linkDomain } : {}),
+        ...(opts.linkFavicon ? { linkFavicon: opts.linkFavicon } : {}),
+        ...(opts.style && typeof opts.style === 'object' ? { style: { ...opts.style } } : {}),
         mapping: { mode: 'page', database: 'Workspace', location: 'auto' }
       });
   if (Number.isInteger(opts.insertIndex) && opts.insertIndex >= 0 && opts.insertIndex <= nodes.length) {
@@ -5617,6 +6223,7 @@ function addFreeformMedia(mediaOpts = {}, x = 0, y = 0, opts = {}) {
     y: ny,
     title: typeof opts.title === 'string' ? opts.title : labelTitle,
     subtitle: '',
+    ...(opts.style && typeof opts.style === 'object' ? { style: { ...opts.style } } : {}),
     mapping: { mode: 'section', database: 'Workspace', location: 'auto' }
   };
   const created = normalizeNode(raw);
@@ -6846,16 +7453,58 @@ function absorbPageBlockIntoCard(list, dragIds, targetCardId, dropBlockIndex = -
   return compactGridContainerBands(out, touchedGridCtrs);
 }
 
-function mediaNodeToTableCellItem(mediaNode) {
+function canDropNodeIntoTableCell(n) {
+  if (!n || typeof n !== 'object') return false;
+  if (isCanvasContainer(n) || isPageRoot(n)) return false;
+  if (typeof isStandaloneTable === 'function' && isStandaloneTable(n)) return false;
+  return true;
+}
+
+function expandTableForCellItemWidth(targetNode, tbl, colIdx, itemWidth) {
+  if (!targetNode || !tbl || !Array.isArray(tbl.rows) || !tbl.rows[0]) return;
+  const colCount = tbl.rows[0].length;
+  if (colCount <= 0 || colIdx < 0 || colIdx >= colCount) return;
+  const reqW = Number.isFinite(Number(itemWidth)) && Number(itemWidth) > 0
+    ? Math.min(740, Math.round(Number(itemWidth)) + 16)
+    : 0;
+  if (!reqW) return;
+  const curTblW = Math.max(
+    targetNode.style?.customWidth || 0,
+    (typeof positions !== 'undefined' && positions[targetNode.id]?.width) || 0,
+    tableCellItemsMinWidth(tbl) || 0,
+    colCount * 110
+  );
+  const pcts = Array.isArray(tbl.colWidths) && tbl.colWidths.length === colCount
+    ? tbl.colWidths.map(v => Math.max(8, Number(v) || (100 / colCount)))
+    : Array.from({ length: colCount }, () => 100 / colCount);
+  const pctSum = pcts.reduce((a, b) => a + b, 0) || 100;
+  const colPx = pcts.map(p => (curTblW * p) / pctSum);
+  if (colPx[colIdx] < reqW) {
+    colPx[colIdx] = reqW;
+    const totalPx = colPx.reduce((a, b) => a + b, 0);
+    const clampedTotal = Math.min(1200, Math.max(curTblW, Math.round(totalPx)));
+    tbl.colWidths = colPx.map(px => Math.round((px / totalPx) * 1000) / 10);
+    targetNode.style = targetNode.style || {};
+    targetNode.style.customWidth = clampedTotal;
+  }
+}
+
+function mediaNodeToTableCellItem(mediaNode, mediaSize = null) {
   if (!mediaNode || !isCanvasMedia(mediaNode)) return null;
   const m = normalizeCanvasMediaConfig(mediaNode.media || {});
   const kind = VALID_TABLE_CELL_ITEM_KINDS.includes(m.mediaType) ? m.mediaType : 'image';
+  const rawStyle = sanitizeTableCellItemNodeStyle(mediaNode.style);
+  const wSrc = mediaNode.style?.customWidth || mediaSize?.width || (typeof positions !== 'undefined' && positions[mediaNode.id]?.width) || null;
+  const hSrc = mediaNode.style?.customHeight || mediaSize?.height || (typeof positions !== 'undefined' && positions[mediaNode.id]?.height) || null;
   const raw = {
     ...structuredClone(m),
     id: `tci_${Math.random().toString(36).slice(2, 9)}`,
     kind,
     mediaType: kind
   };
+  if (wSrc && Number.isFinite(Number(wSrc)) && Number(wSrc) > 0) raw.width = Math.round(Number(wSrc));
+  if (hSrc && Number.isFinite(Number(hSrc)) && Number(hSrc) > 0) raw.height = Math.round(Number(hSrc));
+  if (rawStyle) raw.nodeStyle = rawStyle;
   if (kind === 'audio' && !raw.title && mediaNode.title && mediaNode.title !== 'Audio') {
     raw.title = mediaNode.title;
   }
@@ -6865,22 +7514,55 @@ function mediaNodeToTableCellItem(mediaNode) {
   return normalizeTableCellItem(raw);
 }
 
+function cardNodeToTableCellItem(cardNode, cardSize = null) {
+  if (!cardNode || !canDropNodeIntoTableCell(cardNode) || isCanvasMedia(cardNode)) return null;
+  const eff = typeof effectiveStyle === 'function' ? effectiveStyle(cardNode) : (cardNode.style || {});
+  const rawStyle = sanitizeTableCellItemNodeStyle({
+    ...eff,
+    ...(cardNode.style || {})
+  });
+  const wSrc = cardNode.style?.customWidth || cardSize?.width || (typeof positions !== 'undefined' && positions[cardNode.id]?.width) || 220;
+  const hSrc = cardNode.style?.customHeight || cardSize?.height || (typeof positions !== 'undefined' && positions[cardNode.id]?.height) || 84;
+  const snap = sanitizeTableCellCardSnapshot({
+    ...cardNode,
+    style: rawStyle || cardNode.style || {}
+  });
+  const raw = {
+    id: `tci_${Math.random().toString(36).slice(2, 9)}`,
+    kind: 'card',
+    title: cardNode.title || 'Card',
+    width: Math.round(Number(wSrc)),
+    height: Math.round(Number(hSrc)),
+    nodeStyle: rawStyle || undefined,
+    cardSnapshot: snap
+  };
+  return normalizeTableCellItem(raw);
+}
+
+function nodeToTableCellItem(srcNode, nodeSizeObj = null) {
+  if (!srcNode || !canDropNodeIntoTableCell(srcNode)) return null;
+  if (isCanvasMedia(srcNode)) return mediaNodeToTableCellItem(srcNode, nodeSizeObj);
+  return cardNodeToTableCellItem(srcNode, nodeSizeObj);
+}
+
 function tableCellItemToCanvasMedia(item) {
-  if (!item || typeof item !== 'object') return null;
+  if (!item || typeof item !== 'object' || item.kind === 'card') return null;
   const kind = VALID_TABLE_CELL_ITEM_KINDS.includes(item.kind) ? item.kind : (VALID_MEDIA_TYPES.includes(item.mediaType) ? item.mediaType : 'image');
   const cloned = structuredClone(item);
   delete cloned.id;
   delete cloned.kind;
+  delete cloned.width;
   delete cloned.height;
+  delete cloned.nodeStyle;
   return normalizeCanvasMediaConfig({ ...cloned, mediaType: kind });
 }
 
-function applyMediaNodeDropToTableCell(list, dragIds, targetNodeId, tableKey, row, col) {
+function applyMediaNodeDropToTableCell(list, dragIds, targetNodeId, tableKey, row, col, opts = {}) {
   if (!Array.isArray(list) || !Array.isArray(dragIds) || dragIds.length !== 1) return null;
   const mediaId = dragIds[0];
   const srcMedia = node(mediaId, list);
   const srcTarget = node(targetNodeId, list);
-  if (!srcMedia || !isCanvasMedia(srcMedia) || !srcTarget || srcMedia.id === srcTarget.id) return null;
+  if (!srcMedia || !canDropNodeIntoTableCell(srcMedia) || !srcTarget || srcMedia.id === srcTarget.id) return null;
   const srcTbl = getNodeTableByKey(srcTarget, tableKey);
   if (!srcTbl || !Array.isArray(srcTbl.rows) || row < 0 || row >= srcTbl.rows.length) return null;
   const colCount = srcTbl.rows[0]?.length || 0;
@@ -6890,8 +7572,12 @@ function applyMediaNodeDropToTableCell(list, dragIds, targetNodeId, tableKey, ro
   const clonedMedia = node(srcMedia.id, next);
   const clonedTarget = node(targetNodeId, next);
   const clonedTbl = getNodeTableByKey(clonedTarget, tableKey);
-  const cellItem = mediaNodeToTableCellItem(clonedMedia);
+  const cellItem = nodeToTableCellItem(clonedMedia, opts.mediaSize || null);
   if (!clonedMedia || !clonedTarget || !clonedTbl || !cellItem) return null;
+  if (opts && opts.outMeta && typeof opts.outMeta === 'object') {
+    opts.outMeta.itemId = cellItem.id;
+    opts.outMeta.kind = cellItem.kind;
+  }
 
   const touchedGridCtrs = preserveGridColBeforeDetach(next, new Set([clonedMedia.id]), null);
   clonedTbl.cellItems = clonedTbl.cellItems && typeof clonedTbl.cellItems === 'object' ? clonedTbl.cellItems : {};
@@ -6899,6 +7585,9 @@ function applyMediaNodeDropToTableCell(list, dragIds, targetNodeId, tableKey, ro
   clonedTbl.cellItems[key] = Array.isArray(clonedTbl.cellItems[key]) ? [...clonedTbl.cellItems[key], cellItem] : [cellItem];
   if (clonedTarget.style) {
     delete clonedTarget.style.customHeight;
+  }
+  expandTableForCellItemWidth(clonedTarget, clonedTbl, col, cellItem.width);
+  if (clonedTarget.style) {
     const minW = tableCellItemsMinWidth(clonedTbl);
     if (minW && clonedTarget.style.customWidth && clonedTarget.style.customWidth < minW) {
       clonedTarget.style.customWidth = minW;
@@ -6923,6 +7612,9 @@ function insertItemIntoTableCell(nodeId, tableKey, row, col, rawItem, opts = {})
   tbl.cellItems[key] = Array.isArray(tbl.cellItems[key]) ? [...tbl.cellItems[key], item] : [item];
   if (target.style) {
     delete target.style.customHeight;
+  }
+  expandTableForCellItemWidth(target, tbl, col, item.width);
+  if (target.style) {
     const minW = tableCellItemsMinWidth(tbl);
     if (minW && target.style.customWidth && target.style.customWidth < minW) {
       target.style.customWidth = minW;
@@ -7006,6 +7698,10 @@ function updateTableCellItem(itemId, patch = {}, opts = {}) {
   const updated = normalizeTableCellItem({ ...entry.item, ...nextPatch, id: entry.item.id, kind: entry.item.kind });
   if (!updated) return false;
   entry.tbl.cellItems[entry.cellKey][entry.idx] = updated;
+  if (updated.width) {
+    expandTableForCellItemWidth(entry.node, entry.tbl, entry.col, updated.width);
+  }
+  if (entry.node.style) delete entry.node.style.customHeight;
   normalizeNode(entry.node);
   delete measuredHeights[entry.node.id];
   layout();
@@ -7051,8 +7747,9 @@ function moveTableCellItem(itemId, toNodeId, toTableKey, toRow, toCol, opts = {}
   toTbl.cellItems = toTbl.cellItems && typeof toTbl.cellItems === 'object' ? toTbl.cellItems : {};
   toTbl.cellItems[toKey] = Array.isArray(toTbl.cellItems[toKey]) ? [...toTbl.cellItems[toKey], moved] : [moved];
   if (from.node.style) delete from.node.style.customHeight;
+  if (toNode.style) delete toNode.style.customHeight;
+  expandTableForCellItemWidth(toNode, toTbl, toCol, moved.width);
   if (toNode.style) {
-    delete toNode.style.customHeight;
     const minW = tableCellItemsMinWidth(toTbl);
     if (minW && toNode.style.customWidth && toNode.style.customWidth < minW) {
       toNode.style.customWidth = minW;
@@ -7071,8 +7768,9 @@ function moveTableCellItem(itemId, toNodeId, toTableKey, toRow, toCol, opts = {}
 function popOutTableCellItem(itemId, worldX, worldY, opts = {}) {
   const from = findTableCellItemEntry(itemId);
   if (!from) return null;
-  const mediaCfg = tableCellItemToCanvasMedia(from.item);
-  if (!mediaCfg) return null;
+  const isCardItem = from.item.kind === 'card';
+  const mediaCfg = isCardItem ? null : tableCellItemToCanvasMedia(from.item);
+  if (!isCardItem && !mediaCfg) return null;
   if (!opts.skipHistory) pushHistory();
   const [removed] = from.tbl.cellItems[from.cellKey].splice(from.idx, 1);
   if (!from.tbl.cellItems[from.cellKey].length) delete from.tbl.cellItems[from.cellKey];
@@ -7083,8 +7781,45 @@ function popOutTableCellItem(itemId, worldX, worldY, opts = {}) {
   const srcPos = positions[from.node.id] || { x: 200, y: 160, width: 320, height: 180 };
   const tx = Number.isFinite(Number(worldX)) ? Math.round(Number(worldX)) : Math.round(srcPos.x + srcPos.width + 36);
   const ty = Number.isFinite(Number(worldY)) ? Math.round(Number(worldY)) : Math.round(srcPos.y);
-  const created = addFreeformMedia(mediaCfg, tx, ty, { ensureVisible: false });
-  if (created && removed.title) created.title = removed.title;
+  const restoredStyle = sanitizeTableCellItemNodeStyle(removed.nodeStyle || removed.cardSnapshot?.style) || {};
+  if (removed.width) restoredStyle.customWidth = removed.width;
+  if (removed.height) restoredStyle.customHeight = removed.height;
+  let created = null;
+  if (isCardItem) {
+    const snap = removed.cardSnapshot ? structuredClone(removed.cardSnapshot) : {};
+    const newId = `n_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    created = {
+      id: newId,
+      parent: null,
+      title: snap.title || removed.title || 'Card',
+      ...(snap.titleHtml ? { titleHtml: snap.titleHtml } : {}),
+      subtitle: snap.subtitle || '',
+      ...(snap.subtitleHtml ? { subtitleHtml: snap.subtitleHtml } : {}),
+      ...(snap.content ? { content: snap.content } : {}),
+      ...(Array.isArray(snap.blocks) && snap.blocks.length ? { blocks: snap.blocks } : {}),
+      ...(Array.isArray(snap.rows) && snap.rows.length ? { rows: snap.rows } : {}),
+      ...(Array.isArray(snap.attachments) && snap.attachments.length ? { attachments: snap.attachments } : {}),
+      ...(snap.pageBlock ? { pageBlock: true } : {}),
+      ...(snap.pageBlockRole ? { pageBlockRole: snap.pageBlockRole } : {}),
+      ...(snap.lineType ? { lineType: snap.lineType } : {}),
+      ...(snap.done ? { done: true } : {}),
+      freePos: { x: tx, y: ty },
+      style: restoredStyle
+    };
+    normalizeNode(created);
+    nodes.push(created);
+    delete measuredHeights[created.id];
+  } else {
+    created = addFreeformMedia(mediaCfg, tx, ty, { ensureVisible: false, style: Object.keys(restoredStyle).length ? restoredStyle : undefined });
+    if (created) {
+      if (removed.title) created.title = removed.title;
+      if (Object.keys(restoredStyle).length) {
+        created.style = { ...(created.style || {}), ...restoredStyle };
+        normalizeNode(created);
+      }
+      delete measuredHeights[created.id];
+    }
+  }
   layout();
   if (!opts.silent) persist();
   render();
@@ -7624,10 +8359,9 @@ function applyBadgeSnap(nodeId, slotId) {
   if (!target || !cfg) return false;
   const st = effectiveStyle(target);
   const nextStyle = { ...(target.style || {}), badgePos: cfg.badgePos };
-  if (st.badgeStyle === 'overhang') {
-    nextStyle.badgeStyle = 'overhang';
-  } else if (st.badgeStyle === 'duotone') {
-    nextStyle.badgeStyle = 'duotone';
+  const PRESERVE_STYLE_BADGES = new Set(['overhang', 'duotone', 'cutout-num', 'pill-cap', 'arc-medal', 'corner-circle']);
+  if (PRESERVE_STYLE_BADGES.has(st.badgeStyle)) {
+    nextStyle.badgeStyle = st.badgeStyle;
   } else if (cfg.badgeStyle) {
     nextStyle.badgeStyle = cfg.badgeStyle;
   } else if (st.badgeStyle === 'strip' || st.badgeStyle === 'inline') {
@@ -7687,6 +8421,7 @@ function createCustomBlockObj(blockKind) {
   const id = 'blk_' + Math.random().toString(36).slice(2, 8);
   if (blockKind === 'image') return { id, kind: 'image', src: '', height: 114 };
   if (blockKind === 'video') return { id, kind: 'video', url: '', embedUrl: '', isDirectVideo: false, height: 132 };
+  if (blockKind === 'embed') return { id, kind: 'embed', url: '', embedUrl: '', displayMode: 'embed', title: '', description: '', domain: '', coverSrc: '', favicon: '', height: 180 };
   if (blockKind === 'audio') return {
     id,
     kind: 'audio',
@@ -7960,7 +8695,7 @@ function transferDraft(from,to,key,anchor,mode) {
       if (k==='head' || k==='subtitle') {
         const field=k==='head'?'title':'subtitle';
         b={kind:k==='head'?'heading':'textbox',text:source[field]||'',html:source[field+'Html']||'',height:32,paragraph:k!=='head'};
-        source[field]=k==='head'?'New idea':'';
+        source[field]='';
         delete source[field+'Html'];
       } else if (k==='table' && source.table) {
         b={kind:'table',table:source.table};delete source.table;
@@ -8039,7 +8774,7 @@ function extractCardBlockDraft(list, fromCardId, blockKey, targetContainerId, in
     const hadWidget = Boolean(source.style?.progressMode && source.style.progressMode !== 'none');
     extractHeadOnly = !hadSubtitle && !hadContent && !hadTable && !hadBlocks && !hadWidget;
     createdNodes.push(makeTextPageNodeFrom(source.title || '', source.titleHtml || ''));
-    source.title = 'New card';
+    source.title = '';
     delete source.titleHtml;
   } else if (blockKey === 'subtitle') {
     createdNodes.push(makeTextPageNodeFrom(source.subtitle || '', source.subtitleHtml || ''));
@@ -8150,12 +8885,16 @@ function extractCardBlockDraft(list, fromCardId, blockKey, targetContainerId, in
       if (!createdNodes.length) {
         createdNodes.push(makeTextPageNodeFrom('', ''));
       }
-    } else if (blk && (blk.kind === 'image' || blk.kind === 'video' || blk.kind === 'audio')) {
+    } else if (blk && (blk.kind === 'image' || blk.kind === 'video' || blk.kind === 'audio' || blk.kind === 'embed')) {
       markRemoved(blk.id);
       const mCfg = { mediaType: blk.kind };
       if (blk.src) mCfg.src = blk.src;
       if (blk.url) mCfg.url = blk.url;
       if (blk.embedUrl) mCfg.embedUrl = blk.embedUrl;
+      if (blk.displayMode) mCfg.displayMode = blk.displayMode;
+      if (blk.description) mCfg.description = blk.description;
+      if (blk.domain) mCfg.domain = blk.domain;
+      if (blk.favicon) mCfg.favicon = blk.favicon;
       if (blk.isDirectVideo) mCfg.isDirectVideo = true;
       if (blk.youtubeId) mCfg.youtubeId = blk.youtubeId;
       if (blk.caption) mCfg.caption = blk.caption;
@@ -8182,7 +8921,7 @@ function extractCardBlockDraft(list, fromCardId, blockKey, targetContainerId, in
         ...(blk.kind === 'audio' && blk.navigator === 'vinyl-sleeve'
           ? { style: { shape: 'rounded', fill: 'transparent', borderStyle: 'none', borderWidth: 0, shadow: 'none' } }
           : {}),
-        title: blk.title || (blk.kind === 'video' ? 'Video' : (blk.kind === 'audio' ? 'Audio' : 'Photo')),
+        title: blk.title || (blk.kind === 'video' ? 'Video' : (blk.kind === 'audio' ? 'Audio' : (blk.kind === 'embed' ? 'Embed' : 'Photo'))),
         subtitle: '',
         mapping: { mode: 'page', database: 'Workspace', location: 'auto' }
       }));
@@ -8355,6 +9094,33 @@ function mutateCardTable(nodeId, tableKey, action, payload = {}) {
         return [r, c];
       }) || undefined;
     }
+  } else if (action === 'swap-cells') {
+    const r0 = Number(payload.r0);
+    const c0 = Number(payload.c0);
+    const r1 = Number(payload.r1);
+    const c1 = Number(payload.c1);
+    if (
+      (r0 === r1 && c0 === c1) ||
+      r0 < 0 || r1 < 0 || r0 >= tbl.rows.length || r1 >= tbl.rows.length ||
+      c0 < 0 || c1 < 0 || c0 >= colCount || c1 >= colCount
+    ) {
+      history.pop();
+      return false;
+    }
+    const tmpVal = tbl.rows[r0][c0];
+    tbl.rows[r0][c0] = tbl.rows[r1][c1];
+    tbl.rows[r1][c1] = tmpVal;
+    if (tbl.cellItems) {
+      const k0 = `${r0}:${c0}`;
+      const k1 = `${r1}:${c1}`;
+      const items0 = tbl.cellItems[k0];
+      const items1 = tbl.cellItems[k1];
+      if (items1 !== undefined) tbl.cellItems[k0] = items1;
+      else delete tbl.cellItems[k0];
+      if (items0 !== undefined) tbl.cellItems[k1] = items0;
+      else delete tbl.cellItems[k1];
+      if (!Object.keys(tbl.cellItems).length) delete tbl.cellItems;
+    }
   } else if (action === 'equalize-cols') {
     tbl.colWidths = Array.from({ length: colCount }, () => Math.round((100 / colCount) * 10) / 10);
   } else if (action === 'reset-row-height') {
@@ -8497,6 +9263,31 @@ function removeCardCustomBlock(nodeId, blockId, opts = {}) {
   return true;
 }
 
+function cardHasBodyContent(n) {
+  if (!n) return false;
+  if (n.subtitle && String(n.subtitle).trim()) return true;
+  if (n.content && (
+    (n.content.kind === 'text' && String(n.content.text || '').trim()) ||
+    ((n.content.kind === 'bullets' || n.content.kind === 'check') && Array.isArray(n.content.items) && n.content.items.length > 0)
+  )) return true;
+  if (n.table) return true;
+  if (Array.isArray(n.blocks) && n.blocks.length > 0) return true;
+  const st = typeof effectiveStyle === 'function' ? effectiveStyle(n) : (n.style || {});
+  if (st.progressMode && st.progressMode !== 'none') return true;
+  return false;
+}
+
+function isHeaderlessCard(n, isEditingTitle = false) {
+  if (!n || isEditingTitle) return false;
+  if (typeof isPageTextBlock === 'function' && isPageTextBlock(n)) return false;
+  if (typeof isCanvasContainer === 'function' && isCanvasContainer(n)) return false;
+  if (typeof isCanvasMedia === 'function' && isCanvasMedia(n)) return false;
+  if (typeof isStandaloneTable === 'function' && isStandaloneTable(n)) return false;
+  const hasTitleText = Boolean(String(n.title || '').trim());
+  const hasTitleHtml = Boolean(n.titleHtml && String(n.titleHtml).replace(/<[^>]+>/g, '').replace(/[\u200B\uFEFF]/g, '').trim());
+  return !hasTitleText && !hasTitleHtml && cardHasBodyContent(n);
+}
+
 function deleteCardStructuralBlocks(nodeId, blockIds) {
   const target = node(nodeId);
   const rawIds = Array.from(new Set((Array.isArray(blockIds) ? blockIds : [blockIds]).filter(Boolean)));
@@ -8506,7 +9297,10 @@ function deleteCardStructuralBlocks(nodeId, blockIds) {
   let hadLocked = false;
   const deletable = [];
   for (const bid of rawIds) {
-    if (bid === 'head') continue;
+    if (bid === 'head') {
+      if (String(target.title || '').trim() || target.titleHtml) deletable.push('head');
+      continue;
+    }
     const isCustom = Array.isArray(target.blocks) && target.blocks.some(b => b.id === bid);
     if (isCustom && isBlockLockedByContainer(target, bid, true)) {
       hadLocked = true;
@@ -8525,6 +9319,15 @@ function deleteCardStructuralBlocks(nodeId, blockIds) {
   let removedCount = 0;
 
   for (const bid of deletable) {
+    if (bid === 'head') {
+      if (target.title || target.titleHtml) {
+        target.title = '';
+        delete target.titleHtml;
+        delete measuredHeights[target.id];
+        removedCount++;
+      }
+      continue;
+    }
     if (bid === 'subtitle') {
       if (target.subtitle) {
         target.subtitle = '';
@@ -8804,41 +9607,159 @@ function captureNodeBundle(rawNodeIds) {
   };
 }
 
-function pasteNodeBundle(bundle, anchorNodeId = null) {
-  if (!bundle || bundle.kind !== 'nodes' || !Array.isArray(bundle.subtrees) || !bundle.subtrees.length) return [];
-  if (isFreeformMode()) {
-    const createdIds = [];
-    const allClones = [];
-    let offsetIdx = 0;
-    for (const sub of bundle.subtrees) {
-      for (const item of sub.items) {
-        const copy = structuredClone(item);
-        const newId = uid();
-        copy.id = newId;
-        copy.parent = isPageMode() ? PAGE_ROOT_ID : null;
-        copy.x = Math.round((Number.isFinite(Number(item.x)) ? Number(item.x) : 0) + 28 + offsetIdx * 12);
-        copy.y = Math.round((Number.isFinite(Number(item.y)) ? Number(item.y) : 0) + 28 + offsetIdx * 12);
-        if (copy.mapping && copy.mapping.location === 'root') copy.mapping.location = 'auto';
-        allClones.push(normalizeNode(copy));
-        createdIds.push(newId);
-        offsetIdx++;
+function ensureExplicitCounterGroupForLiveNode(origNode) {
+  if (!origNode || origNode._studioCard) return '';
+  if (typeof origNode.counterGroupId === 'string' && origNode.counterGroupId.trim()) {
+    return origNode.counterGroupId.trim();
+  }
+  if (!isCountingCardNode(origNode) && !sequenceTemplateForNode(origNode)) return '';
+  const legacyKey = resolveCounterGroupId(origNode, nodes);
+  const nextGid = newCounterGroupId();
+  if (legacyKey) {
+    for (const m of nodes) {
+      if (!m._studioCard && !m.counterGroupId && resolveCounterGroupId(m, nodes) === legacyKey) {
+        m.counterGroupId = nextGid;
       }
     }
-    nodes.push(...allClones);
-    return createdIds;
+  } else {
+    origNode.counterGroupId = nextGid;
   }
+  return origNode.counterGroupId || nextGid;
+}
+
+function subtreeEndIndexInNodes(anchorId) {
+  const aIdx = nodes.findIndex(n => n.id === anchorId);
+  if (aIdx < 0) return nodes.length;
+  const subSet = new Set([anchorId, ...descendants(anchorId).map(d => d.id)]);
+  let lastIdx = aIdx;
+  for (let i = aIdx; i < nodes.length; i++) {
+    if (subSet.has(nodes[i].id)) lastIdx = i;
+  }
+  return lastIdx + 1;
+}
+
+function remapClonedSubtreeCounterGroups(sub, idMap, clones, isContainerClone) {
+  if (isContainerClone) {
+    const groupIdMap = new Map();
+    for (let i = 0; i < sub.items.length; i++) {
+      const origItem = sub.items[i];
+      const copy = clones[i];
+      if (!origItem || !copy) continue;
+      const liveOrig = node(origItem.id);
+      const oldGid = (typeof origItem.counterGroupId === 'string' && origItem.counterGroupId.trim())
+        ? origItem.counterGroupId.trim()
+        : ((liveOrig && liveOrig.counterGroupId)
+          ? liveOrig.counterGroupId
+          : resolveCounterGroupId(origItem, sub.items));
+      if (oldGid && (isCountingCardNode(copy) || Boolean(sequenceTemplateForNode(copy)) || origItem.counterGroupId)) {
+        if (!groupIdMap.has(oldGid)) groupIdMap.set(oldGid, newCounterGroupId());
+        copy.counterGroupId = groupIdMap.get(oldGid);
+      }
+    }
+  } else {
+    for (let i = 0; i < sub.items.length; i++) {
+      const origItem = sub.items[i];
+      const copy = clones[i];
+      if (!origItem || !copy) continue;
+      const liveOrig = node(origItem.id);
+      if (isCountingCardNode(copy) || Boolean(sequenceTemplateForNode(copy)) || origItem.counterGroupId) {
+        let keptGid = (typeof origItem.counterGroupId === 'string' && origItem.counterGroupId.trim())
+          ? origItem.counterGroupId.trim()
+          : '';
+        if (!keptGid && liveOrig) {
+          keptGid = ensureExplicitCounterGroupForLiveNode(liveOrig);
+        }
+        if (keptGid) {
+          copy.counterGroupId = keptGid;
+        }
+      }
+    }
+  }
+}
+
+function pasteNodeBundle(bundle, anchorNodeId = null, opts = {}) {
+  if (!bundle || bundle.kind !== 'nodes' || !Array.isArray(bundle.subtrees) || !bundle.subtrees.length) return [];
   const anchor = anchorNodeId ? node(anchorNodeId) : null;
-  const root = rootNode();
   const pastingAlongsideSource = Boolean(anchor && bundle.sourceRootIds && bundle.sourceRootIds.includes(anchor.id));
 
+  if (isFreeformMode()) {
+    const inPage = isPageMode();
+    const pageRoot = inPage ? ensurePageRoot(nodes) : null;
+    let destParentId = pageRoot ? pageRoot.id : null;
+    let insertIndex = nodes.length;
+    let inheritGridCol = undefined;
+    let inheritGridSpan = undefined;
+
+    if (anchor && !(typeof isPageRoot === 'function' && isPageRoot(anchor))) {
+      const anchorIsCtr = typeof isCanvasContainer === 'function' && isCanvasContainer(anchor);
+      if (anchorIsCtr && !pastingAlongsideSource && !opts.insertAfterAnchor) {
+        destParentId = anchor.id;
+        insertIndex = subtreeEndIndexInNodes(anchor.id);
+      } else {
+        destParentId = anchor.parent !== undefined ? anchor.parent : (pageRoot ? pageRoot.id : null);
+        insertIndex = subtreeEndIndexInNodes(anchor.id);
+        if (Number.isInteger(anchor.gridCol)) inheritGridCol = anchor.gridCol;
+        if (anchor.gridSpan !== undefined) inheritGridSpan = anchor.gridSpan;
+      }
+    }
+
+    const createdRoots = [];
+    const allClones = [];
+    let offsetIdx = 0;
+
+    for (const sub of bundle.subtrees) {
+      const idMap = new Map();
+      sub.items.forEach(item => idMap.set(item.id, uid()));
+      const rootItem = sub.items.find(it => it.id === sub.rootId) || sub.items[0];
+      const isContainerClone = Boolean(
+        (rootItem && typeof isCanvasContainer === 'function' && isCanvasContainer(rootItem)) ||
+        sub.items.length > 1
+      );
+      const subClones = [];
+
+      for (const item of sub.items) {
+        const copy = structuredClone(item);
+        const newId = idMap.get(item.id);
+        const isRootItem = item.id === sub.rootId;
+        copy.id = newId;
+        copy.parent = isRootItem ? destParentId : (idMap.get(item.parent) ?? destParentId);
+        if (isRootItem) {
+          if (destParentId === null) {
+            copy.x = Math.round((Number.isFinite(Number(item.x)) ? Number(item.x) : 0) + 28 + offsetIdx * 12);
+            copy.y = Math.round((Number.isFinite(Number(item.y)) ? Number(item.y) : 0) + 28 + offsetIdx * 12);
+          } else {
+            if (inheritGridCol !== undefined) copy.gridCol = inheritGridCol;
+            if (inheritGridSpan !== undefined && copy.gridSpan === undefined) copy.gridSpan = inheritGridSpan;
+          }
+          if (copy.mapping && copy.mapping.location === 'root') copy.mapping.location = 'auto';
+        }
+        const seqTpl = sequenceTemplateForNode(copy);
+        if (seqTpl && copy.style) {
+          copy.style.templateId = seqTpl.id;
+          delete copy.style.manualSequenceKeys;
+        }
+        subClones.push(copy);
+      }
+
+      remapClonedSubtreeCounterGroups(sub, idMap, subClones, isContainerClone);
+      subClones.forEach(c => allClones.push(normalizeNode(c)));
+      createdRoots.push(idMap.get(sub.rootId));
+      offsetIdx++;
+    }
+
+    nodes.splice(insertIndex, 0, ...allClones);
+    syncSequenceSiblingStyles();
+    return createdRoots;
+  }
+
+  const root = rootNode();
   let destParentId = root ? root.id : null;
   let insertIndex = nodes.length;
 
   if (anchor) {
-    if (pastingAlongsideSource && anchor.parent !== null) {
+    if ((pastingAlongsideSource || opts.insertAfterAnchor) && anchor.parent !== null) {
       destParentId = anchor.parent;
-      const aIdx = nodes.findIndex(n => n.id === anchor.id);
-      insertIndex = aIdx >= 0 ? aIdx + 1 : nodes.length;
+      insertIndex = subtreeEndIndexInNodes(anchor.id);
     } else {
       destParentId = anchor.id;
       anchor.collapsed = false;
@@ -8852,6 +9773,11 @@ function pasteNodeBundle(bundle, anchorNodeId = null) {
   for (const sub of bundle.subtrees) {
     const idMap = new Map();
     sub.items.forEach(item => idMap.set(item.id, uid()));
+    const rootItem = sub.items.find(it => it.id === sub.rootId) || sub.items[0];
+    const isContainerClone = Boolean(
+      rootItem && typeof isCanvasContainer === 'function' && isCanvasContainer(rootItem)
+    );
+    const subClones = [];
     sub.items.forEach(item => {
       const copy = structuredClone(item);
       copy.id = idMap.get(item.id);
@@ -8864,8 +9790,10 @@ function pasteNodeBundle(bundle, anchorNodeId = null) {
         copy.style.templateId = seqTpl.id;
         delete copy.style.manualSequenceKeys;
       }
-      allClones.push(normalizeNode(copy));
+      subClones.push(copy);
     });
+    remapClonedSubtreeCounterGroups(sub, idMap, subClones, isContainerClone);
+    subClones.forEach(c => allClones.push(normalizeNode(c)));
     createdRoots.push(idMap.get(sub.rootId));
   }
 
@@ -8902,8 +9830,11 @@ function resolveAutoNumber(n, item = null, context = {}) {
         const pos = badgeBlocks.findIndex(b => b.id === context.blockId);
         idx = pos >= 0 ? pos + 1 : 1;
       }
-    } else if (n.parent !== null) {
-      const sibs = children(n.parent);
+    } else if (n.counterGroupId || isCountingCardNode(n)) {
+      const counterPos = getCounterCardPosition(n, nodes);
+      idx = counterPos.displayNum || 1;
+    } else {
+      const sibs = nodes.filter(s => s.parent === n.parent && !s._studioCard);
       const pos = sibs.findIndex(s => s.id === n.id);
       idx = pos >= 0 ? pos + 1 : 1;
     }
@@ -8965,8 +9896,11 @@ function upsertNodeAttachment(nodeOrId, attSpec, opts = {}) {
 
   // Clear conflicting legacy singleton fields
   const curSt = effectiveStyle(target);
-  if (clean.category === 'badge' && curSt.badgeMode !== 'none') {
-    target.style.badgeMode = 'none';
+  if (clean.category === 'badge') {
+    if (curSt.badgeMode !== 'none') target.style.badgeMode = 'none';
+    if (clean.auto !== false && !target.counterGroupId) {
+      target.counterGroupId = newCounterGroupId();
+    }
   }
   if (clean.category === 'icon' && curSt.icon !== 'none') {
     target.style.icon = 'none';
@@ -9123,7 +10057,7 @@ function toggleAttachmentPlacement(nodeOrId, attOrBlockId, opts = {}) {
   return null;
 }
 
-function fillCardTemplate(n, tpl, paletteIdx = -1) {
+function fillCardTemplate(n, tpl, paletteIdx = -1, opts = {}) {
     const prev = n.style || {};
     const preserved = {};
     if (prev.customWidth) preserved.customWidth = prev.customWidth;
@@ -9174,6 +10108,15 @@ function fillCardTemplate(n, tpl, paletteIdx = -1) {
       }
     }
     if (tpl.blockOrder) n.blockOrder = [...new Set([...tpl.blockOrder, ...effectiveBlockOrder(n)])];
+    const hasCounterSlot = isCountingCardNode(n);
+    if (opts && opts.counterGroupId && hasCounterSlot) {
+      n.counterGroupId = opts.counterGroupId;
+    } else if (hasCounterSlot && (opts?.freshGroup || !n.counterGroupId)) {
+      n.counterGroupId = newCounterGroupId();
+    } else if (!hasCounterSlot) {
+      delete n.counterGroupId;
+      delete n.counterStart;
+    }
     normalizeNode(n);
 }
 
@@ -9188,22 +10131,22 @@ function applyCardTemplate(targetIds, templateId) {
   const finalIds = ids.length ? ids : (!rawIds.length && rootNode() && !isFramelessAudioObject(rootNode()) ? [rootNode().id] : []);
   if (!finalIds.length) return false;
   pushHistory();
+  const isCountingTpl = Boolean(
+    (tpl.style && tpl.style.badgeMode && tpl.style.badgeMode !== 'none') ||
+    (Array.isArray(tpl.attachments) && tpl.attachments.some(a => a && a.category === 'badge' && a.auto !== false))
+  );
+  const batchGroupId = (finalIds.length > 1 && isCountingTpl) ? newCounterGroupId() : '';
   finalIds.forEach((id, selIdx) => {
     const n = node(id);
     if (!n) return;
-    let palIdx = -1;
+    let palIdx = 0;
     if (Array.isArray(tpl.siblingPalette) && tpl.siblingPalette.length) {
-      if (finalIds.length > 1) {
-        palIdx = selIdx;
-      } else if (n.parent !== null) {
-        const sibs = children(n.parent);
-        const hasStyledSib = sibs.some(s => s.id !== n.id && s.style && s.style.badgeStyle === tpl.style.badgeStyle);
-        palIdx = hasStyledSib ? Math.max(0, sibs.findIndex(s => s.id === n.id)) : 0;
-      } else {
-        palIdx = 0;
-      }
+      palIdx = finalIds.length > 1 ? selIdx : 0;
     }
-    fillCardTemplate(n, tpl, palIdx);
+    fillCardTemplate(n, tpl, palIdx, {
+      counterGroupId: batchGroupId || undefined,
+      freshGroup: !batchGroupId && !n.counterGroupId
+    });
     delete measuredHeights[id];
   });
   syncSequenceSiblingStyles();
@@ -9569,6 +10512,9 @@ function insertCardItem(target, spec, dropBlockIndex, preview = false) {
     }
   } else if (spec.kind === 'badge') {
     target.style.badgeMode = spec.mode || 'num';
+    if (!preview && !target.counterGroupId) {
+      target.counterGroupId = newCounterGroupId();
+    }
     if (spec.style) target.style.badgeStyle = spec.style;
     if (spec.pos) target.style.badgePos = spec.pos;
     if (spec.style === 'overhang' && !target.style.widgetColor) target.style.widgetColor = '#d83a52';
@@ -9848,6 +10794,12 @@ function saveUserLibrary() {
   try {
     if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
       localStorage.setItem(USER_LIBRARY_STORAGE_KEY, JSON.stringify(userLibrary));
+    }
+    if (typeof idbWriteStateBackup === 'function') {
+      idbWriteStateBackup('templates', userLibrary);
+    }
+    if (typeof window !== 'undefined' && window.MindspaceCloud && typeof window.MindspaceCloud.scheduleSyncBundle === 'function') {
+      window.MindspaceCloud.scheduleSyncBundle('templates');
     }
   } catch (_) {}
 }
@@ -10325,8 +11277,23 @@ function detectNodeListKind(n) {
   return scanBlocks(n.blocks);
 }
 
+function isSourceExcerptOrDerivedNode(n) {
+  if (!n || typeof n !== 'object') return false;
+  if (n.sourceExcerpt) return true;
+  // Adapted/paraphrased text excerpts or passage-derived references (not user containers/tables/media)
+  const isStructOrMedia =
+    (typeof isCanvasMedia === 'function' && isCanvasMedia(n)) ||
+    (typeof isStandaloneTable === 'function' && isStandaloneTable(n)) ||
+    (typeof isCanvasContainer === 'function' && isCanvasContainer(n));
+  if (!isStructOrMedia && Array.isArray(n.sourceRefs) && n.sourceRefs.some(r => r && (r.fromExcerpt || r.origin === 'capture'))) {
+    return true;
+  }
+  return false;
+}
+
 function classifyStashItemKind(n) {
   if (!n || typeof n !== 'object') return 'card';
+  if (isSourceExcerptOrDerivedNode(n)) return 'excerpt';
   if (typeof isCanvasMedia === 'function' && isCanvasMedia(n)) return 'media';
   if (typeof isStandaloneTable === 'function' && isStandaloneTable(n)) return 'table';
   if (typeof isCanvasContainer === 'function' && isCanvasContainer(n)) return 'container';
@@ -10337,6 +11304,13 @@ function classifyStashItemKind(n) {
 function classifyStashItemSubType(n) {
   if (!n || typeof n !== 'object') return null;
   const kind = classifyStashItemKind(n);
+  if (kind === 'excerpt') {
+    const isImgEx = Boolean(
+      (n.sourceExcerpt && n.sourceExcerpt.excerptType === 'image') ||
+      (typeof isCanvasMedia === 'function' && isCanvasMedia(n) && n.media?.mediaType === 'image')
+    );
+    return isImgEx ? 'excerpt-image' : 'excerpt-text';
+  }
   if (kind === 'media') {
     return normalizeStashMediaType(n.media?.mediaType || n.media?.type) || 'image';
   }
@@ -10360,7 +11334,36 @@ function buildStashPreviewMeta(rootNode, allNodes = []) {
   const subType = classifyStashItemSubType(rootNode);
   const meta = { childCount: Math.max(0, allNodes.length - 1) };
   if (subType && kind !== 'media') meta.subType = subType;
-  if (kind === 'media' && rootNode.media) {
+  if (kind === 'excerpt') {
+    const ex = rootNode.sourceExcerpt || null;
+    const ref0 = !ex && Array.isArray(rootNode.sourceRefs)
+      ? (rootNode.sourceRefs.find(r => r && (r.fromExcerpt || r.origin === 'capture')) || rootNode.sourceRefs[0])
+      : null;
+    const cite = ex || ref0;
+    if (cite) {
+      meta.sourceTitle = cite.sourceTitle || '';
+      if (typeof formatSourcePageLabel === 'function') {
+        meta.pageLabel = formatSourcePageLabel(cite.page || cite.loc?.page || 1, cite.pageEnd || cite.loc?.pageEnd);
+      }
+    }
+    if (subType === 'excerpt-image') {
+      meta.excerptRole = 'image';
+      meta.mediaType = 'image';
+      let imgSrc = '';
+      if (rootNode.media && rootNode.media.src) {
+        imgSrc = String(rootNode.media.src);
+      } else if (Array.isArray(rootNode.blocks)) {
+        const imgBlk = rootNode.blocks.find(b => b && b.kind === 'image' && b.src);
+        if (imgBlk) imgSrc = String(imgBlk.src);
+      }
+      meta.src = imgSrc;
+      meta.isPng = Boolean(imgSrc && typeof isPngImageSrc === 'function' && isPngImageSrc(imgSrc));
+    } else {
+      meta.excerptRole = ex ? 'excerpt' : 'adapted';
+      meta.snippet = String(rootNode.title || cite?.quote || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+      meta.blockCount = Array.isArray(rootNode.blocks) ? rootNode.blocks.length : 0;
+    }
+  } else if (kind === 'media' && rootNode.media) {
     const m = normalizeCanvasMediaConfig(rootNode.media);
     meta.mediaType = m.mediaType;
     meta.src = m.src || m.embedUrl || m.url || '';
@@ -10494,16 +11497,69 @@ function computeStashSubtreePositions(subtreeNodes) {
   return computed;
 }
 
+const VALID_DRAWER_SCOPES = ['shelf', 'global_shelf', 'project_library', 'library', 'project_sources', 'global_sources'];
+
+function normalizeDrawerScope(scope) {
+  if (
+    scope === 'global_shelf' ||
+    scope === 'project_library' ||
+    scope === 'library' ||
+    scope === 'project_sources' ||
+    scope === 'global_sources'
+  ) return scope;
+  return 'shelf';
+}
+
+function isLibraryScope(scope) {
+  const s = normalizeDrawerScope(scope);
+  return s === 'library' || s === 'project_library';
+}
+
+function isSourcesScope(scope) {
+  const s = normalizeDrawerScope(scope);
+  return s === 'project_sources' || s === 'global_sources';
+}
+
+function isGlobalScope(scope) {
+  const s = normalizeDrawerScope(scope);
+  return s === 'library' || s === 'global_shelf' || s === 'global_sources';
+}
+
+function drawerScopeLabel(scope) {
+  switch (normalizeDrawerScope(scope)) {
+    case 'global_shelf': return 'Global Shelf';
+    case 'project_library': return 'Project Library';
+    case 'library': return 'Global Library';
+    case 'project_sources': return 'Project Sources';
+    case 'global_sources': return 'Global Sources';
+    default: return 'Project Shelf';
+  }
+}
+
+function saveDrawerScope(scope = 'shelf', opts = {}) {
+  if (opts && opts.silent) return;
+  const sc = normalizeDrawerScope(scope);
+  if (sc === 'library') saveMediaLibrary();
+  else if (sc === 'global_shelf') saveGlobalShelf();
+  else if (sc === 'project_sources' || sc === 'global_sources') {
+    if (typeof saveSourcesStore === 'function') saveSourcesStore();
+  } else persist();
+}
+
 function normalizeStashItem(raw, scope = 'shelf') {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.nodes) || !raw.nodes.length) return null;
-  const resolvedScope = (raw.storage === 'library' || scope === 'library') ? 'library' : 'shelf';
+  const resolvedScope = normalizeDrawerScope(
+    (typeof raw.storage === 'string' && VALID_DRAWER_SCOPES.includes(raw.storage) && scope === 'shelf')
+      ? raw.storage
+      : (scope !== 'shelf' ? scope : (raw.storage || 'shelf'))
+  );
   const cleanNodes = raw.nodes.filter(Boolean).map(n => normalizeNode(structuredClone(n)));
   if (!cleanNodes.length) return null;
   const rootId = cleanNodes.some(n => n.id === raw.rootNodeId) ? raw.rootNodeId : cleanNodes[0].id;
   const root = cleanNodes.find(n => n.id === rootId) || cleanNodes[0];
-  const validKinds = ['card', 'text', 'media', 'table', 'container'];
+  const validKinds = ['card', 'text', 'media', 'table', 'container', 'excerpt'];
   const inferredKind = classifyStashItemKind(root);
-  const kind = (validKinds.includes(raw.kind) && !(raw.kind === 'card' && inferredKind === 'text')) ? raw.kind : inferredKind;
+  const kind = (validKinds.includes(raw.kind) && !(raw.kind === 'card' && inferredKind === 'text') && !(inferredKind === 'excerpt' && raw.kind !== 'excerpt')) ? raw.kind : inferredKind;
   const meta = buildStashPreviewMeta(root, cleanNodes);
   if (typeof raw.thumbSrc === 'string' && raw.thumbSrc.trim()) {
     meta.thumbSrc = raw.thumbSrc.trim();
@@ -10527,10 +11583,10 @@ function normalizeStashItem(raw, scope = 'shelf') {
   }
   const fillRaw = root.style && typeof root.style.fill === 'string' ? root.style.fill : '';
   const color = (fillRaw === 'transparent' || fillRaw === 'glass') ? '#ffffff' : cleanHex(raw.color || fillRaw, '#ffffff');
-  const itemSub = meta.mediaType || meta.subType || null;
+  const itemSub = kind === 'excerpt' ? (meta.subType || 'excerpt-text') : (meta.mediaType || meta.subType || null);
   const rawFolderId = typeof raw.folderId === 'string' && raw.folderId.trim() ? raw.folderId.trim() : '';
   const isGroupFolder = rawFolderId && (
-    ['fld_media', 'fld_media_images', 'fld_text', 'fld_containers', 'lib_media', 'lib_media_images'].includes(rawFolderId)
+    ['fld_media', 'fld_media_images', 'fld_text', 'fld_containers', 'fld_excerpts', 'lib_media', 'lib_media_images'].includes(rawFolderId)
     || (typeof hasSystemSubcategories === 'function' && hasSystemSubcategories(rawFolderId, resolvedScope))
   );
   const folderId = (rawFolderId && !isGroupFolder)
@@ -10544,7 +11600,7 @@ function normalizeStashItem(raw, scope = 'shelf') {
   const contentHash = typeof raw.contentHash === 'string' && raw.contentHash.trim()
     ? raw.contentHash.trim().toLowerCase()
     : '';
-  const idPrefix = resolvedScope === 'library' ? 'lib_' : 'st_';
+  const idPrefix = isLibraryScope(resolvedScope) ? 'lib_' : (resolvedScope === 'global_shelf' ? 'gst_' : 'st_');
   return {
     id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : `${idPrefix}${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
     kind,
@@ -10582,6 +11638,8 @@ function collectNodeSubtreeIds(rootId, list = nodes) {
 
 function stashNodesFromCanvas(nodeIds, opts = {}) {
   if (typeof isStashFocusActive === 'function' && isStashFocusActive()) return [];
+  const rawScope = normalizeDrawerScope(opts.scope);
+  const scope = rawScope === 'global_shelf' ? 'global_shelf' : 'shelf';
   const ids = Array.isArray(nodeIds) ? Array.from(new Set(nodeIds.filter(Boolean))) : [nodeIds].filter(Boolean);
   if (!ids.length) return [];
   const rootTargets = ids
@@ -10605,10 +11663,11 @@ function stashNodesFromCanvas(nodeIds, opts = {}) {
   });
   if (!topRoots.length) return [];
 
-  if (!opts.skipHistory) pushHistory();
+  if (!opts.skipHistory && (!isGlobalScope(scope) || !opts.copy)) pushHistory();
   const created = [];
   const removeIds = new Set();
   const curMapRoot = !isFreeformMode() && typeof rootNode === 'function' ? rootNode() : null;
+  const targetList = getDrawerItems(scope);
 
   for (const rt of topRoots) {
     const subIds = collectNodeSubtreeIds(rt.id, nodes);
@@ -10701,20 +11760,21 @@ function stashNodesFromCanvas(nodeIds, opts = {}) {
     const rtKind = classifyStashItemKind(rt);
     const rtSubType = classifyStashItemSubType(rt);
     const requestedFolderId = (typeof opts.folderId === 'string' && opts.folderId.trim()) ? opts.folderId.trim() : '';
-    const targetFolderId = (requestedFolderId && isFolderCompatibleWithKind(requestedFolderId, rtKind, rtSubType))
+    const targetFolderId = (requestedFolderId && isFolderCompatibleWithKind(requestedFolderId, rtKind, rtSubType, scope))
       ? requestedFolderId
-      : inferDefaultFolderIdForKind(rtKind, rtSubType);
+      : inferDefaultFolderIdForKind(rtKind, rtSubType, scope);
     const item = normalizeStashItem({
       rootNodeId: rt.id,
       kind: rtKind,
+      storage: scope,
       folderId: targetFolderId,
       layoutPositions,
       ...(Object.keys(seqSwatches).length ? { layoutMeta: { seqSwatches } } : {}),
       nodes: snapshot,
       createdAt: Date.now()
-    });
+    }, scope);
     if (item) {
-      stashItems.unshift(item);
+      targetList.unshift(item);
       created.push(item);
       if (!opts.copy) subIds.forEach(sid => removeIds.add(sid));
     }
@@ -10733,18 +11793,22 @@ function stashNodesFromCanvas(nodeIds, opts = {}) {
 
   measuredHeights = {};
   layout();
-  if (!opts.silent) persist();
+  if (!opts.silent) {
+    if (removeIds.size || !isGlobalScope(scope)) persist();
+    if (isGlobalScope(scope)) saveDrawerScope(scope, opts);
+  }
   render();
   if (typeof renderStashDrawer === 'function') renderStashDrawer();
   return created;
 }
 
 function stashTableCellItem(itemId, opts = {}) {
+  const scope = normalizeDrawerScope(opts.scope) === 'global_shelf' ? 'global_shelf' : 'shelf';
   const entry = typeof findTableCellItemEntry === 'function' ? findTableCellItemEntry(itemId) : null;
   if (!entry) return null;
   const mediaCfg = tableCellItemToCanvasMedia(entry.item);
   if (!mediaCfg) return null;
-  if (!opts.skipHistory) pushHistory();
+  if (!opts.skipHistory && (!isGlobalScope(scope) || !opts.copy)) pushHistory();
   const tempId = uid();
   const mediaLabelMap = { image: 'Photo', video: 'Video', audio: 'Audio', pdf: 'PDF', embed: 'Embed', gallery: 'Gallery' };
   const mediaNode = normalizeNode({
@@ -10762,18 +11826,19 @@ function stashTableCellItem(itemId, opts = {}) {
   });
   const cellMediaType = normalizeStashMediaType(mediaCfg.mediaType || mediaCfg.type);
   const reqMediaFolder = (typeof opts.folderId === 'string' && opts.folderId.trim()) ? opts.folderId.trim() : '';
-  const safeMediaFolder = (reqMediaFolder && isFolderCompatibleWithKind(reqMediaFolder, 'media', cellMediaType))
+  const safeMediaFolder = (reqMediaFolder && isFolderCompatibleWithKind(reqMediaFolder, 'media', cellMediaType, scope))
     ? reqMediaFolder
-    : inferDefaultFolderIdForKind('media', cellMediaType);
+    : inferDefaultFolderIdForKind('media', cellMediaType, scope);
   const stashed = normalizeStashItem({
     rootNodeId: tempId,
     kind: 'media',
+    storage: scope,
     folderId: safeMediaFolder,
     nodes: [mediaNode],
     createdAt: Date.now()
-  });
+  }, scope);
   if (!stashed) return null;
-  stashItems.unshift(stashed);
+  getDrawerItems(scope).unshift(stashed);
   if (!opts.copy) {
     const list = entry.tbl.cellItems?.[entry.cellKey];
     if (Array.isArray(list)) {
@@ -10786,13 +11851,17 @@ function stashTableCellItem(itemId, opts = {}) {
     delete measuredHeights[entry.node.id];
   }
   layout();
-  if (!opts.silent) persist();
+  if (!opts.silent) {
+    if (!opts.copy || !isGlobalScope(scope)) persist();
+    if (isGlobalScope(scope)) saveDrawerScope(scope, opts);
+  }
   render();
   if (typeof renderStashDrawer === 'function') renderStashDrawer();
   return stashed;
 }
 
 function stashGalleryItem(nodeId, itemId, opts = {}) {
+  const scope = normalizeDrawerScope(opts.scope) === 'global_shelf' ? 'global_shelf' : 'shelf';
   const srcNode = node(nodeId);
   if (!srcNode || !isCanvasGallery(srcNode)) return null;
   const srcItems = Array.isArray(srcNode.media?.items) ? srcNode.media.items : [];
@@ -10800,7 +11869,7 @@ function stashGalleryItem(nodeId, itemId, opts = {}) {
   if (idx < 0) return null;
   const mediaCfg = galleryItemToMediaConfig(srcItems[idx]);
   if (!mediaCfg) return null;
-  if (!opts.skipHistory) pushHistory();
+  if (!opts.skipHistory && (!isGlobalScope(scope) || !opts.copy)) pushHistory();
   const tempId = uid();
   const mediaNode = normalizeNode({
     id: tempId,
@@ -10816,18 +11885,19 @@ function stashGalleryItem(nodeId, itemId, opts = {}) {
     style: {}
   });
   const reqFolder = (typeof opts.folderId === 'string' && opts.folderId.trim()) ? opts.folderId.trim() : '';
-  const safeFolder = (reqFolder && isFolderCompatibleWithKind(reqFolder, 'media', 'image'))
+  const safeFolder = (reqFolder && isFolderCompatibleWithKind(reqFolder, 'media', 'image', scope))
     ? reqFolder
-    : inferDefaultFolderIdForKind('media', 'image');
+    : inferDefaultFolderIdForKind('media', 'image', scope);
   const stashed = normalizeStashItem({
     rootNodeId: tempId,
     kind: 'media',
+    storage: scope,
     folderId: safeFolder,
     nodes: [mediaNode],
     createdAt: Date.now()
-  });
+  }, scope);
   if (!stashed) return null;
-  stashItems.unshift(stashed);
+  getDrawerItems(scope).unshift(stashed);
   if (!opts.copy) {
     const nextSrcItems = srcItems.filter(it => it && it.id !== itemId);
     const nextSrcActive = nextSrcItems.length ? Math.min(srcNode.media.activeIndex || 0, nextSrcItems.length - 1) : 0;
@@ -10836,7 +11906,10 @@ function stashGalleryItem(nodeId, itemId, opts = {}) {
     delete measuredHeights[srcNode.id];
   }
   layout();
-  if (!opts.silent) persist();
+  if (!opts.silent) {
+    if (!opts.copy || !isGlobalScope(scope)) persist();
+    if (isGlobalScope(scope)) saveDrawerScope(scope, opts);
+  }
   render();
   if (typeof renderStashDrawer === 'function') renderStashDrawer();
   return stashed;
@@ -10844,7 +11917,7 @@ function stashGalleryItem(nodeId, itemId, opts = {}) {
 
 function restoreStashItemToCanvas(stashId, worldX = null, worldY = null, opts = {}) {
   if (typeof isStashFocusActive === 'function' && isStashFocusActive()) return null;
-  const scope = opts.scope === 'library' ? 'library' : 'shelf';
+  const scope = normalizeDrawerScope(opts.scope);
   const list = getDrawerItems(scope);
   const idx = list.findIndex(it => it && it.id === stashId);
   if (idx < 0) return null;
@@ -10911,14 +11984,17 @@ function restoreStashItemToCanvas(stashId, worldX = null, worldY = null, opts = 
   }
 
   for (const cn of cloned) nodes.push(cn);
-  // Library ALWAYS keeps master intact (1-to-many Copy); Shelf removes unless keepInDrawer
-  const keepMaster = scope === 'library' || Boolean(opts.keepInDrawer);
+  // Library (Project & Global) ALWAYS keeps master intact (1-to-many Copy); Shelf removes unless keepInDrawer
+  const keepMaster = isLibraryScope(scope) || Boolean(opts.keepInDrawer);
   if (!keepMaster) {
-    stashItems.splice(idx, 1);
+    list.splice(idx, 1);
   }
   measuredHeights = {};
   layout();
-  if (!opts.silent) persist();
+  if (!opts.silent) {
+    persist();
+    if (!keepMaster && isGlobalScope(scope)) saveDrawerScope(scope, opts);
+  }
   if (typeof hydrateAllReferencedMediaBlobs === 'function') hydrateAllReferencedMediaBlobs();
   render();
   if (typeof renderStashDrawer === 'function') renderStashDrawer();
@@ -10926,20 +12002,16 @@ function restoreStashItemToCanvas(stashId, worldX = null, worldY = null, opts = 
 }
 
 function removeStashItem(stashId, opts = {}) {
-  const scope = opts.scope === 'library' ? 'library' : 'shelf';
+  const scope = normalizeDrawerScope(opts.scope);
   const list = getDrawerItems(scope);
   const idx = list.findIndex(it => it && it.id === stashId);
   if (idx < 0) return false;
   const removed = list[idx];
   const candidateBlobIds = collectIdbBlobIdsFromValue(removed);
-  if (scope === 'shelf' && !opts.skipHistory) pushHistory();
+  if (!isGlobalScope(scope) && !opts.skipHistory) pushHistory();
   list.splice(idx, 1);
-  if (scope === 'library') {
-    if (!opts.silent) saveMediaLibrary();
-  } else {
-    if (!opts.silent) persist();
-  }
-  // Safeguard #1: Only GC IndexedDB blobs that have ZERO remaining references across Library and all maps/Shelf items
+  saveDrawerScope(scope, opts);
+  // Safeguard #1: Only GC IndexedDB blobs that have ZERO remaining references across Library, Global Shelf, and all maps/Shelf items
   for (const bid of candidateBlobIds) {
     garbageCollectIdbBlobIfUnreferenced(bid);
   }
@@ -10948,7 +12020,7 @@ function removeStashItem(stashId, opts = {}) {
 }
 
 function renameStashItem(stashId, newTitle, opts = {}) {
-  const scope = opts.scope === 'library' ? 'library' : 'shelf';
+  const scope = normalizeDrawerScope(opts.scope);
   const list = getDrawerItems(scope);
   const item = list.find(it => it && it.id === stashId);
   if (!item) return false;
@@ -10956,7 +12028,7 @@ function renameStashItem(stashId, newTitle, opts = {}) {
   if (!clean) return false;
   const prevTitle = item.title || '';
   if (prevTitle === clean) return false;
-  if (scope === 'shelf' && !opts.skipHistory) pushHistory();
+  if (!isGlobalScope(scope) && !opts.skipHistory) pushHistory();
   item.title = clean;
   const root = Array.isArray(item.nodes)
     ? (item.nodes.find(n => n && n.id === item.rootNodeId) || item.nodes[0])
@@ -10973,28 +12045,19 @@ function renameStashItem(stashId, newTitle, opts = {}) {
       }
     }
   }
-  if (scope === 'library') {
-    if (!opts.silent) saveMediaLibrary();
-  } else {
-    if (!opts.silent) persist();
-  }
+  saveDrawerScope(scope, opts);
   if (typeof renderStashDrawer === 'function') renderStashDrawer();
   return true;
 }
 
 function clearStashItems(opts = {}) {
-  const scope = opts.scope === 'library' ? 'library' : 'shelf';
+  const scope = normalizeDrawerScope(opts.scope);
   const list = getDrawerItems(scope);
   if (!list.length) return false;
   const candidateBlobIds = collectIdbBlobIdsFromValue(list);
-  if (scope === 'shelf' && !opts.skipHistory) pushHistory();
-  if (scope === 'library') {
-    mediaLibraryItems = [];
-    if (!opts.silent) saveMediaLibrary();
-  } else {
-    stashItems = [];
-    if (!opts.silent) persist();
-  }
+  if (!isGlobalScope(scope) && !opts.skipHistory) pushHistory();
+  setDrawerItems(scope, []);
+  saveDrawerScope(scope, opts);
   for (const bid of candidateBlobIds) {
     garbageCollectIdbBlobIfUnreferenced(bid);
   }
@@ -11003,7 +12066,7 @@ function clearStashItems(opts = {}) {
 }
 
 function moveStashItemOrder(fromId, toIndex, opts = {}) {
-  const scope = opts.scope === 'library' ? 'library' : 'shelf';
+  const scope = normalizeDrawerScope(opts.scope);
   const list = getDrawerItems(scope);
   const fromIdx = list.findIndex(it => it && it.id === fromId);
   if (fromIdx < 0) return false;
@@ -11011,11 +12074,7 @@ function moveStashItemOrder(fromId, toIndex, opts = {}) {
   if (fromIdx === clamped) return false;
   const [moved] = list.splice(fromIdx, 1);
   list.splice(clamped, 0, moved);
-  if (scope === 'library') {
-    if (!opts.silent) saveMediaLibrary();
-  } else {
-    if (!opts.silent) persist();
-  }
+  saveDrawerScope(scope, opts);
   if (typeof renderStashDrawer === 'function') renderStashDrawer();
   return true;
 }
@@ -11062,9 +12121,9 @@ function setStashViewAll(flag, opts = {}) {
 }
 
 /* ---------------- Nested Paper Folders & Subfolders ---------------- */
-const VALID_SYSTEM_KINDS = ['card', 'text', 'container', 'media', 'table'];
+const VALID_SYSTEM_KINDS = ['card', 'text', 'container', 'media', 'table', 'excerpt'];
 const VALID_SYSTEM_MEDIA_TYPES = ['image', 'gallery', 'audio', 'video', 'pdf', 'embed'];
-const VALID_SYSTEM_SUBTYPES = ['header', 'paragraph', 'ticklist', 'bullets', 'numbered', 'layout', 'section'];
+const VALID_SYSTEM_SUBTYPES = ['header', 'paragraph', 'ticklist', 'bullets', 'numbered', 'layout', 'section', 'excerpt-image', 'excerpt-text'];
 const SYSTEM_SUBCATEGORY_IDS = [
   'fld_text_headers',
   'fld_text_paragraphs',
@@ -11079,7 +12138,9 @@ const SYSTEM_SUBCATEGORY_IDS = [
   'fld_media_music',
   'fld_media_videos',
   'fld_media_pdfs',
-  'fld_media_embeds'
+  'fld_media_embeds',
+  'fld_excerpts_images',
+  'fld_excerpts_text'
 ];
 
 function normalizeStashMediaType(raw) {
@@ -11097,6 +12158,8 @@ function normalizeStashMediaType(raw) {
 function normalizeStashSubType(raw) {
   if (!raw) return null;
   const s = String(raw).trim().toLowerCase();
+  if (s === 'excerpt-image' || s === 'image-excerpt' || s === 'excerpt_image' || s === 'image' || s === 'images') return 'excerpt-image';
+  if (s === 'excerpt-text' || s === 'text-excerpt' || s === 'excerpt_text' || s === 'text' || s === 'quote' || s === 'adapted') return 'excerpt-text';
   if (s === 'header' || s === 'headers' || s === 'heading' || s === 'title') return 'header';
   if (s === 'paragraph' || s === 'paragraphs' || s === 'plain' || s === 'body' || s === 'line') return 'paragraph';
   if (s === 'ticklist' || s === 'ticklists' || s === 'checklist' || s === 'check' || s === 'todo') return 'ticklist';
@@ -11115,23 +12178,27 @@ function createDefaultStashFolders() {
     { id: 'fld_containers', name: 'Containers', parentId: null, systemKind: 'container', createdAt: now + 2 },
     { id: 'fld_media', name: 'Media', parentId: null, systemKind: 'media', createdAt: now + 3 },
     { id: 'fld_tables', name: 'Tables', parentId: null, systemKind: 'table', createdAt: now + 4 },
+    { id: 'fld_excerpts', name: 'Excerpts', parentId: null, systemKind: 'excerpt', createdAt: now + 5 },
     // Text subsections
-    { id: 'fld_text_headers', name: 'Headers', parentId: 'fld_text', systemKind: 'text', systemSubType: 'header', createdAt: now + 5 },
-    { id: 'fld_text_paragraphs', name: 'Paragraphs', parentId: 'fld_text', systemKind: 'text', systemSubType: 'paragraph', createdAt: now + 6 },
-    { id: 'fld_text_ticklists', name: 'Ticklists', parentId: 'fld_text', systemKind: 'text', systemSubType: 'ticklist', createdAt: now + 7 },
-    { id: 'fld_text_bullets', name: 'Bullet Lists', parentId: 'fld_text', systemKind: 'text', systemSubType: 'bullets', createdAt: now + 8 },
-    { id: 'fld_text_numbered', name: 'Numbered Lists', parentId: 'fld_text', systemKind: 'text', systemSubType: 'numbered', createdAt: now + 9 },
+    { id: 'fld_text_headers', name: 'Headers', parentId: 'fld_text', systemKind: 'text', systemSubType: 'header', createdAt: now + 6 },
+    { id: 'fld_text_paragraphs', name: 'Paragraphs', parentId: 'fld_text', systemKind: 'text', systemSubType: 'paragraph', createdAt: now + 7 },
+    { id: 'fld_text_ticklists', name: 'Ticklists', parentId: 'fld_text', systemKind: 'text', systemSubType: 'ticklist', createdAt: now + 8 },
+    { id: 'fld_text_bullets', name: 'Bullet Lists', parentId: 'fld_text', systemKind: 'text', systemSubType: 'bullets', createdAt: now + 9 },
+    { id: 'fld_text_numbered', name: 'Numbered Lists', parentId: 'fld_text', systemKind: 'text', systemSubType: 'numbered', createdAt: now + 10 },
     // Containers subsections
-    { id: 'fld_containers_layouts', name: 'Layouts', parentId: 'fld_containers', systemKind: 'container', systemSubType: 'layout', createdAt: now + 10 },
-    { id: 'fld_containers_sections', name: 'Sections', parentId: 'fld_containers', systemKind: 'container', systemSubType: 'section', createdAt: now + 11 },
+    { id: 'fld_containers_layouts', name: 'Layouts', parentId: 'fld_containers', systemKind: 'container', systemSubType: 'layout', createdAt: now + 11 },
+    { id: 'fld_containers_sections', name: 'Sections', parentId: 'fld_containers', systemKind: 'container', systemSubType: 'section', createdAt: now + 12 },
     // Media subsections (with Images -> Photos & Galleries)
-    { id: 'fld_media_images', name: 'Images', parentId: 'fld_media', systemKind: 'media', createdAt: now + 12 },
-    { id: 'fld_media_photos', name: 'Photos', parentId: 'fld_media_images', systemKind: 'media', systemMediaType: 'image', createdAt: now + 13 },
-    { id: 'fld_media_galleries', name: 'Galleries', parentId: 'fld_media_images', systemKind: 'media', systemMediaType: 'gallery', createdAt: now + 14 },
-    { id: 'fld_media_music', name: 'Music', parentId: 'fld_media', systemKind: 'media', systemMediaType: 'audio', createdAt: now + 15 },
-    { id: 'fld_media_videos', name: 'Videos', parentId: 'fld_media', systemKind: 'media', systemMediaType: 'video', createdAt: now + 16 },
-    { id: 'fld_media_pdfs', name: 'PDFs', parentId: 'fld_media', systemKind: 'media', systemMediaType: 'pdf', createdAt: now + 17 },
-    { id: 'fld_media_embeds', name: 'Embeds', parentId: 'fld_media', systemKind: 'media', systemMediaType: 'embed', createdAt: now + 18 }
+    { id: 'fld_media_images', name: 'Images', parentId: 'fld_media', systemKind: 'media', createdAt: now + 13 },
+    { id: 'fld_media_photos', name: 'Photos', parentId: 'fld_media_images', systemKind: 'media', systemMediaType: 'image', createdAt: now + 14 },
+    { id: 'fld_media_galleries', name: 'Galleries', parentId: 'fld_media_images', systemKind: 'media', systemMediaType: 'gallery', createdAt: now + 15 },
+    { id: 'fld_media_music', name: 'Music', parentId: 'fld_media', systemKind: 'media', systemMediaType: 'audio', createdAt: now + 16 },
+    { id: 'fld_media_videos', name: 'Videos', parentId: 'fld_media', systemKind: 'media', systemMediaType: 'video', createdAt: now + 17 },
+    { id: 'fld_media_pdfs', name: 'PDFs', parentId: 'fld_media', systemKind: 'media', systemMediaType: 'pdf', createdAt: now + 18 },
+    { id: 'fld_media_embeds', name: 'Embeds', parentId: 'fld_media', systemKind: 'media', systemMediaType: 'embed', createdAt: now + 19 },
+    // Excerpts subsections
+    { id: 'fld_excerpts_images', name: 'Images', parentId: 'fld_excerpts', systemKind: 'excerpt', systemSubType: 'excerpt-image', createdAt: now + 20 },
+    { id: 'fld_excerpts_text', name: 'Text', parentId: 'fld_excerpts', systemKind: 'excerpt', systemSubType: 'excerpt-text', createdAt: now + 21 }
   ];
 }
 
@@ -11181,6 +12248,10 @@ function ensureStashFolders(list) {
           const musicIdx = out.findIndex(f => f.id === 'fld_media_music');
           if (musicIdx >= 0) out.splice(musicIdx, 0, def);
           else out.push(def);
+        } else if (def.id === 'fld_excerpts') {
+          const tablesIdx = out.findIndex(f => f.id === 'fld_tables');
+          if (tablesIdx >= 0) out.splice(tablesIdx + 1, 0, def);
+          else out.push(def);
         } else {
           out.push(def);
         }
@@ -11210,6 +12281,7 @@ function ensureStashFolders(list) {
 }
 
 function getStashCategorySystemKind(kind) {
+  if (kind === 'excerpt') return 'excerpt';
   if (kind === 'table') return 'table';
   if (kind === 'container') return 'container';
   if (kind === 'text') return 'text';
@@ -11228,22 +12300,65 @@ const SYSTEM_LIBRARY_FOLDER_IDS = [
 ];
 
 function getDrawerFolders(scope = 'shelf') {
-  if (scope === 'library') {
+  const sc = normalizeDrawerScope(scope);
+  if (sc === 'library') {
     if (!Array.isArray(mediaLibraryFolders) || !mediaLibraryFolders.length) {
       mediaLibraryFolders = createDefaultMediaLibraryFolders();
     }
     return mediaLibraryFolders;
   }
-  return Array.isArray(stashFolders) ? stashFolders : [];
+  if (sc === 'project_library') {
+    if (!Array.isArray(projectLibraryFolders) || !projectLibraryFolders.length) {
+      projectLibraryFolders = createDefaultMediaLibraryFolders();
+    }
+    return projectLibraryFolders;
+  }
+  if (sc === 'global_shelf') {
+    if (!Array.isArray(globalShelfFolders) || !globalShelfFolders.length) {
+      globalShelfFolders = createDefaultStashFolders();
+    }
+    return globalShelfFolders;
+  }
+  if (!Array.isArray(stashFolders) || !stashFolders.length) {
+    stashFolders = createDefaultStashFolders();
+  }
+  return stashFolders;
+}
+
+function setDrawerFolders(scope, nextFolders) {
+  const sc = normalizeDrawerScope(scope);
+  const safe = Array.isArray(nextFolders) ? nextFolders : [];
+  if (sc === 'library') mediaLibraryFolders = safe;
+  else if (sc === 'project_library') projectLibraryFolders = safe;
+  else if (sc === 'global_shelf') globalShelfFolders = safe;
+  else stashFolders = safe;
 }
 
 function getDrawerItems(scope = 'shelf') {
-  if (scope === 'library') {
+  const sc = normalizeDrawerScope(scope);
+  if (sc === 'library') {
     if (!Array.isArray(mediaLibraryItems)) mediaLibraryItems = [];
     return mediaLibraryItems;
   }
+  if (sc === 'project_library') {
+    if (!Array.isArray(projectLibraryItems)) projectLibraryItems = [];
+    return projectLibraryItems;
+  }
+  if (sc === 'global_shelf') {
+    if (!Array.isArray(globalShelfItems)) globalShelfItems = [];
+    return globalShelfItems;
+  }
   if (!Array.isArray(stashItems)) stashItems = [];
   return stashItems;
+}
+
+function setDrawerItems(scope, nextItems) {
+  const sc = normalizeDrawerScope(scope);
+  const safe = Array.isArray(nextItems) ? nextItems : [];
+  if (sc === 'library') mediaLibraryItems = safe;
+  else if (sc === 'project_library') projectLibraryItems = safe;
+  else if (sc === 'global_shelf') globalShelfItems = safe;
+  else stashItems = safe;
 }
 
 function createDefaultMediaLibraryFolders() {
@@ -11316,6 +12431,51 @@ function ensureMediaLibraryFolders(list) {
   return ordered;
 }
 
+function loadGlobalShelf() {
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function') {
+      const raw = localStorage.getItem(GLOBAL_SHELF_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          globalShelfFolders = ensureStashFolders(parsed.folders);
+          globalShelfItems = Array.isArray(parsed.items)
+            ? parsed.items.map(it => normalizeStashItem(it, 'global_shelf')).filter(Boolean)
+            : [];
+          if (typeof hydrateAllReferencedMediaBlobs === 'function') hydrateAllReferencedMediaBlobs();
+          return;
+        }
+      }
+    }
+  } catch (_) {}
+  globalShelfFolders = createDefaultStashFolders();
+  globalShelfItems = [];
+}
+
+function saveGlobalShelf() {
+  try {
+    globalShelfFolders = ensureStashFolders(globalShelfFolders);
+    const payload = {
+      version: 1,
+      updatedAt: Date.now(),
+      folders: globalShelfFolders,
+      items: Array.isArray(globalShelfItems) ? globalShelfItems : []
+    };
+    if (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.setItem === 'function') {
+      localStorage.setItem(GLOBAL_SHELF_STORAGE_KEY, JSON.stringify(payload));
+    }
+    if (typeof idbWriteStateBackup === 'function') {
+      idbWriteStateBackup('global_shelf', payload);
+    }
+    if (typeof window !== 'undefined' && window.MindspaceCloud && typeof window.MindspaceCloud.scheduleSyncBundle === 'function') {
+      window.MindspaceCloud.scheduleSyncBundle('global_shelf');
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 function loadMediaLibrary() {
   try {
     if (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.getItem === 'function') {
@@ -11352,6 +12512,12 @@ function saveMediaLibrary() {
     if (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.setItem === 'function') {
       localStorage.setItem(MEDIA_LIBRARY_STORAGE_KEY, JSON.stringify(payload));
     }
+    if (typeof idbWriteStateBackup === 'function') {
+      idbWriteStateBackup('media_catalog', payload);
+    }
+    if (typeof window !== 'undefined' && window.MindspaceCloud && typeof window.MindspaceCloud.scheduleSyncBundle === 'function') {
+      window.MindspaceCloud.scheduleSyncBundle('media_catalog');
+    }
     return true;
   } catch (_) {
     return false;
@@ -11359,66 +12525,74 @@ function saveMediaLibrary() {
 }
 
 function isRootCategoryFolder(folderOrId, scope = 'shelf') {
-  const f = typeof folderOrId === 'string' ? getStashFolder(folderOrId, scope) : folderOrId;
+  const sc = normalizeDrawerScope(scope);
+  const f = typeof folderOrId === 'string' ? getStashFolder(folderOrId, sc) : folderOrId;
   if (!f) return false;
-  if (scope === 'library') {
-    return (f.parentId || null) === null && isSystemCategoryFolder(f, 'library');
+  if (isLibraryScope(sc)) {
+    return (f.parentId || null) === null && isSystemCategoryFolder(f, sc);
   }
-  return (f.parentId || null) === null && (Boolean(f.systemKind) || ['fld_cards', 'fld_text', 'fld_containers', 'fld_media', 'fld_tables'].includes(f.id));
+  return (f.parentId || null) === null && (Boolean(f.systemKind) || ['fld_cards', 'fld_text', 'fld_containers', 'fld_media', 'fld_tables', 'fld_excerpts'].includes(f.id));
 }
 
 function isSystemCategoryFolder(folderOrId, scope = 'shelf') {
-  const f = typeof folderOrId === 'string' ? getStashFolder(folderOrId, scope) : folderOrId;
+  const sc = normalizeDrawerScope(scope);
+  const f = typeof folderOrId === 'string' ? getStashFolder(folderOrId, sc) : folderOrId;
   if (!f) return false;
-  if (scope === 'library') {
+  if (isLibraryScope(sc)) {
     if (SYSTEM_LIBRARY_FOLDER_IDS.includes(f.id)) return true;
     return Boolean(f.systemKind || f.systemMediaType) && !f.isCustom;
   }
-  if (isRootCategoryFolder(f, scope)) return true;
+  if (isRootCategoryFolder(f, sc)) return true;
   return Boolean(f.systemMediaType || f.systemSubType) || SYSTEM_SUBCATEGORY_IDS.includes(f.id);
 }
 
-function isCustomLibraryFolder(folderOrId) {
-  const f = typeof folderOrId === 'string' ? getStashFolder(folderOrId, 'library') : folderOrId;
+function isCustomLibraryFolder(folderOrId, scope = 'library') {
+  const sc = normalizeDrawerScope(scope);
+  const f = typeof folderOrId === 'string' ? getStashFolder(folderOrId, sc) : folderOrId;
   if (!f) return false;
-  return !isSystemCategoryFolder(f, 'library');
+  return !isSystemCategoryFolder(f, sc);
 }
 
 function hasSystemSubcategories(folderOrId, scope = 'shelf') {
+  const sc = normalizeDrawerScope(scope);
   const id = typeof folderOrId === 'string' ? folderOrId : (folderOrId && folderOrId.id);
   if (!id) return false;
-  return getDrawerFolders(scope).some(
-    f => f && f.parentId === id && isSystemCategoryFolder(f, scope)
+  return getDrawerFolders(sc).some(
+    f => f && f.parentId === id && isSystemCategoryFolder(f, sc)
   );
 }
 
 function canCreateSubfolderIn(folderOrId, scope = 'shelf') {
-  if (scope === 'library') {
+  const sc = normalizeDrawerScope(scope);
+  if (isLibraryScope(sc)) {
     // Library allows custom folders at root (null) alongside Media AND inside any category or custom folder
     if (!folderOrId) return true;
-    const f = typeof folderOrId === 'string' ? getStashFolder(folderOrId, 'library') : folderOrId;
+    const f = typeof folderOrId === 'string' ? getStashFolder(folderOrId, sc) : folderOrId;
     return Boolean(f);
   }
-  const f = typeof folderOrId === 'string' ? getStashFolder(folderOrId, 'shelf') : folderOrId;
+  const f = typeof folderOrId === 'string' ? getStashFolder(folderOrId, sc) : folderOrId;
   if (!f) return false;
-  if (hasSystemSubcategories(f.id, 'shelf')) return false;
+  if (hasSystemSubcategories(f.id, sc)) return false;
   return true;
 }
 
 function getStashFolderCategoryKind(folderId, scope = 'shelf') {
+  const sc = normalizeDrawerScope(scope);
   if (!folderId) return null;
-  if (scope === 'library') {
-    return getStashFolder(folderId, 'library') ? 'media' : null;
+  if (isLibraryScope(sc)) {
+    return getStashFolder(folderId, sc) ? 'media' : null;
   }
-  const path = getStashFolderPath(folderId, scope);
-  const root = path.length ? path[0] : getStashFolder(folderId, scope);
+  const path = getStashFolderPath(folderId, sc);
+  const root = path.length ? path[0] : getStashFolder(folderId, sc);
   if (!root) return null;
+  if (root.systemKind === 'excerpt' || root.id === 'fld_excerpts') return 'excerpt';
   if (root.systemKind === 'table' || root.id === 'fld_tables') return 'table';
   if (root.systemKind === 'container' || root.id === 'fld_containers') return 'container';
   if (root.systemKind === 'text' || root.id === 'fld_text') return 'text';
   if (root.systemKind === 'media' || root.id === 'fld_media') return 'media';
   if (root.systemKind === 'card' || root.id === 'fld_cards') return 'card';
   const low = String(root.name || '').toLowerCase();
+  if (low.startsWith('excerpt')) return 'excerpt';
   if (low.startsWith('table')) return 'table';
   if (low.startsWith('container')) return 'container';
   if (low.startsWith('text')) return 'text';
@@ -11427,12 +12601,13 @@ function getStashFolderCategoryKind(folderId, scope = 'shelf') {
 }
 
 function getStashFolderMediaType(folderId, scope = 'shelf') {
+  const sc = normalizeDrawerScope(scope);
   if (!folderId) return null;
-  const folder = getStashFolder(folderId, scope);
+  const folder = getStashFolder(folderId, sc);
   if (!folder) return null;
-  // In Library, custom folders are type-agnostic (can hold any media asset mix)
-  if (scope === 'library' && !isSystemCategoryFolder(folder, 'library')) return null;
-  const path = getStashFolderPath(folderId, scope);
+  // In Library (Project or Global), custom folders are type-agnostic (can hold any media asset mix)
+  if (isLibraryScope(sc) && !isSystemCategoryFolder(folder, sc)) return null;
+  const path = getStashFolderPath(folderId, sc);
   for (let i = path.length - 1; i >= 0; i--) {
     const f = path[i];
     if (!f) continue;
@@ -11448,8 +12623,9 @@ function getStashFolderMediaType(folderId, scope = 'shelf') {
 }
 
 function getStashFolderSubType(folderId, scope = 'shelf') {
-  if (!folderId || scope === 'library') return null;
-  const path = getStashFolderPath(folderId, scope);
+  const sc = normalizeDrawerScope(scope);
+  if (!folderId || isLibraryScope(sc)) return null;
+  const path = getStashFolderPath(folderId, sc);
   for (let i = path.length - 1; i >= 0; i--) {
     const f = path[i];
     if (!f) continue;
@@ -11461,40 +12637,47 @@ function getStashFolderSubType(folderId, scope = 'shelf') {
     if (f.id === 'fld_text_numbered') return 'numbered';
     if (f.id === 'fld_containers_sections') return 'section';
     if (f.id === 'fld_containers_layouts') return 'layout';
+    if (f.id === 'fld_excerpts_images') return 'excerpt-image';
+    if (f.id === 'fld_excerpts_text') return 'excerpt-text';
   }
   return null;
 }
 
 function isFolderCompatibleWithKind(folderId, itemKind, subOrMediaType = null, scope = 'shelf') {
+  const sc = normalizeDrawerScope(scope);
   if (!folderId) return false;
-  const folder = getStashFolder(folderId, scope);
+  const folder = getStashFolder(folderId, sc);
   if (!folder) return false;
   const itemCat = getStashCategorySystemKind(itemKind);
-  if (scope === 'library') {
+  if (isLibraryScope(sc)) {
     if (itemCat !== 'media') return false;
     // System group folders (Media, Images) route into their subcategories rather than accepting loose files directly
-    if (isSystemCategoryFolder(folder, 'library') && hasSystemSubcategories(folder.id, 'library')) return false;
+    if (isSystemCategoryFolder(folder, sc) && hasSystemSubcategories(folder.id, sc)) return false;
     // Custom folders in Library are media-type-agnostic
-    if (!isSystemCategoryFolder(folder, 'library')) return true;
-    const folderMedia = getStashFolderMediaType(folder.id, 'library');
+    if (!isSystemCategoryFolder(folder, sc)) return true;
+    const folderMedia = getStashFolderMediaType(folder.id, sc);
     const itemMedia = normalizeStashMediaType(subOrMediaType || (itemKind !== 'media' ? itemKind : null));
     if (folderMedia && itemMedia && folderMedia !== itemMedia) return false;
     return true;
   }
   // Category group folders that hold system subcategories never accept loose items directly
-  if (hasSystemSubcategories(folder.id, 'shelf')) return false;
-  const folderCat = getStashFolderCategoryKind(folder.id, 'shelf');
+  if (hasSystemSubcategories(folder.id, sc)) return false;
+  const folderCat = getStashFolderCategoryKind(folder.id, sc);
   if (folderCat !== itemCat) return false;
   if (itemCat === 'media') {
-    const folderMedia = getStashFolderMediaType(folder.id, 'shelf');
+    const folderMedia = getStashFolderMediaType(folder.id, sc);
     const itemMedia = normalizeStashMediaType(subOrMediaType || (itemKind !== 'media' ? itemKind : null));
     if (folderMedia && itemMedia && folderMedia !== itemMedia) return false;
+  } else if (itemCat === 'excerpt') {
+    const folderSub = getStashFolderSubType(folder.id, sc);
+    const itemSub = normalizeStashSubType(subOrMediaType) || 'excerpt-text';
+    if (folderSub && itemSub && folderSub !== itemSub) return false;
   } else if (itemCat === 'text') {
-    const folderSub = getStashFolderSubType(folder.id, 'shelf');
+    const folderSub = getStashFolderSubType(folder.id, sc);
     const itemSub = normalizeStashSubType(subOrMediaType) || 'paragraph';
     if (folderSub && itemSub && folderSub !== itemSub) return false;
   } else if (itemCat === 'container') {
-    const folderSub = getStashFolderSubType(folder.id, 'shelf');
+    const folderSub = getStashFolderSubType(folder.id, sc);
     const itemSub = normalizeStashSubType(subOrMediaType) || 'layout';
     if (folderSub && itemSub && folderSub !== itemSub) return false;
   }
@@ -11502,15 +12685,15 @@ function isFolderCompatibleWithKind(folderId, itemKind, subOrMediaType = null, s
 }
 
 function inferDefaultFolderIdForKind(kind, subOrMediaType = null, scope = 'shelf') {
-  const folders = scope === 'library'
-    ? getDrawerFolders('library')
-    : (Array.isArray(stashFolders) && stashFolders.length ? stashFolders : createDefaultStashFolders());
-  const targetSys = scope === 'library' ? 'media' : getStashCategorySystemKind(kind);
+  const sc = normalizeDrawerScope(scope);
+  const libMode = isLibraryScope(sc);
+  const folders = getDrawerFolders(sc);
+  const targetSys = libMode ? 'media' : getStashCategorySystemKind(kind);
   if (targetSys === 'media') {
     const normMedia = normalizeStashMediaType(subOrMediaType || (kind !== 'media' ? kind : null)) || 'image';
     const subMatch = folders.find(f => f && f.systemMediaType === normMedia);
     if (subMatch) return subMatch.id;
-    const pfx = scope === 'library' ? 'lib' : 'fld';
+    const pfx = libMode ? 'lib' : 'fld';
     const idByMedia = {
       image: `${pfx}_media_photos`,
       gallery: `${pfx}_media_galleries`,
@@ -11520,7 +12703,16 @@ function inferDefaultFolderIdForKind(kind, subOrMediaType = null, scope = 'shelf
       embed: `${pfx}_media_embeds`
     }[normMedia];
     if (idByMedia && folders.some(f => f && f.id === idByMedia)) return idByMedia;
-    return scope === 'library' ? 'lib_media_photos' : 'fld_media_photos';
+    return libMode ? 'lib_media_photos' : 'fld_media_photos';
+  } else if (targetSys === 'excerpt') {
+    const normSub = normalizeStashSubType(subOrMediaType) || 'excerpt-text';
+    const subMatch = folders.find(f => f && f.systemKind === 'excerpt' && f.systemSubType === normSub);
+    if (subMatch) return subMatch.id;
+    const idByEx = {
+      'excerpt-image': 'fld_excerpts_images',
+      'excerpt-text': 'fld_excerpts_text'
+    }[normSub] || 'fld_excerpts_text';
+    if (folders.some(f => f && f.id === idByEx)) return idByEx;
   } else if (targetSys === 'text') {
     const normSub = normalizeStashSubType(subOrMediaType) || 'paragraph';
     const subMatch = folders.find(f => f && f.systemKind === 'text' && f.systemSubType === normSub);
@@ -11548,20 +12740,21 @@ function inferDefaultFolderIdForKind(kind, subOrMediaType = null, scope = 'shelf
   const byName = folders.find(f => f && f.parentId === null && f.name.toLowerCase().startsWith(targetSys));
   if (byName) return byName.id;
   const root = folders.find(f => f && f.parentId === null) || folders[0];
-  return root ? root.id : (scope === 'library' ? 'lib_media_photos' : 'fld_cards');
+  return root ? root.id : (libMode ? 'lib_media_photos' : 'fld_cards');
 }
 
 function resolveUploadTargetFolderId(activeFolderId, mediaType, scope = 'shelf') {
+  const sc = normalizeDrawerScope(scope);
   const normMedia = normalizeStashMediaType(mediaType) || 'image';
   if (activeFolderId) {
-    const folder = getStashFolder(activeFolderId, scope);
-    if (folder && !isSystemCategoryFolder(folder, scope)) {
-      if (scope === 'library' || isFolderCompatibleWithKind(folder.id, 'media', normMedia, scope)) {
+    const folder = getStashFolder(activeFolderId, sc);
+    if (folder && !isSystemCategoryFolder(folder, sc)) {
+      if (isLibraryScope(sc) || isFolderCompatibleWithKind(folder.id, 'media', normMedia, sc)) {
         return folder.id;
       }
     }
   }
-  return inferDefaultFolderIdForKind('media', normMedia, scope);
+  return inferDefaultFolderIdForKind('media', normMedia, sc);
 }
 
 function getStashFolder(folderId, scope = 'shelf') {
@@ -11602,10 +12795,11 @@ function getStashFolderDescendantIds(folderId, scope = 'shelf') {
 }
 
 function countStashItemsInFolder(folderId, { recursive = true, scope = 'shelf' } = {}) {
-  const items = getDrawerItems(scope);
+  const sc = normalizeDrawerScope(scope);
+  const items = getDrawerItems(sc);
   if (!folderId) return items.length;
-  const validIds = recursive ? getStashFolderDescendantIds(folderId, scope) : new Set([folderId]);
-  return items.filter(it => it && validIds.has(it.folderId || inferDefaultFolderIdForKind(it.kind, it.meta?.mediaType || it.meta?.subType || null, scope))).length;
+  const validIds = recursive ? getStashFolderDescendantIds(folderId, sc) : new Set([folderId]);
+  return items.filter(it => it && validIds.has(it.folderId || inferDefaultFolderIdForKind(it.kind, it.meta?.mediaType || it.meta?.subType || null, sc))).length;
 }
 
 function nextUntitledStashFolderName(parentId, scope = 'shelf') {
@@ -11618,11 +12812,12 @@ function nextUntitledStashFolderName(parentId, scope = 'shelf') {
 }
 
 function createStashFolder(name, parentId = null, opts = {}) {
-  const scope = opts.scope === 'library' ? 'library' : 'shelf';
-  if (scope === 'library') {
-    mediaLibraryFolders = ensureMediaLibraryFolders(mediaLibraryFolders);
-    const cleanParent = parentId && mediaLibraryFolders.some(f => f.id === parentId) ? parentId : null;
-    const resolvedName = (typeof name === 'string' && name.trim()) ? name.trim() : nextUntitledStashFolderName(cleanParent, 'library');
+  const scope = normalizeDrawerScope(opts.scope);
+  if (isLibraryScope(scope)) {
+    const folders = ensureMediaLibraryFolders(getDrawerFolders(scope));
+    setDrawerFolders(scope, folders);
+    const cleanParent = parentId && folders.some(f => f.id === parentId) ? parentId : null;
+    const resolvedName = (typeof name === 'string' && name.trim()) ? name.trim() : nextUntitledStashFolderName(cleanParent, scope);
     const folder = normalizeStashFolder({
       id: `libfld_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       name: resolvedName,
@@ -11630,104 +12825,96 @@ function createStashFolder(name, parentId = null, opts = {}) {
       createdAt: Date.now()
     });
     if (folder) folder.isCustom = true;
-    mediaLibraryFolders.push(folder);
-    if (!opts.silent) saveMediaLibrary();
+    if (!isGlobalScope(scope) && !opts.skipHistory) pushHistory();
+    folders.push(folder);
+    saveDrawerScope(scope, opts);
     if (typeof renderStashDrawer === 'function') renderStashDrawer();
     return folder;
   }
-  stashFolders = ensureStashFolders(stashFolders);
-  const cleanParent = parentId && stashFolders.some(f => f.id === parentId) ? parentId : null;
+  const folders = ensureStashFolders(getDrawerFolders(scope));
+  setDrawerFolders(scope, folders);
+  const cleanParent = parentId && folders.some(f => f.id === parentId) ? parentId : null;
   // Folders can only be added inside leaf type categories or user subfolders (never at root or inside a group folder with system subcategories)
   if (!cleanParent && !opts.allowRoot) return null;
-  if (cleanParent && hasSystemSubcategories(cleanParent, 'shelf') && !opts.allowInCategoryGroup) return null;
-  const resolvedName = (typeof name === 'string' && name.trim()) ? name.trim() : nextUntitledStashFolderName(cleanParent, 'shelf');
+  if (cleanParent && hasSystemSubcategories(cleanParent, scope) && !opts.allowInCategoryGroup) return null;
+  const resolvedName = (typeof name === 'string' && name.trim()) ? name.trim() : nextUntitledStashFolderName(cleanParent, scope);
   const folder = normalizeStashFolder({
     id: `fld_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
     name: resolvedName,
     parentId: cleanParent,
     createdAt: Date.now()
   });
-  if (!opts.skipHistory) pushHistory();
-  stashFolders.push(folder);
-  if (!opts.silent) persist();
+  if (!isGlobalScope(scope) && !opts.skipHistory) pushHistory();
+  folders.push(folder);
+  saveDrawerScope(scope, opts);
   if (typeof renderStashDrawer === 'function') renderStashDrawer();
   return folder;
 }
 
 function renameStashFolder(folderId, newName, opts = {}) {
-  const scope = opts.scope === 'library' ? 'library' : 'shelf';
+  const scope = normalizeDrawerScope(opts.scope);
   const folder = getStashFolder(folderId, scope);
   if (!folder || isSystemCategoryFolder(folder, scope)) return false;
   const clean = typeof newName === 'string' ? newName.trim().slice(0, 48) : '';
   if (!clean || folder.name === clean) return false;
-  if (scope === 'shelf' && !opts.skipHistory) pushHistory();
+  if (!isGlobalScope(scope) && !opts.skipHistory) pushHistory();
   folder.name = clean;
-  if (scope === 'library') {
-    if (!opts.silent) saveMediaLibrary();
-  } else {
-    if (!opts.silent) persist();
-  }
+  saveDrawerScope(scope, opts);
   if (typeof renderStashDrawer === 'function') renderStashDrawer();
   return true;
 }
 
 function deleteStashFolder(folderId, opts = {}) {
-  const scope = opts.scope === 'library' ? 'library' : 'shelf';
+  const scope = normalizeDrawerScope(opts.scope);
   const folders = getDrawerFolders(scope);
   const idx = folders.findIndex(f => f && f.id === folderId);
   if (idx < 0) return false;
   const target = folders[idx];
   if (isSystemCategoryFolder(target, scope)) return false;
   if (folders.length <= 1) return false; // always keep at least one folder
-  if (scope === 'shelf' && !opts.skipHistory) pushHistory();
+  if (!isGlobalScope(scope) && !opts.skipHistory) pushHistory();
   const fallbackParent = target.parentId || null;
   const remainingFolders = folders.filter(f => f.id !== folderId);
   for (const f of remainingFolders) {
     if (f.parentId === folderId) f.parentId = fallbackParent;
   }
-  if (scope === 'library') {
-    mediaLibraryFolders = remainingFolders;
-    for (const it of getDrawerItems('library')) {
+  setDrawerFolders(scope, remainingFolders);
+  if (isLibraryScope(scope)) {
+    for (const it of getDrawerItems(scope)) {
       if (!it || it.folderId !== folderId) continue;
-      if (fallbackParent && isFolderCompatibleWithKind(fallbackParent, it.kind, it.meta?.mediaType || null, 'library')) {
+      if (fallbackParent && isFolderCompatibleWithKind(fallbackParent, it.kind, it.meta?.mediaType || null, scope)) {
         it.folderId = fallbackParent;
       } else {
-        it.folderId = inferDefaultFolderIdForKind('media', it.meta?.mediaType || null, 'library');
+        it.folderId = inferDefaultFolderIdForKind('media', it.meta?.mediaType || null, scope);
       }
     }
-    if (!opts.silent) saveMediaLibrary();
   } else {
     const fallbackItemFolder = fallbackParent || (remainingFolders.find(f => f.parentId === null)?.id || remainingFolders[0].id);
-    for (const it of stashItems) {
+    for (const it of getDrawerItems(scope)) {
       if (it && it.folderId === folderId) it.folderId = fallbackItemFolder;
     }
-    stashFolders = remainingFolders;
-    if (!opts.silent) persist();
   }
+  saveDrawerScope(scope, opts);
   if (typeof renderStashDrawer === 'function') renderStashDrawer();
   return true;
 }
 
 function moveStashItemToFolder(itemId, folderId, opts = {}) {
-  const scope = opts.scope === 'library' ? 'library' : 'shelf';
+  const scope = normalizeDrawerScope(opts.scope);
   const item = getDrawerItems(scope).find(it => it && it.id === itemId);
   const folder = getStashFolder(folderId, scope);
   if (!item || !folder) return false;
   if (!isFolderCompatibleWithKind(folder.id, item.kind, item.meta?.mediaType || item.meta?.subType || null, scope)) return false;
   if (item.folderId === folder.id) return false;
-  if (scope === 'shelf' && !opts.skipHistory) pushHistory();
+  if (!isGlobalScope(scope) && !opts.skipHistory) pushHistory();
   item.folderId = folder.id;
-  if (scope === 'library') {
-    if (!opts.silent) saveMediaLibrary();
-  } else {
-    if (!opts.silent) persist();
-  }
+  saveDrawerScope(scope, opts);
   if (typeof renderStashDrawer === 'function') renderStashDrawer();
   return true;
 }
 
 function moveStashFolderOrder(fromId, toIndex, opts = {}) {
-  const scope = opts.scope === 'library' ? 'library' : 'shelf';
+  const scope = normalizeDrawerScope(opts.scope);
   const folders = getDrawerFolders(scope);
   const fromIdx = folders.findIndex(f => f && f.id === fromId);
   if (fromIdx < 0) return false;
@@ -11735,11 +12922,7 @@ function moveStashFolderOrder(fromId, toIndex, opts = {}) {
   if (fromIdx === clamped) return false;
   const [moved] = folders.splice(fromIdx, 1);
   folders.splice(clamped, 0, moved);
-  if (scope === 'library') {
-    if (!opts.silent) saveMediaLibrary();
-  } else {
-    if (!opts.silent) persist();
-  }
+  saveDrawerScope(scope, opts);
   if (typeof renderStashDrawer === 'function') renderStashDrawer();
   return true;
 }
@@ -11747,7 +12930,7 @@ function moveStashFolderOrder(fromId, toIndex, opts = {}) {
 /* ---------------- IndexedDB Media Blob Store & Reference-Checked GC ---------------- */
 const _mediaBlobUrlCache = new Map();
 const _mediaBlobMemFallback = new Map();
-const _mediaBlobPendingHydrate = new Set();
+const _mediaBlobPendingHydrate = new Map();
 let _mediaBlobDbPromise = null;
 let _mediaHydrateFlushTimer = null;
 
@@ -11765,10 +12948,22 @@ function toIdbMediaRef(blobId) {
   return clean ? `${IDB_MEDIA_PREFIX}${clean}` : '';
 }
 
-function openMediaBlobDB() {
+let _storagePersistRequested = false;
+function ensurePersistentBrowserStorage() {
+  if (_storagePersistRequested) return;
+  _storagePersistRequested = true;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
+      navigator.storage.persist().catch(() => {});
+    }
+  } catch (_) {}
+}
+
+function openMediaBlobDB(forceReopen = false) {
   if (typeof indexedDB === 'undefined' || !indexedDB || typeof indexedDB.open !== 'function') {
     return Promise.resolve(null);
   }
+  if (forceReopen) _mediaBlobDbPromise = null;
   if (_mediaBlobDbPromise) return _mediaBlobDbPromise;
   _mediaBlobDbPromise = new Promise(resolve => {
     try {
@@ -11779,8 +12974,24 @@ function openMediaBlobDB() {
           db.createObjectStore(MEDIA_BLOB_STORE_NAME, { keyPath: 'id' });
         }
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        const db = req.result;
+        try {
+          db.onversionchange = () => {
+            try { db.close(); } catch (_) {}
+            _mediaBlobDbPromise = null;
+          };
+          db.onclose = () => {
+            _mediaBlobDbPromise = null;
+          };
+        } catch (_) {}
+        resolve(db);
+      };
       req.onerror = () => {
+        _mediaBlobDbPromise = null;
+        resolve(null);
+      };
+      req.onblocked = () => {
         _mediaBlobDbPromise = null;
         resolve(null);
       };
@@ -11838,8 +13049,23 @@ async function putMediaBlob(blobOrDataUrl, opts = {}) {
   let immediateUrl = '';
 
   if (typeof Blob !== 'undefined' && blobOrDataUrl instanceof Blob) {
-    blobObj = blobOrDataUrl;
-    mimeType = mimeType || blobObj.type || 'application/octet-stream';
+    mimeType = mimeType || blobOrDataUrl.type || 'application/octet-stream';
+    const rawSize = Number(blobOrDataUrl.size) || 0;
+    // Materialize File/Blob bytes into a standalone ArrayBuffer-backed Blob so IndexedDB
+    // never keeps a fragile OS file handle that throws NotReadableError after reload.
+    if (rawSize > 0 && rawSize <= 100 * 1024 * 1024 && typeof blobOrDataUrl.arrayBuffer === 'function') {
+      try {
+        const buf = await blobOrDataUrl.arrayBuffer();
+        if (buf && buf.byteLength) {
+          blobObj = new Blob([buf], { type: mimeType });
+        }
+      } catch (_) {}
+    }
+    if (!blobObj) {
+      blobObj = (blobOrDataUrl.type && blobOrDataUrl.type === mimeType)
+        ? blobOrDataUrl
+        : new Blob([blobOrDataUrl], { type: mimeType });
+    }
     byteSize = byteSize || blobObj.size || 0;
     if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
       immediateUrl = URL.createObjectURL(blobObj);
@@ -11861,6 +13087,8 @@ async function putMediaBlob(blobOrDataUrl, opts = {}) {
     throw new Error('Invalid media payload');
   }
 
+  ensurePersistentBrowserStorage();
+
   const record = {
     id: blobId,
     blob: blobObj,
@@ -11874,8 +13102,9 @@ async function putMediaBlob(blobOrDataUrl, opts = {}) {
   _mediaBlobMemFallback.set(blobId, record);
   if (immediateUrl) _mediaBlobUrlCache.set(blobId, immediateUrl);
 
-  const db = await openMediaBlobDB();
-  if (db) {
+  const writeRecord = async (forceReopen) => {
+    const db = await openMediaBlobDB(forceReopen);
+    if (!db) return false;
     await new Promise((resolve, reject) => {
       try {
         const tx = db.transaction(MEDIA_BLOB_STORE_NAME, 'readwrite');
@@ -11888,6 +13117,17 @@ async function putMediaBlob(blobOrDataUrl, opts = {}) {
         reject(err);
       }
     });
+    return true;
+  };
+
+  try {
+    await writeRecord(false);
+  } catch (err) {
+    if (err && (err.name === 'InvalidStateError' || /closing|closed/i.test(String(err.message || '')))) {
+      await writeRecord(true);
+    } else {
+      throw err;
+    }
   }
 
   return {
@@ -11932,36 +13172,100 @@ async function hydrateMediaBlob(blobId) {
       return url;
     }
   }
-  if (_mediaBlobPendingHydrate.has(cleanId)) return '';
-  _mediaBlobPendingHydrate.add(cleanId);
-  try {
-    const db = await openMediaBlobDB();
-    if (!db) return '';
-    const rec = await new Promise(resolve => {
+  if (_mediaBlobPendingHydrate.has(cleanId)) return _mediaBlobPendingHydrate.get(cleanId);
+  const task = (async () => {
+    try {
+      const db = await openMediaBlobDB();
+      if (!db) return '';
+      const rec = await new Promise(resolve => {
+        try {
+          const tx = db.transaction(MEDIA_BLOB_STORE_NAME, 'readonly');
+          const req = tx.objectStore(MEDIA_BLOB_STORE_NAME).get(cleanId);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
+      });
+      if (!rec) return '';
+      _mediaBlobMemFallback.set(cleanId, rec);
+      let url = '';
+      if (rec.blob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        url = URL.createObjectURL(rec.blob);
+      } else if (typeof rec.dataUrl === 'string' && rec.dataUrl) {
+        url = rec.dataUrl;
+      }
+      if (url) {
+        _mediaBlobUrlCache.set(cleanId, url);
+        scheduleMediaHydrationRefresh();
+      }
+      return url;
+    } finally {
+      _mediaBlobPendingHydrate.delete(cleanId);
+    }
+  })();
+  _mediaBlobPendingHydrate.set(cleanId, task);
+  return task;
+}
+
+async function getMediaBlobBinary(raw) {
+  const bid = extractIdbBlobId(raw);
+  if (!bid) return null;
+  const toBytes = async rec => {
+    if (!rec) return null;
+    if (rec.blob && typeof rec.blob.arrayBuffer === 'function') {
+      try {
+        const buf = await rec.blob.arrayBuffer();
+        if (buf && buf.byteLength) return new Uint8Array(buf);
+      } catch (_) {}
+    }
+    if (typeof rec.dataUrl === 'string' && rec.dataUrl) {
+      try {
+        const b = dataUrlToBlob(rec.dataUrl);
+        if (b && typeof b.arrayBuffer === 'function') {
+          const buf = await b.arrayBuffer();
+          if (buf && buf.byteLength) return new Uint8Array(buf);
+        }
+      } catch (_) {}
+    }
+    if (rec.url && typeof rec.url === 'string' && typeof fetch === 'function') {
+      try {
+        const resp = await fetch(rec.url);
+        if (resp.ok) {
+          const buf = await resp.arrayBuffer();
+          if (buf && buf.byteLength) return new Uint8Array(buf);
+        }
+      } catch (_) {}
+    }
+    return null;
+  };
+  const mem = _mediaBlobMemFallback.get(bid);
+  const memBytes = await toBytes(mem);
+  if (memBytes && memBytes.byteLength) return memBytes;
+
+  const readRecord = async (forceReopen) => {
+    const db = await openMediaBlobDB(forceReopen);
+    if (!db) return null;
+    return new Promise((resolve, reject) => {
       try {
         const tx = db.transaction(MEDIA_BLOB_STORE_NAME, 'readonly');
-        const req = tx.objectStore(MEDIA_BLOB_STORE_NAME).get(cleanId);
+        const req = tx.objectStore(MEDIA_BLOB_STORE_NAME).get(bid);
         req.onsuccess = () => resolve(req.result || null);
         req.onerror = () => resolve(null);
-      } catch (_) {
-        resolve(null);
+      } catch (err) {
+        reject(err);
       }
     });
-    if (!rec) return '';
-    let url = '';
-    if (rec.blob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-      url = URL.createObjectURL(rec.blob);
-    } else if (typeof rec.dataUrl === 'string' && rec.dataUrl) {
-      url = rec.dataUrl;
-    }
-    if (url) {
-      _mediaBlobUrlCache.set(cleanId, url);
-      scheduleMediaHydrationRefresh();
-    }
-    return url;
-  } finally {
-    _mediaBlobPendingHydrate.delete(cleanId);
+  };
+
+  let rec = null;
+  try {
+    rec = await readRecord(false);
+  } catch (err) {
+    try { rec = await readRecord(true); } catch (_) { rec = null; }
   }
+  if (rec) _mediaBlobMemFallback.set(bid, rec);
+  return toBytes(rec);
 }
 
 function resolveMediaUrl(raw, fallbackThumb = '') {
@@ -12003,12 +13307,14 @@ function collectIdbBlobIdsFromValue(val, out = new Set()) {
 
 function collectAllReferencedIdbBlobIds() {
   const refs = new Set();
-  // 1. Global Media Library
+  // 1. Global Media Library & Global Shelf
   collectIdbBlobIdsFromValue(mediaLibraryItems, refs);
-  // 2. Active map live canvas nodes & active map Shelf
+  collectIdbBlobIdsFromValue(globalShelfItems, refs);
+  // 2. Active map live canvas nodes, Project Shelf & Project Library
   collectIdbBlobIdsFromValue(nodes, refs);
   collectIdbBlobIdsFromValue(stashItems, refs);
-  // 3. Every saved map in library.maps (canvas nodes + per-map Shelf items)
+  collectIdbBlobIdsFromValue(projectLibraryItems, refs);
+  // 3. Every saved map in library.maps (canvas nodes + per-map Shelf & Project Library items)
   if (library && Array.isArray(library.maps)) {
     for (const m of library.maps) {
       if (!m) continue;
@@ -12016,7 +13322,13 @@ function collectAllReferencedIdbBlobIds() {
       if (m.id === library.activeId) continue;
       collectIdbBlobIdsFromValue(m.nodes, refs);
       collectIdbBlobIdsFromValue(m.stashItems, refs);
+      collectIdbBlobIdsFromValue(m.projectLibraryItems, refs);
     }
+  }
+  // 4. Sources & cropped source region excerpts
+  if (typeof sourcesStore !== 'undefined' && sourcesStore) {
+    collectIdbBlobIdsFromValue(sourcesStore.sources, refs);
+    collectIdbBlobIdsFromValue(sourcesStore.marks, refs);
   }
   return refs;
 }
@@ -12067,6 +13379,129 @@ function hydrateAllReferencedMediaBlobs() {
   refs.forEach(bid => {
     if (!_mediaBlobUrlCache.has(bid)) hydrateMediaBlob(bid);
   });
+}
+
+function propagateReLinkedMediaRefToAllStores({ oldRef = '', newRef = '', newBlobId = '', sourceId = '', title = '', kind = 'pdf', coverSrc = '', pageCount = 0 } = {}) {
+  if (!newRef) return 0;
+  let updated = 0;
+  const normTitle = t => String(t || '').toLowerCase().replace(/\.pdf$/i, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const targetTitle = normTitle(title);
+  const cleanOld = String(oldRef || '').trim();
+  const blobId = newBlobId || extractIdbBlobId(newRef) || '';
+  const isMatch = (ref, srcId, nodeTitle, nodeKind) => {
+    if (sourceId && srcId && srcId === sourceId) return true;
+    if (cleanOld && ref && ref === cleanOld) return true;
+    if (targetTitle && nodeTitle && (!kind || nodeKind === kind || (kind === 'pdf' && nodeKind === 'textbook'))) {
+      if (normTitle(nodeTitle) === targetTitle) return true;
+    }
+    return false;
+  };
+  const patchNodes = list => {
+    if (!Array.isArray(list)) return false;
+    let dirty = false;
+    for (const n of list) {
+      if (!n) continue;
+      if (n.nodeKind === 'media' && n.media) {
+        const mt = n.media.mediaType;
+        const mRef = n.media.src || n.media.embedUrl || '';
+        const mTitle = n.media.title || n.title || '';
+        if (isMatch(mRef, n.media.sourceId || '', mTitle, mt)) {
+          if (mt === 'pdf') {
+            n.media.src = newRef;
+            n.media.embedUrl = newRef;
+          } else if (mt === 'video') {
+            n.media.embedUrl = newRef;
+          } else {
+            n.media.src = newRef;
+          }
+          if (blobId) n.media.assetBlobId = blobId;
+          if (sourceId && !n.media.sourceId) n.media.sourceId = sourceId;
+          if (coverSrc && !n.media.thumbSrc) n.media.thumbSrc = coverSrc;
+          if (pageCount > 0) n.media.pageCount = pageCount;
+          dirty = true;
+          updated++;
+        }
+      }
+      if (n.table && Array.isArray(n.table.rows)) {
+        for (const row of n.table.rows) {
+          if (!Array.isArray(row)) continue;
+          for (const cell of row) {
+            if (!cell || !Array.isArray(cell.items)) continue;
+            for (const ci of cell.items) {
+              if (!ci) continue;
+              const cRef = ci.src || ci.embedUrl || '';
+              const cTitle = ci.title || ci.caption || '';
+              if (isMatch(cRef, ci.sourceId || '', cTitle, ci.kind)) {
+                if (ci.kind === 'video') ci.embedUrl = newRef;
+                else ci.src = newRef;
+                if (blobId) ci.assetBlobId = blobId;
+                if (coverSrc && !ci.thumbSrc) ci.thumbSrc = coverSrc;
+                if (pageCount > 0) ci.pageCount = pageCount;
+                dirty = true;
+                updated++;
+              }
+            }
+          }
+        }
+      }
+    }
+    return dirty;
+  };
+  const patchDrawer = items => {
+    if (!Array.isArray(items)) return false;
+    let dirty = false;
+    for (const it of items) {
+      if (!it || it.kind !== 'media') continue;
+      const root = Array.isArray(it.nodes) ? (it.nodes.find(n => n && n.id === it.rootNodeId) || it.nodes[0]) : null;
+      const mRef = root?.media?.src || root?.media?.embedUrl || it.meta?.src || it.meta?.embedUrl || '';
+      const mt = root?.media?.mediaType || it.meta?.mediaType || '';
+      if (!isMatch(mRef, root?.media?.sourceId || '', it.title || root?.media?.title || '', mt)) continue;
+      if (patchNodes(it.nodes)) dirty = true;
+      if (it.meta) {
+        if (mt === 'video') it.meta.embedUrl = newRef;
+        else {
+          it.meta.src = newRef;
+          if (mt === 'pdf') it.meta.embedUrl = newRef;
+        }
+        if (coverSrc && !it.meta.thumbSrc) it.meta.thumbSrc = coverSrc;
+      }
+      if (blobId) it.assetBlobId = blobId;
+      if (coverSrc && !it.thumbSrc) it.thumbSrc = coverSrc;
+      dirty = true;
+    }
+    return dirty;
+  };
+
+  let needPersist = false;
+  if (patchNodes(nodes)) needPersist = true;
+  if (patchDrawer(stashItems)) {
+    saveDrawerScope('shelf');
+    needPersist = true;
+  }
+  if (patchDrawer(projectLibraryItems)) {
+    saveDrawerScope('project_library');
+    needPersist = true;
+  }
+  if (patchDrawer(mediaLibraryItems)) {
+    saveDrawerScope('library');
+  }
+  if (patchDrawer(globalShelfItems)) {
+    saveDrawerScope('global_shelf');
+  }
+  if (library && Array.isArray(library.maps)) {
+    const activeId = library.activeId;
+    for (const mp of library.maps) {
+      if (!mp || mp.id === activeId) continue;
+      if (patchNodes(mp.nodes)) needPersist = true;
+      if (patchDrawer(mp.stashItems)) needPersist = true;
+      if (patchDrawer(mp.projectLibraryItems)) needPersist = true;
+    }
+  }
+  if (needPersist && typeof persist === 'function') persist();
+  return updated;
+}
+if (typeof window !== 'undefined') {
+  window.propagateReLinkedMediaRefToAllStores = propagateReLinkedMediaRefToAllStores;
 }
 
 /* ---------------- Media Library Deduplication & Upload Helpers ---------------- */
@@ -12184,7 +13619,7 @@ function getShelfItemStackKey(item) {
 
 function groupShelfItemsIntoStacks(items, scope = 'shelf') {
   if (!Array.isArray(items) || !items.length) return [];
-  if (scope !== 'shelf') {
+  if (isLibraryScope(scope)) {
     return items.map(it => ({ key: it.id, item: it, items: [it], count: 1 }));
   }
   const stacks = [];
@@ -12207,7 +13642,7 @@ function groupShelfItemsIntoStacks(items, scope = 'shelf') {
 
 function addUploadedMediaItemToDrawer(payload, opts = {}) {
   if (!payload || typeof payload !== 'object') return null;
-  const scope = opts.scope === 'library' ? 'library' : 'shelf';
+  const scope = normalizeDrawerScope(opts.scope);
   const mediaType = normalizeStashMediaType(payload.mediaType || payload.type) || 'image';
   const targetFolderId = opts.folderId && isFolderCompatibleWithKind(opts.folderId, 'media', mediaType, scope)
     ? opts.folderId
@@ -12245,15 +13680,22 @@ function addUploadedMediaItemToDrawer(payload, opts = {}) {
   } else if (mediaType === 'video') {
     mediaCfg.embedUrl = payload.embedUrl || payload.src || '';
     mediaCfg.isDirectVideo = payload.isDirectVideo !== false;
+    if (payload.thumbSrc) mediaCfg.thumbSrc = payload.thumbSrc;
   } else if (mediaType === 'pdf') {
     mediaCfg.src = payload.src || '';
     mediaCfg.embedUrl = payload.embedUrl || payload.src || '';
+    if (payload.thumbSrc) mediaCfg.thumbSrc = payload.thumbSrc;
+    if (Number.isFinite(Number(payload.pdfPage)) && Number(payload.pdfPage) >= 1) mediaCfg.pdfPage = Math.floor(Number(payload.pdfPage));
+    if (Number.isFinite(Number(payload.pageCount)) && Number(payload.pageCount) >= 1) mediaCfg.pageCount = Math.floor(Number(payload.pageCount));
   } else if (mediaType === 'embed') {
     mediaCfg.embedUrl = payload.embedUrl || payload.url || '';
     mediaCfg.url = payload.url || payload.embedUrl || '';
   } else if (mediaType === 'gallery') {
     mediaCfg.items = Array.isArray(payload.items) ? payload.items : [];
   }
+  if (payload.sourceId) mediaCfg.sourceId = String(payload.sourceId).trim();
+  const resolvedBlobId = payload.assetBlobId || extractIdbBlobId(payload.src) || extractIdbBlobId(payload.embedUrl) || '';
+  if (resolvedBlobId) mediaCfg.assetBlobId = resolvedBlobId;
 
   const tempId = uid();
   const mediaNode = normalizeNode({
@@ -12286,25 +13728,29 @@ function addUploadedMediaItemToDrawer(payload, opts = {}) {
   }, scope);
 
   if (!item) return null;
-  if (scope === 'library') {
-    mediaLibraryFolders = ensureMediaLibraryFolders(mediaLibraryFolders);
-    const existingDup = findMediaLibraryDuplicate(item);
+  if (isLibraryScope(scope)) {
+    setDrawerFolders(scope, ensureMediaLibraryFolders(getDrawerFolders(scope)));
+    const targetItems = getDrawerItems(scope);
+    const existingDup = findMediaLibraryDuplicate(item, targetItems);
     if (existingDup) {
       if (typeof opts.onDuplicate === 'function') opts.onDuplicate(existingDup);
       return null;
     }
-    mediaLibraryItems.unshift(item);
-    if (!opts.silent) saveMediaLibrary();
+    if (!isGlobalScope(scope) && !opts.skipHistory) pushHistory();
+    targetItems.unshift(item);
+    saveDrawerScope(scope, opts);
   } else {
-    if (!opts.skipHistory) pushHistory();
-    stashItems.unshift(item);
-    if (!opts.silent) persist();
+    setDrawerFolders(scope, ensureStashFolders(getDrawerFolders(scope)));
+    if (!isGlobalScope(scope) && !opts.skipHistory) pushHistory();
+    getDrawerItems(scope).unshift(item);
+    saveDrawerScope(scope, opts);
   }
   if (typeof renderStashDrawer === 'function') renderStashDrawer();
   return item;
 }
 
 function copyNodesToMediaLibrary(nodeIds, opts = {}) {
+  const scope = isLibraryScope(opts.scope) ? normalizeDrawerScope(opts.scope) : 'library';
   const ids = Array.isArray(nodeIds) ? Array.from(new Set(nodeIds.filter(Boolean))) : [nodeIds].filter(Boolean);
   if (!ids.length) return { items: [], copied: [], duplicates: [], skippedDuplicates: 0, rejectedNonMedia: false };
   const targets = ids.map(id => node(id)).filter(Boolean);
@@ -12312,36 +13758,42 @@ function copyNodesToMediaLibrary(nodeIds, opts = {}) {
   const rejectedNonMedia = targets.length > mediaTargets.length;
   if (!mediaTargets.length) return { items: [], copied: [], duplicates: [], skippedDuplicates: 0, rejectedNonMedia: true };
 
-  mediaLibraryFolders = ensureMediaLibraryFolders(mediaLibraryFolders);
+  setDrawerFolders(scope, ensureMediaLibraryFolders(getDrawerFolders(scope)));
+  const targetItems = getDrawerItems(scope);
   const created = [];
   const duplicates = [];
+  let pushedHist = false;
   for (const rt of mediaTargets) {
     const snap = normalizeNode(structuredClone(rt));
     snap.parent = null;
     const mType = classifyStashItemSubType(snap) || 'image';
     const requestedFolderId = (typeof opts.folderId === 'string' && opts.folderId.trim()) ? opts.folderId.trim() : '';
-    const targetFolderId = (requestedFolderId && isFolderCompatibleWithKind(requestedFolderId, 'media', mType, 'library'))
+    const targetFolderId = (requestedFolderId && isFolderCompatibleWithKind(requestedFolderId, 'media', mType, scope))
       ? requestedFolderId
-      : inferDefaultFolderIdForKind('media', mType, 'library');
+      : inferDefaultFolderIdForKind('media', mType, scope);
 
     const rawSrc = snap.media?.src || snap.media?.embedUrl || '';
     const item = normalizeStashItem({
       rootNodeId: snap.id,
       kind: 'media',
-      storage: 'library',
+      storage: scope,
       folderId: targetFolderId,
       title: snap.media?.title || snap.media?.caption || snap.title || 'Media',
       assetBlobId: extractIdbBlobId(rawSrc),
       nodes: [snap],
       createdAt: Date.now()
-    }, 'library');
+    }, scope);
     if (item) {
-      const existingDup = findMediaLibraryDuplicate(item);
+      const existingDup = findMediaLibraryDuplicate(item, targetItems);
       if (existingDup) {
         duplicates.push(existingDup);
         continue;
       }
-      mediaLibraryItems.unshift(item);
+      if (!isGlobalScope(scope) && !opts.skipHistory && !pushedHist) {
+        pushHistory();
+        pushedHist = true;
+      }
+      targetItems.unshift(item);
       created.push(item);
       // Upgrade inline data URLs into IndexedDB asynchronously so permanent Library never bloats localStorage
       if (typeof rawSrc === 'string' && rawSrc.startsWith('data:') && typeof indexedDB !== 'undefined') {
@@ -12349,7 +13801,7 @@ function copyNodesToMediaLibrary(nodeIds, opts = {}) {
         const mimeType = mimeMatch ? mimeMatch[1] : '';
         putMediaBlob(rawSrc, { mimeType, fileName: item.title }).then(saved => {
           if (!saved || !saved.ref) return;
-          const liveItem = mediaLibraryItems.find(it => it && it.id === item.id);
+          const liveItem = getDrawerItems(scope).find(it => it && it.id === item.id);
           if (!liveItem) return;
           const rn = liveItem.nodes?.find(n => n.id === liveItem.rootNodeId) || liveItem.nodes?.[0];
           if (rn && rn.media) {
@@ -12363,17 +13815,18 @@ function copyNodesToMediaLibrary(nodeIds, opts = {}) {
           liveItem.assetBlobId = saved.blobId;
           liveItem.mimeType = saved.mimeType || liveItem.mimeType;
           liveItem.byteSize = saved.byteSize || liveItem.byteSize;
-          saveMediaLibrary();
+          saveDrawerScope(scope, {});
         }).catch(() => {});
       }
     }
   }
-  if (created.length && !opts.silent) saveMediaLibrary();
+  if (created.length) saveDrawerScope(scope, opts);
   if (typeof renderStashDrawer === 'function') renderStashDrawer();
   return { items: created, copied: created, duplicates, skippedDuplicates: duplicates.length, rejectedNonMedia };
 }
 
 function copyTableCellItemToLibrary(itemId, opts = {}) {
+  const scope = isLibraryScope(opts.scope) ? normalizeDrawerScope(opts.scope) : 'library';
   const entry = typeof findTableCellItemEntry === 'function' ? findTableCellItemEntry(itemId) : null;
   if (!entry) return null;
   const mediaCfg = tableCellItemToCanvasMedia(entry.item);
@@ -12389,10 +13842,11 @@ function copyTableCellItemToLibrary(itemId, opts = {}) {
     coverSrc: mediaCfg.coverSrc || '',
     artist: mediaCfg.artist || '',
     duration: mediaCfg.duration || 0
-  }, { scope: 'library', folderId: opts.folderId, activeFolderId: opts.activeFolderId, silent: opts.silent, onDuplicate: opts.onDuplicate });
+  }, { scope, folderId: opts.folderId, activeFolderId: opts.activeFolderId, silent: opts.silent, skipHistory: opts.skipHistory, onDuplicate: opts.onDuplicate });
 }
 
 function copyGalleryItemToLibrary(nodeId, itemId, opts = {}) {
+  const scope = isLibraryScope(opts.scope) ? normalizeDrawerScope(opts.scope) : 'library';
   const srcNode = node(nodeId);
   if (!srcNode || !isCanvasGallery(srcNode)) return null;
   const srcItems = Array.isArray(srcNode.media?.items) ? srcNode.media.items : [];
@@ -12405,43 +13859,48 @@ function copyGalleryItemToLibrary(nodeId, itemId, opts = {}) {
     src: mediaCfg.src || '',
     title: mediaCfg.caption || 'Photo',
     caption: mediaCfg.caption || ''
-  }, { scope: 'library', folderId: opts.folderId, activeFolderId: opts.activeFolderId, silent: opts.silent, onDuplicate: opts.onDuplicate });
+  }, { scope, folderId: opts.folderId, activeFolderId: opts.activeFolderId, silent: opts.silent, skipHistory: opts.skipHistory, onDuplicate: opts.onDuplicate });
 }
 
 function copyDrawerItemBetweenScopes(itemId, fromScope, toScope, opts = {}) {
-  if (fromScope === toScope) return null;
-  const srcList = getDrawerItems(fromScope);
+  const srcScope = normalizeDrawerScope(fromScope);
+  const dstScope = normalizeDrawerScope(toScope);
+  if (srcScope === dstScope) return null;
+  const srcList = getDrawerItems(srcScope);
   const srcItem = srcList.find(it => it && it.id === itemId);
   if (!srcItem) return null;
-  if (toScope === 'library' && srcItem.kind !== 'media') return null;
+  if (isLibraryScope(dstScope) && srcItem.kind !== 'media') return null;
   const clonedNodes = structuredClone(srcItem.nodes || []);
   const subType = srcItem.meta?.mediaType || srcItem.meta?.subType || null;
   const reqFolder = (typeof opts.folderId === 'string' && opts.folderId.trim()) ? opts.folderId.trim() : '';
-  const targetFolder = (reqFolder && isFolderCompatibleWithKind(reqFolder, srcItem.kind, subType, toScope))
+  const targetFolder = (reqFolder && isFolderCompatibleWithKind(reqFolder, srcItem.kind, subType, dstScope))
     ? reqFolder
-    : inferDefaultFolderIdForKind(srcItem.kind, subType, toScope);
+    : inferDefaultFolderIdForKind(srcItem.kind, subType, dstScope);
   const copy = normalizeStashItem({
     ...structuredClone(srcItem),
     id: undefined,
-    storage: toScope,
+    storage: dstScope,
     folderId: targetFolder,
     nodes: clonedNodes,
     createdAt: Date.now()
-  }, toScope);
+  }, dstScope);
   if (!copy) return null;
-  if (toScope === 'library') {
-    mediaLibraryFolders = ensureMediaLibraryFolders(mediaLibraryFolders);
-    const existingDup = findMediaLibraryDuplicate(copy);
+  const dstList = getDrawerItems(dstScope);
+  if (isLibraryScope(dstScope)) {
+    setDrawerFolders(dstScope, ensureMediaLibraryFolders(getDrawerFolders(dstScope)));
+    const existingDup = findMediaLibraryDuplicate(copy, dstList);
     if (existingDup) {
       if (typeof opts.onDuplicate === 'function') opts.onDuplicate(existingDup);
       return null;
     }
-    mediaLibraryItems.unshift(copy);
-    if (!opts.silent) saveMediaLibrary();
+    if (!isGlobalScope(dstScope) && !opts.skipHistory) pushHistory();
+    dstList.unshift(copy);
+    saveDrawerScope(dstScope, opts);
   } else {
-    if (!opts.skipHistory) pushHistory();
-    stashItems.unshift(copy);
-    if (!opts.silent) persist();
+    setDrawerFolders(dstScope, ensureStashFolders(getDrawerFolders(dstScope)));
+    if (!isGlobalScope(dstScope) && !opts.skipHistory) pushHistory();
+    dstList.unshift(copy);
+    saveDrawerScope(dstScope, opts);
   }
   if (typeof renderStashDrawer === 'function') renderStashDrawer();
   return copy;
@@ -12885,7 +14344,7 @@ function executeSlashCommandOnPageNode(refNodeId, cmdId, opts = {}) {
   const act = cmd.action;
   const remainingText = typeof opts.remainingText === 'string' ? opts.remainingText.trim() : '';
   const remainingHtml = typeof opts.remainingHtml === 'string' ? opts.remainingHtml.trim() : '';
-  const hasRich = remainingText && /<(b|strong|i|em|u|s|strike|mark|span)\b/i.test(remainingHtml);
+  const hasRich = remainingText && /<(a|b|strong|i|em|u|s|strike|mark|span)\b/i.test(remainingHtml);
   const isTitleRole = ref.pageBlockRole === 'title';
 
   // In-place line transformations (headings, lists, plain text) on a Page text block
@@ -13233,6 +14692,12 @@ function saveDataBlocksStore() {
     };
     if (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.setItem === 'function') {
       localStorage.setItem(DATA_BLOCKS_STORAGE_KEY, JSON.stringify(payload));
+    }
+    if (typeof idbWriteStateBackup === 'function') {
+      idbWriteStateBackup('datablocks', payload);
+    }
+    if (typeof window !== 'undefined' && window.MindspaceCloud && typeof window.MindspaceCloud.scheduleSyncBundle === 'function') {
+      window.MindspaceCloud.scheduleSyncBundle('datablocks');
     }
     return true;
   } catch (_) {
@@ -13785,6 +15250,12 @@ function projectWorkspaceRecords() {
       if (isDataBlockEnabled(n) && (n.dataBlock.role === 'row' || n.dataBlock.role === 'record')) {
         const resolved = resolveNodeDataBlock(n, list, m);
         if (!resolved) continue;
+        const primarySourceAnchor = n.sourceExcerpt || (Array.isArray(n.sourceRefs) && n.sourceRefs[0]) || null;
+        const allNodeSourceRefs = [
+          ...(n.sourceExcerpt ? [n.sourceExcerpt] : []),
+          ...(Array.isArray(n.sourceRefs) ? n.sourceRefs : [])
+        ];
+        const sourceMarkTags = typeof getNodeHiddenSourceTags === 'function' ? getNodeHiddenSourceTags(n) : [];
         records.push({
           recordKey: `${m.id}::${n.id}`,
           isUnplaced: false,
@@ -13806,6 +15277,9 @@ function projectWorkspaceRecords() {
           parentRelation: resolved.parentRelation,
           slotAttachments: resolved.slotAttachments,
           ownMedia: resolved.ownMedia,
+          sourceAnchor: primarySourceAnchor ? structuredClone(primarySourceAnchor) : null,
+          sourceRefs: allNodeSourceRefs.map(r => structuredClone(r)),
+          sourceTags: sourceMarkTags,
           origin: { mapId: m.id, mapName: m.name, mode: m.mode, nodeId: n.id },
           updatedAt: m.updatedAt
         });
@@ -14088,4 +15562,351 @@ function jumpToRecordOrigin(mapId, nodeId) {
   }
   return true;
 }
+
+// ---------- Resilient IndexedDB Full-State Backup & Cloud Sync Bridge ----------
+const STATE_BACKUP_DB_NAME = 'dimensionelle.stateBackup.v1';
+const STATE_BACKUP_STORE = 'state';
+let _stateBackupDbPromise = null;
+
+function openStateBackupDB() {
+  if (typeof indexedDB === 'undefined' || !indexedDB || typeof indexedDB.open !== 'function') {
+    return Promise.resolve(null);
+  }
+  if (_stateBackupDbPromise) return _stateBackupDbPromise;
+  _stateBackupDbPromise = new Promise(resolve => {
+    try {
+      const req = indexedDB.open(STATE_BACKUP_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STATE_BACKUP_STORE)) {
+          db.createObjectStore(STATE_BACKUP_STORE, { keyPath: 'key' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch (_) {
+      resolve(null);
+    }
+  });
+  return _stateBackupDbPromise;
+}
+
+function idbWriteStateBackup(key, data) {
+  if (!key || typeof indexedDB === 'undefined') return Promise.resolve(false);
+  return openStateBackupDB().then(db => {
+    if (!db) return false;
+    return new Promise(resolve => {
+      try {
+        const tx = db.transaction(STATE_BACKUP_STORE, 'readwrite');
+        tx.objectStore(STATE_BACKUP_STORE).put({
+          key: String(key),
+          updatedAt: Date.now(),
+          data: structuredClone(data)
+        });
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch (_) {
+        resolve(false);
+      }
+    });
+  });
+}
+
+function idbReadStateBackup(key) {
+  if (!key || typeof indexedDB === 'undefined') return Promise.resolve(null);
+  return openStateBackupDB().then(db => {
+    if (!db) return null;
+    return new Promise(resolve => {
+      try {
+        const tx = db.transaction(STATE_BACKUP_STORE, 'readonly');
+        const req = tx.objectStore(STATE_BACKUP_STORE).get(String(key));
+        req.onsuccess = () => resolve(req.result ? req.result.data : null);
+        req.onerror = () => resolve(null);
+      } catch (_) {
+        resolve(null);
+      }
+    });
+  });
+}
+
+function normalizeWorkspaceMapRecord(m) {
+  if (!m || !Array.isArray(m.nodes)) return null;
+  const mode = normalizeWorkspaceMode(m.mode);
+  if (!valid(m.nodes, mode)) return null;
+  const fallbackName = mode === 'page' ? 'Untitled page' : (mode === 'freeform' ? 'Untitled board' : 'Untitled map');
+  return {
+    id: String(m.id || uid()),
+    name: String(m.name || fallbackName),
+    mode,
+    updatedAt: Number(m.updatedAt) || Date.now(),
+    settings: cleanSettings(m.settings),
+    nodes: m.nodes.map(normalizeNode),
+    stashFolders: ensureStashFolders(m.stashFolders),
+    stashItems: Array.isArray(m.stashItems) ? m.stashItems.map(it => normalizeStashItem(it, 'shelf')).filter(Boolean) : [],
+    projectLibraryFolders: ensureMediaLibraryFolders(m.projectLibraryFolders),
+    projectLibraryItems: Array.isArray(m.projectLibraryItems) ? m.projectLibraryItems.map(it => normalizeStashItem(it, 'project_library')).filter(it => it && it.kind === 'media') : []
+  };
+}
+
+function isUntouchedSampleLibrary() {
+  if (!library || !Array.isArray(library.maps) || library.maps.length !== 1) return false;
+  const m = library.maps[0];
+  if (!m || m.id !== 'map_sample') return false;
+  const baseline = initSampleForViewport(seed);
+  if (!Array.isArray(m.nodes) || m.nodes.length !== baseline.length) return false;
+  for (let i = 0; i < baseline.length; i += 1) {
+    const a = m.nodes[i];
+    const b = baseline[i];
+    if (!a || !b) return false;
+    if (a.id !== b.id || a.title !== b.title || (a.content || '') !== (b.content || '') || (a.subtitle || '') !== (b.subtitle || '')) {
+      return false;
+    }
+  }
+  return !(Array.isArray(m.stashItems) && m.stashItems.length > 0)
+    && !(Array.isArray(m.projectLibraryItems) && m.projectLibraryItems.length > 0);
+}
+
+function refreshEntireWorkspaceUI() {
+  if (typeof syncDrawerStyleUI === 'function') syncDrawerStyleUI(settings.drawerStyle);
+  if (typeof layout === 'function') layout();
+  if (typeof render === 'function') render();
+  if (typeof renderMapsPopover === 'function') renderMapsPopover();
+  if (typeof renderStashDrawer === 'function') renderStashDrawer();
+  if (typeof renderStudioHome === 'function' && document.getElementById('studio-home')?.classList.contains('open')) {
+    renderStudioHome();
+  }
+  if (typeof refreshDatabasesViewIfOpen === 'function') refreshDatabasesViewIfOpen();
+  if (typeof fitView === 'function') fitView();
+}
+
+async function recoverStateBackupFromIndexedDB() {
+  if (typeof indexedDB === 'undefined') return false;
+  let restoredSomething = false;
+  try {
+    const hasLocalLib = typeof localStorage !== 'undefined' && Boolean(localStorage.getItem(STORAGE_V2_KEY));
+    if (!hasLocalLib || isUntouchedSampleLibrary()) {
+      const idbLib = await idbReadStateBackup('library');
+      if (idbLib && Array.isArray(idbLib.maps) && idbLib.maps.length) {
+        const normalizedMaps = idbLib.maps.map(normalizeWorkspaceMapRecord).filter(Boolean);
+        if (normalizedMaps.length) {
+          library = {
+            activeId: normalizedMaps.some(m => m.id === idbLib.activeId) ? idbLib.activeId : normalizedMaps[0].id,
+            maps: normalizedMaps
+          };
+          activateMap(library.activeId, false);
+          try { localStorage.setItem(STORAGE_V2_KEY, JSON.stringify(library)); } catch (_) {}
+          restoredSomething = true;
+        }
+      }
+    }
+    if (typeof localStorage !== 'undefined' && !localStorage.getItem(USER_LIBRARY_STORAGE_KEY)) {
+      const idbTpl = await idbReadStateBackup('templates');
+      if (idbTpl) {
+        userLibrary = normalizeUserLibrary(idbTpl);
+        try { localStorage.setItem(USER_LIBRARY_STORAGE_KEY, JSON.stringify(userLibrary)); } catch (_) {}
+        restoredSomething = true;
+      }
+    }
+    if (typeof localStorage !== 'undefined' && !localStorage.getItem(MEDIA_LIBRARY_STORAGE_KEY)) {
+      const idbMedia = await idbReadStateBackup('media_catalog');
+      if (idbMedia && typeof idbMedia === 'object') {
+        mediaLibraryFolders = ensureMediaLibraryFolders(idbMedia.folders);
+        mediaLibraryItems = Array.isArray(idbMedia.items)
+          ? idbMedia.items.map(it => normalizeStashItem(it, 'library')).filter(it => it && it.kind === 'media')
+          : [];
+        if (typeof hydrateAllReferencedMediaBlobs === 'function') hydrateAllReferencedMediaBlobs();
+        try { localStorage.setItem(MEDIA_LIBRARY_STORAGE_KEY, JSON.stringify(idbMedia)); } catch (_) {}
+        restoredSomething = true;
+      }
+    }
+    if (typeof localStorage !== 'undefined' && !localStorage.getItem(GLOBAL_SHELF_STORAGE_KEY)) {
+      const idbGlobalShelf = await idbReadStateBackup('global_shelf');
+      if (idbGlobalShelf && typeof idbGlobalShelf === 'object') {
+        globalShelfFolders = ensureStashFolders(idbGlobalShelf.folders);
+        globalShelfItems = Array.isArray(idbGlobalShelf.items)
+          ? idbGlobalShelf.items.map(it => normalizeStashItem(it, 'global_shelf')).filter(Boolean)
+          : [];
+        if (typeof hydrateAllReferencedMediaBlobs === 'function') hydrateAllReferencedMediaBlobs();
+        try { localStorage.setItem(GLOBAL_SHELF_STORAGE_KEY, JSON.stringify(idbGlobalShelf)); } catch (_) {}
+        restoredSomething = true;
+      }
+    }
+    if (typeof localStorage !== 'undefined' && !localStorage.getItem(DATA_BLOCKS_STORAGE_KEY)) {
+      const idbDb = await idbReadStateBackup('datablocks');
+      if (idbDb && typeof idbDb === 'object') {
+        dataBlocksStore = {
+          version: 1,
+          databases: Array.isArray(idbDb.databases) ? idbDb.databases.map(normalizeWorkspaceDatabase).filter(Boolean) : [],
+          unnamedGroups: Array.isArray(idbDb.unnamedGroups) ? idbDb.unnamedGroups.map(normalizeUnnamedGroup).filter(Boolean) : [],
+          unplacedRecords: Array.isArray(idbDb.unplacedRecords) ? idbDb.unplacedRecords.map(normalizeUnplacedRecord).filter(Boolean) : []
+        };
+        try { localStorage.setItem(DATA_BLOCKS_STORAGE_KEY, JSON.stringify(idbDb)); } catch (_) {}
+        restoredSomething = true;
+      }
+    }
+    if (typeof localStorage !== 'undefined' && !localStorage.getItem(SOURCES_STORAGE_KEY)) {
+      const idbSources = await idbReadStateBackup('sources');
+      if (idbSources && typeof idbSources === 'object' && typeof applySourcesStoreData === 'function') {
+        applySourcesStoreData(idbSources, { skipCloudNotify: true });
+        restoredSomething = true;
+      }
+    }
+    if (typeof window !== 'undefined' && typeof window.__recoverExtrasFromIndexedDB === 'function') {
+      const extraRestored = await window.__recoverExtrasFromIndexedDB(idbReadStateBackup);
+      if (extraRestored) restoredSomething = true;
+    }
+  } catch (_) {}
+  if (restoredSomething) {
+    refreshEntireWorkspaceUI();
+  }
+  return restoredSomething;
+}
+
+if (typeof window !== 'undefined') {
+  window.__mindspaceStateBridge = {
+    STORAGE_V2_KEY,
+    idbWriteStateBackup,
+    idbReadStateBackup,
+    recoverStateBackupFromIndexedDB,
+    isUntouchedSampleLibrary,
+    normalizeWorkspaceMapRecord,
+    flushLiveWorkspaceSnapshot() {
+      const m = activeMap();
+      if (m) {
+        m.mode = normalizeWorkspaceMode(workspaceMode);
+        m.nodes = structuredClone(nodes);
+        m.stashFolders = ensureStashFolders(stashFolders);
+        m.stashItems = structuredClone(stashItems);
+        m.projectLibraryFolders = ensureMediaLibraryFolders(projectLibraryFolders);
+        m.projectLibraryItems = structuredClone(projectLibraryItems);
+        m.settings = cleanSettings(settings);
+      }
+      return library;
+    },
+    getLibrary() {
+      return this.flushLiveWorkspaceSnapshot();
+    },
+    applyLibrary(nextLib, opts = {}) {
+      if (!nextLib || !Array.isArray(nextLib.maps) || !nextLib.maps.length) return false;
+      const normalized = nextLib.maps.map(normalizeWorkspaceMapRecord).filter(Boolean);
+      if (!normalized.length) return false;
+      const chosenActiveId = normalized.some(m => m.id === nextLib.activeId) ? nextLib.activeId : normalized[0].id;
+      library = { activeId: chosenActiveId, maps: normalized };
+      activateMap(chosenActiveId, false);
+      try {
+        if (typeof localStorage !== 'undefined' && localStorage.setItem) {
+          localStorage.setItem(STORAGE_V2_KEY, JSON.stringify(library));
+        }
+      } catch (_) {}
+      idbWriteStateBackup('library', library);
+      if (!opts.silent) refreshEntireWorkspaceUI();
+      return true;
+    },
+    getTemplatesData() {
+      return userLibrary;
+    },
+    applyTemplatesData(data) {
+      if (!data) return false;
+      userLibrary = normalizeUserLibrary(data);
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(USER_LIBRARY_STORAGE_KEY, JSON.stringify(userLibrary));
+        }
+      } catch (_) {}
+      idbWriteStateBackup('templates', userLibrary);
+      return true;
+    },
+    getMediaCatalogData() {
+      return {
+        version: 1,
+        updatedAt: Date.now(),
+        folders: ensureMediaLibraryFolders(mediaLibraryFolders),
+        items: Array.isArray(mediaLibraryItems) ? mediaLibraryItems : [],
+        sourceRegistry: typeof getSourcesStoreData === 'function' ? getSourcesStoreData() : null
+      };
+    },
+    applyMediaCatalogData(data) {
+      if (!data || typeof data !== 'object') return false;
+      mediaLibraryFolders = ensureMediaLibraryFolders(data.folders);
+      const loadedItems = Array.isArray(data.items)
+        ? data.items.map(it => normalizeStashItem(it, 'library')).filter(it => it && it.kind === 'media')
+        : [];
+      mediaLibraryItems = typeof dedupeMediaLibraryItems === 'function' ? dedupeMediaLibraryItems(loadedItems) : loadedItems;
+      if (data.sourceRegistry && typeof applySourcesStoreData === 'function') {
+        applySourcesStoreData(data.sourceRegistry, { skipCloudNotify: true });
+      }
+      if (typeof window.ensureHyperlinkingShowcaseLinks === 'function') {
+        window.ensureHyperlinkingShowcaseLinks();
+      }
+      if (typeof hydrateAllReferencedMediaBlobs === 'function') hydrateAllReferencedMediaBlobs();
+      const payload = this.getMediaCatalogData();
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(MEDIA_LIBRARY_STORAGE_KEY, JSON.stringify(payload));
+        }
+      } catch (_) {}
+      idbWriteStateBackup('media_catalog', payload);
+      if (typeof render === 'function') render();
+      if (typeof renderStashDrawer === 'function') renderStashDrawer();
+      if (typeof window.refreshSourceReaderUI === 'function') window.refreshSourceReaderUI();
+      return true;
+    },
+    getGlobalShelfData() {
+      return {
+        version: 1,
+        updatedAt: Date.now(),
+        folders: ensureStashFolders(globalShelfFolders),
+        items: Array.isArray(globalShelfItems) ? globalShelfItems : []
+      };
+    },
+    applyGlobalShelfData(data) {
+      if (!data || typeof data !== 'object') return false;
+      globalShelfFolders = ensureStashFolders(data.folders);
+      globalShelfItems = Array.isArray(data.items)
+        ? data.items.map(it => normalizeStashItem(it, 'global_shelf')).filter(Boolean)
+        : [];
+      if (typeof hydrateAllReferencedMediaBlobs === 'function') hydrateAllReferencedMediaBlobs();
+      const payload = this.getGlobalShelfData();
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(GLOBAL_SHELF_STORAGE_KEY, JSON.stringify(payload));
+        }
+      } catch (_) {}
+      idbWriteStateBackup('global_shelf', payload);
+      if (typeof renderStashDrawer === 'function') renderStashDrawer();
+      return true;
+    },
+    getDataBlocksData() {
+      return {
+        version: 1,
+        updatedAt: Date.now(),
+        databases: Array.isArray(dataBlocksStore.databases) ? dataBlocksStore.databases : [],
+        unnamedGroups: Array.isArray(dataBlocksStore.unnamedGroups) ? dataBlocksStore.unnamedGroups : [],
+        unplacedRecords: Array.isArray(dataBlocksStore.unplacedRecords) ? dataBlocksStore.unplacedRecords : []
+      };
+    },
+    applyDataBlocksData(data) {
+      if (!data || typeof data !== 'object') return false;
+      dataBlocksStore = {
+        version: 1,
+        databases: Array.isArray(data.databases) ? data.databases.map(normalizeWorkspaceDatabase).filter(Boolean) : [],
+        unnamedGroups: Array.isArray(data.unnamedGroups) ? data.unnamedGroups.map(normalizeUnnamedGroup).filter(Boolean) : [],
+        unplacedRecords: Array.isArray(data.unplacedRecords) ? data.unplacedRecords.map(normalizeUnplacedRecord).filter(Boolean) : []
+      };
+      const payload = this.getDataBlocksData();
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(DATA_BLOCKS_STORAGE_KEY, JSON.stringify(payload));
+        }
+      } catch (_) {}
+      idbWriteStateBackup('datablocks', payload);
+      if (typeof refreshDatabasesViewIfOpen === 'function') refreshDatabasesViewIfOpen();
+      return true;
+    },
+    notifyToast(msg, opts) {
+      if (typeof toast === 'function') toast(msg, opts);
+    }
+  };
+}
+
 

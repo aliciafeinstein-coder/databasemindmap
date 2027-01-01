@@ -305,8 +305,17 @@
 
   function saveStudioData() {
     try {
+      studioData.updatedAt = Date.now();
       localStorage.setItem(STUDIO_STORAGE_KEY, JSON.stringify(studioData));
     } catch {}
+    if (typeof window !== 'undefined') {
+      if (window.__mindspaceStateBridge && typeof window.__mindspaceStateBridge.idbWriteStateBackup === 'function') {
+        window.__mindspaceStateBridge.idbWriteStateBackup('palette_studio', studioData);
+      }
+      if (window.MindspaceCloud && typeof window.MindspaceCloud.scheduleSyncBundle === 'function') {
+        window.MindspaceCloud.scheduleSyncBundle('palette_studio');
+      }
+    }
   }
 
   function getAllPalettes() {
@@ -3873,4 +3882,41 @@
     addPickerToPaintBoard,
     addColorToPaintBoardWells
   };
+
+  if (typeof window !== 'undefined') {
+    window.__getStudioData = () => structuredClone(studioData);
+    window.__applyStudioData = (incoming) => {
+      if (!incoming || typeof incoming !== 'object') return false;
+      try {
+        localStorage.setItem(STUDIO_STORAGE_KEY, JSON.stringify(incoming));
+      } catch {}
+      studioData = loadStudioData();
+      if (window.__mindspaceStateBridge && typeof window.__mindspaceStateBridge.idbWriteStateBackup === 'function') {
+        window.__mindspaceStateBridge.idbWriteStateBackup('palette_studio', studioData);
+      }
+      if (typeof renderAll === 'function') renderAll();
+      return true;
+    };
+    window.__recoverExtrasFromIndexedDB = async (readFn) => {
+      if (typeof readFn !== 'function') return false;
+      let changed = false;
+      try {
+        if (!localStorage.getItem(STUDIO_STORAGE_KEY)) {
+          const idbStudio = await readFn('palette_studio');
+          if (idbStudio && typeof idbStudio === 'object') {
+            window.__applyStudioData(idbStudio);
+            changed = true;
+          }
+        }
+        if (!localStorage.getItem('dimensionelle.fontLibrary.v1')) {
+          const idbFonts = await readFn('fonts');
+          if (idbFonts && typeof idbFonts === 'object' && typeof window.__applyFontLibData === 'function') {
+            window.__applyFontLibData(idbFonts);
+            changed = true;
+          }
+        }
+      } catch {}
+      return changed;
+    };
+  }
 })();

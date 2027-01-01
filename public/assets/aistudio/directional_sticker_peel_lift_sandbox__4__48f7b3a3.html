@@ -1,0 +1,3781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Directional Sticker Peel & Lift Sandbox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & BASE ARCHIVAL SURFACE
+       ========================================================================== */
+    :root {
+      --bg: #f6f6f4;
+      --paper: #ffffff;
+      --paper-header: #fafaf8;
+      --bed-bg: #eeeeea;
+      --bed-peel-bg: #f3f3ef;
+      --ink: #181818;
+      --ink-muted: #70706c;
+      --hairline: #e2e2df;
+      --hairline-strong: #d4d4cf;
+      --radius-pill: 999px;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 22px 16px 40px;
+      gap: 14px;
+      overflow-x: hidden;
+    }
+
+    /* ==========================================================================
+       2. TOP PILL TOOLBAR & LIVE TELEMETRY STATUS PILL
+       ========================================================================== */
+    .toolbar-wrap {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      position: relative;
+      z-index: 40;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 6px 8px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 22px;
+      box-shadow: 0 8px 26px rgba(24, 24, 24, 0.045);
+      backdrop-filter: blur(8px);
+    }
+
+    .segmented {
+      position: relative;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+
+    .seg-indicator {
+      position: absolute;
+      top: 0;
+      left: 0;
+      background: var(--ink);
+      border-radius: var(--radius-pill);
+      pointer-events: none;
+      z-index: 0;
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+                  width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+                  height 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .seg-btn {
+      position: relative;
+      z-index: 1;
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      padding: 6px 10px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 140ms ease;
+    }
+
+    .seg-btn:hover {
+      color: var(--ink);
+    }
+
+    .seg-btn.active {
+      color: #ffffff;
+    }
+
+    .toolbar-divider {
+      width: 1px;
+      height: 18px;
+      background: var(--hairline-strong);
+      margin: 0 2px;
+    }
+
+    .util-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .util-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 5px 9px;
+      border-radius: var(--radius-pill);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+    }
+
+    .util-btn svg {
+      width: 13px;
+      height: 13px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    .util-btn:hover {
+      color: var(--ink);
+      background: rgba(24, 24, 24, 0.045);
+    }
+
+    .util-btn.active {
+      color: var(--ink);
+      background: var(--paper-header);
+      border-color: var(--hairline-strong);
+    }
+
+    .util-btn.icon-only {
+      padding: 6px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 5px 13px;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-pill);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      letter-spacing: 0.02em;
+      user-select: none;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #c7c7c2;
+      transition: background 120ms ease, transform 120ms ease;
+    }
+
+    .status-dot.is-peeling {
+      background: #181818;
+      transform: scale(1.15);
+    }
+
+    .status-dot.is-floating {
+      background: #181818;
+      box-shadow: 0 0 0 3px rgba(24, 24, 24, 0.14);
+    }
+
+    .status-dot.is-settling {
+      background: #70706c;
+    }
+
+    .status-val {
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    .status-sep {
+      color: var(--hairline-strong);
+    }
+
+    /* ==========================================================================
+       3. UNCLIPPED TABLE STAGE & SPEC GRID
+       ========================================================================== */
+    .stage {
+      position: relative;
+      width: 100%;
+      max-width: 860px;
+      padding: 46px 54px 46px 54px;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .table-frame {
+      position: relative;
+      z-index: 10;
+      background: var(--paper);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 2px;
+      box-shadow: 0 12px 34px rgba(24, 24, 24, 0.04);
+    }
+
+    .spec-grid {
+      display: grid;
+      width: 100%;
+      background: var(--paper);
+    }
+
+    .cell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      padding: 13px 16px;
+      font-size: 13px;
+      line-height: 1.35;
+      color: var(--ink);
+      background: var(--paper);
+      border-right: 1px solid var(--hairline);
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .cell[data-is-last-col="true"] {
+      border-right: none;
+    }
+
+    .cell[data-is-last-row="true"] {
+      border-bottom: none;
+    }
+
+    .cell.is-header {
+      padding: 10px 16px;
+      background: var(--paper-header);
+      border-bottom: 1px solid var(--hairline-strong);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .cell.is-mono {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+
+    .cell-text {
+      display: block;
+      width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      outline: none;
+      cursor: text;
+      user-select: text;
+    }
+
+    .cell-text:focus {
+      color: var(--ink);
+    }
+
+    /* Recessed die-cut archival bed revealed underneath curled/lifted strip */
+    .cell.is-bed-peeling {
+      background: var(--bed-peel-bg);
+      box-shadow: inset 0 1px 4px rgba(24, 24, 24, 0.07);
+    }
+
+    .cell.is-bed-peeling .cell-text {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .cell.is-bed {
+      background: var(--bed-bg);
+      box-shadow: inset 0 2px 6px rgba(24, 24, 24, 0.09);
+    }
+
+    .cell.is-bed .cell-text {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Soft recessed archival cavity while a swapping paper tile glides into/out of this slot */
+    .cell.is-bed-receiving {
+      background: var(--bed-peel-bg);
+      box-shadow: inset 0 1px 4px rgba(24, 24, 24, 0.06);
+    }
+
+    .cell.is-bed-receiving .cell-text {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Dedicated floating layer for reversible cell swap previews (keeps table gridlines 100% intact) */
+    .glide-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 18;
+    }
+
+    .glide-tile {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      padding: 13px 16px;
+      font-size: 13px;
+      line-height: 1.35;
+      color: var(--ink);
+      background: var(--paper);
+      border-radius: 1px;
+      pointer-events: none;
+      will-change: transform, width, height;
+    }
+
+    .glide-tile.is-mono {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+
+    .glide-tile .glide-text {
+      display: block;
+      width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* ==========================================================================
+       4. GRAB ZONES DEBUG OVERLAY
+       ========================================================================== */
+    .zones-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 25;
+      opacity: 0;
+      transition: opacity 160ms ease;
+    }
+
+    body.show-zones .zones-layer {
+      opacity: 1;
+    }
+
+    .zone-box {
+      position: absolute;
+      border: 1px dashed rgba(24, 24, 24, 0.28);
+      background: rgba(24, 24, 24, 0.03);
+      border-radius: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 2px 5px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--ink-muted);
+    }
+
+    .zone-box.is-col-zone {
+      justify-content: center;
+      align-items: flex-start;
+      padding-top: 4px;
+    }
+
+    .zone-box.is-row-right {
+      justify-content: flex-end;
+    }
+
+    .zone-box.is-col-bottom {
+      justify-content: center;
+      align-items: flex-end;
+      padding-top: 2px;
+      padding-bottom: 4px;
+    }
+
+    .zone-box.is-active {
+      border-color: rgba(24, 24, 24, 0.65);
+      background: rgba(24, 24, 24, 0.07);
+      color: var(--ink);
+    }
+
+    /* ==========================================================================
+       5. FLOATING SPRING-DRIVEN PEEL & DRAG ASSEMBLY (Single-Canvas WebGL Mesh)
+       ========================================================================== */
+    .peel-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    .strip-wrapper {
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      display: none;
+      will-change: transform;
+    }
+
+    .strip-canvas {
+      position: absolute;
+      pointer-events: none;
+      display: block;
+    }
+
+    .debug-svg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+      z-index: 5;
+      display: none;
+    }
+
+    /* ==========================================================================
+       6. COMPACT PARAMETER SLIDERS PANEL (Open by default, toggleable via Tune)
+       ========================================================================== */
+    .tune-panel {
+      position: relative;
+      z-index: 20;
+      width: 100%;
+      max-width: 800px;
+      margin-top: 8px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 12px;
+      padding: 14px 18px 16px;
+      box-shadow: 0 6px 24px rgba(24, 24, 24, 0.035);
+    }
+
+    .tune-panel.is-hidden {
+      display: none;
+    }
+
+    .tune-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 9px;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .tune-title {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-muted);
+    }
+
+    .tune-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mini-btn {
+      appearance: none;
+      border: 1px solid var(--hairline-strong);
+      background: var(--paper-header);
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+    }
+
+    .mini-btn:hover {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+
+    .mini-btn.is-copied {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+
+    .sliders-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px 22px;
+    }
+
+    .slider-item {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .slider-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .slider-label {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+
+    .slider-val {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    /* Monochrome hairline range slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 18px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"]:focus { outline: none; }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 3px;
+      border-radius: 99px;
+      background: var(--hairline-strong);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--ink);
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(24, 24, 24, 0.28);
+      margin-top: -5px;
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 3px;
+      border-radius: 99px;
+      background: var(--hairline-strong);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--ink);
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(24, 24, 24, 0.28);
+    }
+
+    @media (max-width: 760px) {
+      .stage { padding: 44px 42px 44px 42px; }
+      .cell { padding: 11px 10px; font-size: 12px; }
+      .cell.is-header { padding: 9px 10px; font-size: 10px; }
+      .glide-tile { padding: 11px 10px; font-size: 12px; }
+      .sliders-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .toolbar { border-radius: 16px; }
+    }
+
+    @media (max-width: 500px) {
+      .sliders-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body data-variation="sticker">
+
+  <!-- TOP PILL TOOLBAR & LIVE STATUS PILL -->
+  <div class="toolbar-wrap">
+    <nav class="toolbar" aria-label="Directional Peel Physics Controls">
+      <div class="segmented" id="segmented" role="tablist">
+        <div class="seg-indicator" id="segIndicator"></div>
+        <button class="seg-btn active" data-var="sticker" role="tab" aria-selected="true">1. Vinyl Sticker</button>
+        <button class="seg-btn" data-var="washi" role="tab" aria-selected="false">2. Washi Tape</button>
+        <button class="seg-btn" data-var="sticky" role="tab" aria-selected="false">3. Sticky Note</button>
+        <button class="seg-btn" data-var="photo" role="tab" aria-selected="false">4. Photo Paper</button>
+        <button class="seg-btn" data-var="playing" role="tab" aria-selected="false">5. Playing Card</button>
+        <button class="seg-btn" data-var="bristol" role="tab" aria-selected="false">6. Bristol Board</button>
+        <button class="seg-btn" data-var="pry" role="tab" aria-selected="false">7. Card Pry</button>
+        <button class="seg-btn" data-var="motion" role="tab" aria-selected="false">8. Motion Lift</button>
+      </div>
+
+      <div class="toolbar-divider"></div>
+
+      <div class="util-group">
+        <button class="util-btn" id="btnSpeed" title="Toggle Slow-Mo Physics (0.35×)">
+          <span id="speedLabel">1×</span>
+        </button>
+        <button class="util-btn active" id="btnHoverLip" title="Subtle micro-curl cue at cursor edge position">
+          <span>Hover Lip</span>
+        </button>
+        <button class="util-btn active" id="btnFoley" title="Toggle Procedural Web Audio Paper Foley">
+          <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+          <span>Foley</span>
+        </button>
+        <button class="util-btn" id="btnZones" title="Show Grab Zones & Live Crease Vector Overlay">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 3"></rect></svg>
+          <span>Zones</span>
+        </button>
+        <button class="util-btn active" id="btnTune" title="Toggle Parameter Sliders Panel">
+          <svg viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+          <span>Tune</span>
+        </button>
+        <button class="util-btn icon-only" id="btnReset" title="Reset Table Order" aria-label="Reset Table">
+          <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>
+        </button>
+      </div>
+    </nav>
+
+    <!-- LIVE TELEMETRY STATUS PILL -->
+    <div class="status-pill" id="statusPill">
+      <span class="status-dot" id="statusDot"></span>
+      <span>STATE: <span class="status-val" id="stPhase">IDLE</span></span>
+      <span class="status-sep">·</span>
+      <span>REGION: <span class="status-val" id="stRegion">—</span></span>
+      <span class="status-sep">·</span>
+      <span>CREASE: <span class="status-val" id="stAngle">0°</span></span>
+      <span class="status-sep">·</span>
+      <span>PULL: <span class="status-val" id="stPull">0 / 30px</span></span>
+      <span class="status-sep">·</span>
+      <span>LIFT: <span class="status-val" id="stLift">0.0px</span></span>
+    </div>
+  </div>
+
+  <!-- UNCLIPPED TABLE STAGE -->
+  <main class="stage" id="stage">
+    <div class="table-frame" id="tableFrame">
+      <div class="spec-grid" id="specGrid"></div>
+    </div>
+    <div class="glide-layer" id="glideLayer"></div>
+    <div class="zones-layer" id="zonesLayer"></div>
+    <div class="peel-layer" id="peelLayer"></div>
+  </main>
+
+  <!-- COMPACT PARAMETER SLIDERS PANEL (OPEN BY DEFAULT) -->
+  <section class="tune-panel" id="tunePanel" aria-label="Physics Parameter Sliders">
+    <div class="tune-header">
+      <span class="tune-title">Peel &amp; Lift Parameters</span>
+      <div class="tune-actions">
+        <button class="mini-btn" id="btnCopyJson">Copy JSON</button>
+        <button class="mini-btn" id="btnResetDefaults">Reset Defaults</button>
+      </div>
+    </div>
+
+    <div class="sliders-grid">
+      <div class="slider-item">
+        <div class="slider-top">
+          <label class="slider-label" for="slDetach">Detach Distance</label>
+          <span class="slider-val" id="valDetach">30px</span>
+        </div>
+        <input type="range" id="slDetach" min="12" max="64" step="1" value="30" />
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-top">
+          <label class="slider-label" for="slMaxDepth">Max Peel Depth</label>
+          <span class="slider-val" id="valMaxDepth">18px</span>
+        </div>
+        <input type="range" id="slMaxDepth" min="4" max="44" step="1" value="18" />
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-top">
+          <label class="slider-label" for="slStiffness">Peel Stiffness</label>
+          <span class="slider-val" id="valStiffness">0.65</span>
+        </div>
+        <input type="range" id="slStiffness" min="0.15" max="0.95" step="0.01" value="0.65" />
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-top">
+          <label class="slider-label" for="slBias">Angle &amp; Grab Bias</label>
+          <span class="slider-val" id="valBias">60%</span>
+        </div>
+        <input type="range" id="slBias" min="0" max="100" step="1" value="60" />
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-top">
+          <label class="slider-label" for="slLift">Lift &amp; Shadow</label>
+          <span class="slider-val" id="valLift">14px</span>
+        </div>
+        <input type="range" id="slLift" min="4" max="36" step="1" value="14" />
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-top">
+          <label class="slider-label" for="slTension">Spring Tension</label>
+          <span class="slider-val" id="valTension">340</span>
+        </div>
+        <input type="range" id="slTension" min="140" max="600" step="5" value="340" />
+      </div>
+    </div>
+  </section>
+
+  <script>
+    /* ==========================================================================
+       1. INITIAL ARCHIVAL DATASET, PARAMETERS & APPLICATION STATE
+       ========================================================================== */
+    const INITIAL_COLUMNS = [
+      { id: 'c-comp',   label: 'Component', key: 'comp',   width: '1.35fr', mono: false },
+      { id: 'c-finish', label: 'Finish',    key: 'finish', width: '1.25fr', mono: false },
+      { id: 'c-spec',   label: 'Spec',      key: 'spec',   width: '1.1fr',  mono: true  },
+      { id: 'c-note',   label: 'Note',      key: 'note',   width: '1.45fr', mono: false }
+    ];
+
+    const INITIAL_ROWS = [
+      { id: 'r-1', comp: '01 · Folio Cover',   finish: 'Cold Press Rag',     spec: '310 gsm · 2mm', note: 'Deckle edge trimmed' },
+      { id: 'r-2', comp: '02 · Spine Strip',   finish: 'Japanese Kozo',      spec: '95 gsm · Gum',  note: 'Low-tack archival'   },
+      { id: 'r-3', comp: '03 · Index Divider', finish: 'Dyed Kraft Board',   spec: '420 gsm · Raw', note: 'Die-cut flush tab'   },
+      { id: 'r-4', comp: '04 · Proof Sheet',   finish: 'Translucent Vellum', spec: '165 gsm · Sat', note: 'UV ink receptive'    },
+      { id: 'r-5', comp: '05 · Backing Tray',  finish: 'Museum Board',       spec: '540 gsm · Mat', note: 'Recessed cavity'     }
+    ];
+
+    const DEFAULT_PARAMS = {
+      detachDistance: 30,
+      maxPeelDepth: 18,
+      peelStiffness: 0.65,
+      angleGrabBias: 60,
+      liftShadow: 14,
+      springTension: 340
+    };
+
+    let columns = structuredClone(INITIAL_COLUMNS);
+    let rows = structuredClone(INITIAL_ROWS);
+    let params = { ...DEFAULT_PARAMS };
+
+    let activeVariation = 'sticker';
+    let timeScale = 1.0;
+    let hoverLipEnabled = true;
+    let foleyEnabled = true;
+    let showZones = false;
+    let showTune = true;
+
+    let strip = null;
+    let editingCellKey = null;
+    const cellSprings = new Map();
+    const glidingCells = new Map();
+    let glideZCounter = 2;
+
+    // Grab zone dimensions around outer row (left/right) and column (top/bottom) edges
+    const GRAB_EXTERIOR = 32;
+    const GRAB_INTERIOR = 14;
+
+    /* ==========================================================================
+       2. DOM REFERENCES
+       ========================================================================== */
+    const stageEl = document.getElementById('stage');
+    const tableFrameEl = document.getElementById('tableFrame');
+    const gridEl = document.getElementById('specGrid');
+    const glideLayerEl = document.getElementById('glideLayer');
+    const zonesLayerEl = document.getElementById('zonesLayer');
+    const peelLayerEl = document.getElementById('peelLayer');
+    const segmentedEl = document.getElementById('segmented');
+    const segIndicatorEl = document.getElementById('segIndicator');
+    const tunePanelEl = document.getElementById('tunePanel');
+
+    const statusDotEl = document.getElementById('statusDot');
+    const stPhaseEl = document.getElementById('stPhase');
+    const stRegionEl = document.getElementById('stRegion');
+    const stAngleEl = document.getElementById('stAngle');
+    const stPullEl = document.getElementById('stPull');
+    const stLiftEl = document.getElementById('stLift');
+
+    /* ==========================================================================
+       3. DAMPED HARMONIC SPRING ENGINE
+       ========================================================================== */
+    function criticalDamping(k, zeta = 0.85) {
+      return 2 * Math.sqrt(Math.max(1, k)) * zeta;
+    }
+
+    class Spring {
+      constructor(initial = 0, stiffness = 320, damping = 28) {
+        this.x = initial;
+        this.v = 0;
+        this.target = initial;
+        this.stiffness = stiffness;
+        this.damping = damping;
+      }
+
+      setConfig(stiffness, damping) {
+        this.stiffness = stiffness;
+        this.damping = damping;
+      }
+
+      impulse(dv) {
+        this.v += dv;
+      }
+
+      snap(val) {
+        this.x = val;
+        this.target = val;
+        this.v = 0;
+      }
+
+      step(dt) {
+        // Sub-step integration for numerical stability at high tensions
+        const subSteps = 2;
+        const h = dt / subSteps;
+        for (let i = 0; i < subSteps; i++) {
+          const force = (this.target - this.x) * this.stiffness - this.v * this.damping;
+          this.v += force * h;
+          this.x += this.v * h;
+        }
+        return this.x;
+      }
+
+      isSettled(posEps = 0.05, velEps = 0.1) {
+        return Math.abs(this.target - this.x) <= posEps && Math.abs(this.v) <= velEps;
+      }
+    }
+
+    /* ==========================================================================
+       4. PROCEDURAL WEB AUDIO API PAPER FOLEY SYNTHESIZER
+       ========================================================================== */
+    const Foley = (() => {
+      let ctx = null;
+      let noiseBuffer = null;
+      let peelSource = null;
+      let peelFilter = null;
+      let peelGain = null;
+
+      function ensureContext() {
+        if (!foleyEnabled) return null;
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          ctx = new AudioCtx();
+          const len = ctx.sampleRate * 1.5;
+          noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          let b0 = 0, b1 = 0, b2 = 0;
+          for (let i = 0; i < len; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.997 * b0 + white * 0.029;
+            b1 = 0.985 * b1 + white * 0.032;
+            b2 = 0.950 * b2 + white * 0.048;
+            data[i] = (b0 + b1 + b2 + white * 0.18) * 0.55;
+          }
+        }
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function setPeelFriction(pxPerSec) {
+        if (!foleyEnabled || pxPerSec < 8) {
+          if (peelGain && ctx) {
+            peelGain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+          }
+          return;
+        }
+        const audio = ensureContext();
+        if (!audio) return;
+
+        if (!peelSource) {
+          peelSource = audio.createBufferSource();
+          peelSource.buffer = noiseBuffer;
+          peelSource.loop = true;
+
+          peelFilter = audio.createBiquadFilter();
+          peelFilter.type = 'bandpass';
+          peelFilter.Q.value = 2.4;
+
+          peelGain = audio.createGain();
+          peelGain.gain.value = 0;
+
+          peelSource.connect(peelFilter);
+          peelFilter.connect(peelGain);
+          peelGain.connect(audio.destination);
+          peelSource.start();
+        }
+
+        const norm = Math.min(1, pxPerSec / 260);
+        const freq = 1100 + norm * 2400;
+        const gain = norm * 0.055;
+        peelFilter.frequency.setTargetAtTime(freq, audio.currentTime, 0.025);
+        peelGain.gain.setTargetAtTime(gain, audio.currentTime, 0.025);
+      }
+
+      function unstickPop() {
+        const audio = ensureContext();
+        if (!audio) return;
+        const now = audio.currentTime;
+
+        // Crisp paper release burst
+        const src = audio.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filt = audio.createBiquadFilter();
+        filt.type = 'bandpass';
+        filt.frequency.setValueAtTime(1600, now);
+        filt.frequency.exponentialRampToValueAtTime(520, now + 0.075);
+        filt.Q.value = 1.6;
+
+        const g = audio.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.11, now + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + 0.085);
+
+        src.connect(filt);
+        filt.connect(g);
+        g.connect(audio.destination);
+        src.start(now);
+        src.stop(now + 0.09);
+      }
+
+      function flipBrush() {
+        const audio = ensureContext();
+        if (!audio) return;
+        const now = audio.currentTime;
+
+        const src = audio.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filt = audio.createBiquadFilter();
+        filt.type = 'bandpass';
+        filt.frequency.setValueAtTime(880, now);
+        filt.Q.value = 1.4;
+
+        const g = audio.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.045, now + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + 0.065);
+
+        src.connect(filt);
+        filt.connect(g);
+        g.connect(audio.destination);
+        src.start(now);
+        src.stop(now + 0.07);
+      }
+
+      function pressSettle() {
+        const audio = ensureContext();
+        if (!audio) return;
+        const now = audio.currentTime;
+
+        const osc = audio.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(135, now);
+        osc.frequency.exponentialRampToValueAtTime(58, now + 0.065);
+
+        const g = audio.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.075, now + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + 0.075);
+
+        osc.connect(g);
+        g.connect(audio.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      }
+
+      return { setPeelFriction, unstickPop, flipBrush, pressSettle };
+    })();
+
+    /* ==========================================================================
+       5. GEOMETRY HELPER FOR DEBUG CREASE LINE
+       ========================================================================== */
+    function findCreaseSegment(poly, nx, ny, dCrease) {
+      const pts = [];
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i];
+        const b = poly[(i + 1) % poly.length];
+        const da = a.x * nx + a.y * ny - dCrease;
+        const db = b.x * nx + b.y * ny - dCrease;
+        if (Math.abs(da) < 1e-4) {
+          pts.push({ x: a.x, y: a.y });
+        } else if ((da < 0 && db > 0) || (da > 0 && db < 0)) {
+          const t = da / (da - db);
+          pts.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+        }
+      }
+
+      // Deduplicate near-coincident corner intersections
+      const uniq = [];
+      for (const p of pts) {
+        if (!uniq.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 0.6)) {
+          uniq.push(p);
+        }
+      }
+      return uniq.length >= 2 ? [uniq[0], uniq[1]] : null;
+    }
+
+    /* ==========================================================================
+       6. TABLE RENDERING, RECESSED BED STATES & SPRING-DRIVEN FLIP REORDER
+       ========================================================================== */
+    function renderTable() {
+      gridEl.style.gridTemplateColumns = columns.map((c) => c.width).join(' ');
+      gridEl.innerHTML = '';
+
+      // Header row
+      columns.forEach((col, cIdx) => {
+        const cell = document.createElement('div');
+        cell.className = 'cell is-header';
+        cell.dataset.colIdx = String(cIdx);
+        cell.dataset.key = `hdr-${col.id}`;
+        if (cIdx === columns.length - 1) cell.dataset.isLastCol = 'true';
+
+        const span = document.createElement('span');
+        span.className = 'cell-text';
+        span.contentEditable = 'true';
+        span.spellcheck = false;
+        span.textContent = col.label;
+        span.addEventListener('input', () => {
+          col.label = span.textContent;
+        });
+
+        cell.appendChild(span);
+        gridEl.appendChild(cell);
+      });
+
+      // Data rows
+      rows.forEach((row, rIdx) => {
+        columns.forEach((col, cIdx) => {
+          const cell = document.createElement('div');
+          cell.className = 'cell' + (col.mono ? ' is-mono' : '');
+          cell.dataset.rowIdx = String(rIdx);
+          cell.dataset.colIdx = String(cIdx);
+          cell.dataset.key = `${row.id}::${col.id}`;
+          if (cIdx === columns.length - 1) cell.dataset.isLastCol = 'true';
+          if (rIdx === rows.length - 1) cell.dataset.isLastRow = 'true';
+
+          const span = document.createElement('span');
+          span.className = 'cell-text';
+          span.contentEditable = 'true';
+          span.spellcheck = false;
+          span.textContent = row[col.key] ?? '';
+          span.addEventListener('input', () => {
+            row[col.key] = span.textContent;
+          });
+          span.addEventListener('focus', () => {
+            editingCellKey = cell.dataset.key;
+          });
+          span.addEventListener('blur', () => {
+            if (editingCellKey === cell.dataset.key) {
+              editingCellKey = null;
+            }
+          });
+          span.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter' || ev.key === 'Escape') {
+              ev.preventDefault();
+              span.blur();
+            }
+          });
+
+          cell.appendChild(span);
+          gridEl.appendChild(cell);
+        });
+      });
+
+      applyBedClasses();
+      renderZones();
+    }
+
+    function applyBedClasses() {
+      gridEl.querySelectorAll('.cell').forEach((cell) => {
+        cell.classList.remove('is-bed', 'is-bed-peeling', 'is-bed-receiving');
+        const rAttr = cell.dataset.rowIdx;
+        const cAttr = cell.dataset.colIdx;
+
+        // Keep any slot currently covered or awaiting a gliding swap tile softly recessed
+        for (const tile of glidingCells.values()) {
+          if (tile.returning) {
+            if (rAttr === String(tile.homeRow) && cAttr === String(tile.homeCol)) {
+              cell.classList.add('is-bed-receiving');
+            }
+          } else if (rAttr === String(tile.destRow) && cAttr === String(tile.destCol)) {
+            cell.classList.add('is-bed-receiving');
+          }
+        }
+
+        if (!strip) return;
+
+        if (strip.type === 'cell') {
+          const isTarget = rAttr === String(strip.targetRow) && cAttr === String(strip.targetCol);
+          const isOrigin = rAttr === String(strip.originRow) && cAttr === String(strip.originCol);
+
+          if (isTarget) {
+            cell.classList.remove('is-bed-receiving');
+            if (strip.phase === 'FLOATING' || strip.phase === 'SETTLING') {
+              cell.classList.add('is-bed');
+            } else {
+              cell.classList.add('is-bed-peeling');
+            }
+          } else if (isOrigin && (strip.targetRow !== strip.originRow || strip.targetCol !== strip.originCol)) {
+            cell.classList.add('is-bed-receiving');
+          }
+          return;
+        }
+
+        const matches = strip.type === 'row'
+          ? rAttr === String(strip.index)
+          : cAttr === String(strip.index);
+
+        if (matches) {
+          if (strip.phase === 'FLOATING' || strip.phase === 'SETTLING') {
+            cell.classList.add('is-bed');
+          } else {
+            cell.classList.add('is-bed-peeling');
+          }
+        }
+      });
+    }
+
+    function getCellSlotStageCoords(rowIdx, colIdx) {
+      const stageRect = stageEl.getBoundingClientRect();
+      const cell = gridEl.querySelector(`.cell[data-row-idx="${rowIdx}"][data-col-idx="${colIdx}"]`);
+      if (!cell) return null;
+
+      const r = cell.getBoundingClientRect();
+      const sp = cellSprings.get(cell.dataset.key);
+      const tx = sp ? sp.x.x : 0;
+      const ty = sp ? sp.y.x : 0;
+
+      return {
+        x: r.left - tx - stageRect.left,
+        y: r.top - ty - stageRect.top,
+        width: r.width,
+        height: r.height
+      };
+    }
+
+    function getSlotStageCoords(type, index, colIdx = 0) {
+      if (type === 'cell') {
+        return getCellSlotStageCoords(index, colIdx);
+      }
+      const stageRect = stageEl.getBoundingClientRect();
+      const cells = type === 'row'
+        ? Array.from(gridEl.querySelectorAll(`.cell[data-row-idx="${index}"]`))
+        : Array.from(gridEl.querySelectorAll(`.cell[data-col-idx="${index}"]`));
+
+      if (!cells.length) return null;
+
+      let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+      for (const cell of cells) {
+        // Use layout offset excluding live FLIP transforms for stable target coordinates
+        const r = cell.getBoundingClientRect();
+        const sp = cellSprings.get(cell.dataset.key);
+        const tx = sp ? sp.x.x : 0;
+        const ty = sp ? sp.y.x : 0;
+        const l = r.left - tx;
+        const t = r.top - ty;
+        const ri = r.right - tx;
+        const b = r.bottom - ty;
+        if (l < left) left = l;
+        if (t < top) top = t;
+        if (ri > right) right = ri;
+        if (b > bottom) bottom = b;
+      }
+
+      return {
+        x: left - stageRect.left,
+        y: top - stageRect.top,
+        width: right - left,
+        height: bottom - top
+      };
+    }
+
+    function reorderWithFlip(type, fromIndex, toIndex) {
+      if (fromIndex === toIndex) return;
+      clearAllGlidingCells();
+
+      // Record visual bounding rects before DOM reorder
+      const oldRects = new Map();
+      gridEl.querySelectorAll('.cell').forEach((cell) => {
+        oldRects.set(cell.dataset.key, cell.getBoundingClientRect());
+      });
+
+      if (type === 'row') {
+        const [moved] = rows.splice(fromIndex, 1);
+        rows.splice(toIndex, 0, moved);
+      } else {
+        const [moved] = columns.splice(fromIndex, 1);
+        columns.splice(toIndex, 0, moved);
+      }
+
+      if (strip) strip.index = toIndex;
+      renderTable();
+
+      const k = Math.max(220, params.springTension * 0.92);
+      const d = criticalDamping(k, 0.88);
+
+      // Inject deltas into per-cell springs for smooth, interruptible FLIP motion
+      gridEl.querySelectorAll('.cell').forEach((cell) => {
+        const key = cell.dataset.key;
+        const oldR = oldRects.get(key);
+        if (!oldR) return;
+
+        // Skip active bed cells
+        if (cell.classList.contains('is-bed') || cell.classList.contains('is-bed-peeling')) {
+          cellSprings.delete(key);
+          return;
+        }
+
+        const newR = cell.getBoundingClientRect();
+        const dx = oldR.left - newR.left;
+        const dy = oldR.top - newR.top;
+        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+
+        let sp = cellSprings.get(key);
+        if (!sp) {
+          sp = { x: new Spring(0, k, d), y: new Spring(0, k, d) };
+          cellSprings.set(key, sp);
+        } else {
+          sp.x.setConfig(k, d);
+          sp.y.setConfig(k, d);
+        }
+        sp.x.x = dx;
+        sp.y.x = dy;
+        sp.x.target = 0;
+        sp.y.target = 0;
+        cell.style.transform = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0)`;
+      });
+
+      Foley.flipBrush();
+    }
+
+    function finalizeGlideTile(id) {
+      const tile = glidingCells.get(id);
+      if (!tile) return;
+      if (tile.el && tile.el.parentNode) {
+        tile.el.parentNode.removeChild(tile.el);
+      }
+      glidingCells.delete(id);
+    }
+
+    function clearAllGlidingCells() {
+      for (const id of Array.from(glidingCells.keys())) {
+        finalizeGlideTile(id);
+      }
+      applyBedClasses();
+    }
+
+    function finalizeGlidingAtSlot(rowIdx, colIdx) {
+      let changed = false;
+      for (const [id, tile] of Array.from(glidingCells.entries())) {
+        const matchesHome = tile.returning && tile.homeRow === rowIdx && tile.homeCol === colIdx;
+        const matchesDest = !tile.returning && tile.destRow === rowIdx && tile.destCol === colIdx;
+        if (matchesHome || matchesDest) {
+          finalizeGlideTile(id);
+          changed = true;
+        }
+      }
+      if (changed) applyBedClasses();
+    }
+
+    function applyGlideTileStyle(tile) {
+      const remDist = Math.hypot(tile.x.target - tile.x.x, tile.y.target - tile.y.y);
+      const speed = Math.hypot(tile.x.v, tile.y.v);
+      const flight = Math.min(1, remDist / 26 + speed / 620);
+
+      // Subtle paper slip lift & shadow strictly while in motion; dissolves cleanly to flush when seated
+      const sc = 1 + flight * 0.015;
+      const rotZ = Math.max(-1.6, Math.min(1.6, tile.x.v * 0.0022)) * flight;
+      const insetX = tile.isLastCol ? 0 : 1;
+      const insetY = tile.isLastRow ? 0 : 1;
+      const drawW = Math.max(10, tile.w.x - insetX * (1 - flight));
+      const drawH = Math.max(10, tile.h.x - insetY * (1 - flight));
+
+      tile.el.style.width = `${drawW.toFixed(2)}px`;
+      tile.el.style.height = `${drawH.toFixed(2)}px`;
+      tile.el.style.transform = `translate3d(${tile.x.x.toFixed(2)}px, ${tile.y.x.toFixed(2)}px, 0) scale(${sc.toFixed(4)}) rotate(${rotZ.toFixed(2)}deg)`;
+
+      if (flight > 0.025) {
+        const a1 = (0.095 * flight).toFixed(3);
+        const a2 = (0.055 * flight).toFixed(3);
+        const bA = (0.14 * flight).toFixed(3);
+        tile.el.style.boxShadow = `0 ${(8 * flight).toFixed(1)}px ${(20 * flight).toFixed(1)}px rgba(24, 24, 24, ${a1}), 0 ${(2 * flight).toFixed(1)}px ${(5 * flight).toFixed(1)}px rgba(24, 24, 24, ${a2}), inset 0 0 0 1px rgba(24, 24, 24, ${bA})`;
+      } else {
+        tile.el.style.boxShadow = 'none';
+      }
+    }
+
+    function setCellSwapPreview(nextRow, nextCol) {
+      if (!strip || strip.type !== 'cell') return;
+      const oR = strip.originRow;
+      const oC = strip.originCol;
+      const prevRow = strip.targetRow;
+      const prevCol = strip.targetCol;
+
+      if (nextRow === prevRow && nextCol === prevCol) return;
+
+      const prof = CELL_PROFILES[activeVariation] || CELL_PROFILES.sticker;
+      const k = Math.max(210, params.springTension * prof.kMult * 0.88);
+      const d = criticalDamping(k, Math.max(0.84, prof.zeta));
+
+      // 1. Reverse any previously displaced preview cell smoothly back to its home slot
+      if (prevRow !== oR || prevCol !== oC) {
+        const prevId = `${prevRow}:${prevCol}`;
+        const prevTile = glidingCells.get(prevId);
+        const homeSlot = getCellSlotStageCoords(prevRow, prevCol);
+        if (prevTile && homeSlot) {
+          prevTile.returning = true;
+          prevTile.commitOnLand = false;
+          prevTile.destRow = prevRow;
+          prevTile.destCol = prevCol;
+          prevTile.isLastCol = prevCol === columns.length - 1;
+          prevTile.isLastRow = prevRow === rows.length - 1;
+          prevTile.el.classList.toggle('is-mono', Boolean(columns[prevCol].mono));
+          prevTile.x.setConfig(k, d);
+          prevTile.y.setConfig(k, d);
+          prevTile.w.setConfig(k, d);
+          prevTile.h.setConfig(k, d);
+          prevTile.x.target = homeSlot.x;
+          prevTile.y.target = homeSlot.y;
+          prevTile.w.target = homeSlot.width;
+          prevTile.h.target = homeSlot.height;
+        }
+      }
+
+      strip.targetRow = nextRow;
+      strip.targetCol = nextCol;
+      strip.rowIdx = nextRow;
+      strip.colIdx = nextCol;
+      strip.index = nextRow;
+
+      // 2. If hovering a new cell other than origin, glide that displaced tile cleanly into origin
+      const willSwap = nextRow !== oR || nextCol !== oC;
+      if (willSwap) {
+        const nextId = `${nextRow}:${nextCol}`;
+        const originSlot = getCellSlotStageCoords(oR, oC);
+        const nextSlot = getCellSlotStageCoords(nextRow, nextCol);
+
+        if (originSlot && nextSlot) {
+          let tile = glidingCells.get(nextId);
+          if (!tile) {
+            const el = document.createElement('div');
+            el.className = 'glide-tile' + (columns[oC].mono ? ' is-mono' : '');
+            const span = document.createElement('span');
+            span.className = 'glide-text';
+            span.textContent = rows[nextRow][columns[nextCol].key] ?? '';
+            el.appendChild(span);
+            glideLayerEl.appendChild(el);
+
+            tile = {
+              id: nextId,
+              el,
+              homeRow: nextRow,
+              homeCol: nextCol,
+              destRow: oR,
+              destCol: oC,
+              returning: false,
+              commitOnLand: false,
+              isLastCol: oC === columns.length - 1,
+              isLastRow: oR === rows.length - 1,
+              x: new Spring(nextSlot.x, k, d),
+              y: new Spring(nextSlot.y, k, d),
+              w: new Spring(nextSlot.width, k, d),
+              h: new Spring(nextSlot.height, k, d)
+            };
+            glidingCells.set(nextId, tile);
+          } else {
+            tile.returning = false;
+            tile.commitOnLand = false;
+            tile.destRow = oR;
+            tile.destCol = oC;
+            tile.isLastCol = oC === columns.length - 1;
+            tile.isLastRow = oR === rows.length - 1;
+            tile.el.classList.toggle('is-mono', Boolean(columns[oC].mono));
+            tile.x.setConfig(k, d);
+            tile.y.setConfig(k, d);
+            tile.w.setConfig(k, d);
+            tile.h.setConfig(k, d);
+          }
+
+          tile.el.style.zIndex = String(++glideZCounter);
+          tile.x.target = originSlot.x;
+          tile.y.target = originSlot.y;
+          tile.w.target = originSlot.width;
+          tile.h.target = originSlot.height;
+          applyGlideTileStyle(tile);
+        }
+      }
+
+      strip.regionLabel = willSwap
+        ? `SWAP R${oR + 1}·C${oC + 1} ⇄ R${nextRow + 1}·C${nextCol + 1}`
+        : `CELL R${oR + 1}·C${oC + 1}`;
+
+      applyBedClasses();
+      Foley.flipBrush();
+      updateStatusPill();
+    }
+
+    function commitCellSwap() {
+      if (!strip || strip.type !== 'cell') return;
+      const oR = strip.originRow;
+      const oC = strip.originCol;
+      const tR = strip.targetRow;
+      const tC = strip.targetCol;
+
+      if (oR === tR && oC === tC) return;
+
+      // Commit the two swapped cell values in data & update only those two spans (zero DOM rebuild)
+      const colOrigin = columns[oC];
+      const colTarget = columns[tC];
+      const tmp = rows[oR][colOrigin.key];
+      rows[oR][colOrigin.key] = rows[tR][colTarget.key];
+      rows[tR][colTarget.key] = tmp;
+
+      const originCellEl = gridEl.querySelector(`.cell[data-row-idx="${oR}"][data-col-idx="${oC}"] .cell-text`);
+      const targetCellEl = gridEl.querySelector(`.cell[data-row-idx="${tR}"][data-col-idx="${tC}"] .cell-text`);
+      if (originCellEl) originCellEl.textContent = rows[oR][colOrigin.key] ?? '';
+      if (targetCellEl) targetCellEl.textContent = rows[tR][colTarget.key] ?? '';
+
+      // Hand off the displaced gliding tile seamlessly into origin once it arrives
+      const tileId = `${tR}:${tC}`;
+      const tile = glidingCells.get(tileId);
+      if (tile) {
+        const landed = tile.x.isSettled(0.5, 2) && tile.y.isSettled(0.5, 2) && tile.w.isSettled(0.5, 2);
+        if (landed) {
+          finalizeGlideTile(tileId);
+        } else {
+          tile.commitOnLand = true;
+        }
+      }
+
+      // Carried cell's new permanent home is the target slot
+      strip.originRow = tR;
+      strip.originCol = tC;
+      strip.rowIdx = tR;
+      strip.colIdx = tC;
+      strip.index = tR;
+      strip.key = `${rows[tR].id}::${columns[tC].id}`;
+      if (Boolean(colTarget.mono) !== strip.cellMono) {
+        strip.cellMono = Boolean(colTarget.mono);
+        strip.texMonoDirty = true;
+      }
+    }
+
+    function stepGlidingCells(dt) {
+      let needsBedRefresh = false;
+      for (const [id, tile] of Array.from(glidingCells.entries())) {
+        tile.x.step(dt);
+        tile.y.step(dt);
+        tile.w.step(dt);
+        tile.h.step(dt);
+        applyGlideTileStyle(tile);
+
+        const settled =
+          tile.x.isSettled(0.25, 0.8) &&
+          tile.y.isSettled(0.25, 0.8) &&
+          tile.w.isSettled(0.25, 0.8) &&
+          tile.h.isSettled(0.25, 0.8);
+
+        if (settled && (tile.returning || tile.commitOnLand)) {
+          finalizeGlideTile(id);
+          needsBedRefresh = true;
+        }
+      }
+      if (needsBedRefresh) {
+        applyBedClasses();
+      }
+    }
+
+    /* ==========================================================================
+       7. GRAB ZONES OVERLAY & POINTER HIT TESTING
+       ========================================================================== */
+    function renderZones() {
+      zonesLayerEl.innerHTML = '';
+      if (!showZones) return;
+
+      // Left-edge & Right-edge row grab zones
+      for (let r = 0; r < rows.length; r++) {
+        const slot = getSlotStageCoords('row', r);
+        if (!slot) continue;
+
+        const leftBox = document.createElement('div');
+        leftBox.className = 'zone-box' + (strip && strip.type === 'row' && strip.index === r && strip.edge === 'left' ? ' is-active' : '');
+        leftBox.style.left = `${slot.x - GRAB_EXTERIOR}px`;
+        leftBox.style.top = `${slot.y + 1}px`;
+        leftBox.style.width = `${GRAB_EXTERIOR + GRAB_INTERIOR}px`;
+        leftBox.style.height = `${slot.height - 2}px`;
+        leftBox.textContent = `R${r + 1}`;
+        zonesLayerEl.appendChild(leftBox);
+
+        const rightBox = document.createElement('div');
+        rightBox.className = 'zone-box is-row-right' + (strip && strip.type === 'row' && strip.index === r && strip.edge === 'right' ? ' is-active' : '');
+        rightBox.style.left = `${slot.x + slot.width - GRAB_INTERIOR}px`;
+        rightBox.style.top = `${slot.y + 1}px`;
+        rightBox.style.width = `${GRAB_EXTERIOR + GRAB_INTERIOR}px`;
+        rightBox.style.height = `${slot.height - 2}px`;
+        rightBox.textContent = `R${r + 1}`;
+        zonesLayerEl.appendChild(rightBox);
+      }
+
+      // Top-edge & Bottom-edge column grab zones
+      for (let c = 0; c < columns.length; c++) {
+        const slot = getSlotStageCoords('col', c);
+        if (!slot) continue;
+
+        const topBox = document.createElement('div');
+        topBox.className = 'zone-box is-col-zone' + (strip && strip.type === 'col' && strip.index === c && strip.edge === 'top' ? ' is-active' : '');
+        topBox.style.left = `${slot.x + 1}px`;
+        topBox.style.top = `${slot.y - GRAB_EXTERIOR}px`;
+        topBox.style.width = `${slot.width - 2}px`;
+        topBox.style.height = `${GRAB_EXTERIOR + GRAB_INTERIOR}px`;
+        topBox.textContent = `C${c + 1}`;
+        zonesLayerEl.appendChild(topBox);
+
+        const bottomBox = document.createElement('div');
+        bottomBox.className = 'zone-box is-col-bottom' + (strip && strip.type === 'col' && strip.index === c && strip.edge === 'bottom' ? ' is-active' : '');
+        bottomBox.style.left = `${slot.x + 1}px`;
+        bottomBox.style.top = `${slot.y + slot.height - GRAB_INTERIOR}px`;
+        bottomBox.style.width = `${slot.width - 2}px`;
+        bottomBox.style.height = `${GRAB_EXTERIOR + GRAB_INTERIOR}px`;
+        bottomBox.textContent = `C${c + 1}`;
+        zonesLayerEl.appendChild(bottomBox);
+      }
+    }
+
+    function hitTestGrabZone(clientX, clientY) {
+      const stageRect = stageEl.getBoundingClientRect();
+      const px = clientX - stageRect.left;
+      const py = clientY - stageRect.top;
+      let bestHit = null;
+      let bestDist = Infinity;
+
+      // Test row left-edge & right-edge grab zones
+      for (let r = 0; r < rows.length; r++) {
+        const slot = getSlotStageCoords('row', r);
+        if (!slot) continue;
+        if (py >= slot.y && py <= slot.y + slot.height) {
+          const grabU = Math.max(0, Math.min(1, (py - slot.y) / Math.max(1, slot.height)));
+
+          if (px >= slot.x - GRAB_EXTERIOR && px <= slot.x + GRAB_INTERIOR) {
+            const dist = Math.abs(px - slot.x);
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestHit = { type: 'row', index: r, edge: 'left', grabU, slot };
+            }
+          }
+
+          const rightEdge = slot.x + slot.width;
+          if (px >= rightEdge - GRAB_INTERIOR && px <= rightEdge + GRAB_EXTERIOR) {
+            const dist = Math.abs(px - rightEdge);
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestHit = { type: 'row', index: r, edge: 'right', grabU, slot };
+            }
+          }
+        }
+      }
+
+      // Test column top-edge & bottom-edge grab zones
+      for (let c = 0; c < columns.length; c++) {
+        const slot = getSlotStageCoords('col', c);
+        if (!slot) continue;
+        if (px >= slot.x && px <= slot.x + slot.width) {
+          const grabU = Math.max(0, Math.min(1, (px - slot.x) / Math.max(1, slot.width)));
+
+          if (py >= slot.y - GRAB_EXTERIOR && py <= slot.y + GRAB_INTERIOR) {
+            const dist = Math.abs(py - slot.y);
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestHit = { type: 'col', index: c, edge: 'top', grabU, slot };
+            }
+          }
+
+          const bottomEdge = slot.y + slot.height;
+          if (py >= bottomEdge - GRAB_INTERIOR && py <= bottomEdge + GRAB_EXTERIOR) {
+            const dist = Math.abs(py - bottomEdge);
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestHit = { type: 'col', index: c, edge: 'bottom', grabU, slot };
+            }
+          }
+        }
+      }
+
+      return bestHit;
+    }
+
+    function hitTestCell(clientX, clientY, inset = 0) {
+      const stageRect = stageEl.getBoundingClientRect();
+      const px = clientX - stageRect.left;
+      const py = clientY - stageRect.top;
+
+      for (let r = 0; r < rows.length; r++) {
+        for (let c = 0; c < columns.length; c++) {
+          const slot = getCellSlotStageCoords(r, c);
+          if (!slot) continue;
+          const ix = Math.min(inset, slot.width * 0.2);
+          const iy = Math.min(inset, slot.height * 0.2);
+          if (
+            px >= slot.x + ix &&
+            px <= slot.x + slot.width - ix &&
+            py >= slot.y + iy &&
+            py <= slot.y + slot.height - iy
+          ) {
+            const u = Math.max(0, Math.min(1, (px - slot.x) / Math.max(1, slot.width)));
+            const v = Math.max(0, Math.min(1, (py - slot.y) / Math.max(1, slot.height)));
+            const key = `${rows[r].id}::${columns[c].id}`;
+            return { type: 'cell', index: r, rowIdx: r, colIdx: c, edge: 'cell', grabU: u, u, v, key, slot };
+          }
+        }
+      }
+      return null;
+    }
+
+    function isInsideDataGrid(clientX, clientY, pad = 10) {
+      const first = getCellSlotStageCoords(0, 0);
+      const last = getCellSlotStageCoords(rows.length - 1, columns.length - 1);
+      if (!first || !last) return false;
+      const stageRect = stageEl.getBoundingClientRect();
+      const px = clientX - stageRect.left;
+      const py = clientY - stageRect.top;
+      return (
+        px >= first.x - pad &&
+        px <= last.x + last.width + pad &&
+        py >= first.y - pad &&
+        py <= last.y + last.height + pad
+      );
+    }
+
+    /* ==========================================================================
+       8. PERSISTENT SINGLE-CANVAS WEBGL PAPER MESH ENGINE (Zero DOM Slice Glitches)
+       ========================================================================== */
+    const CANVAS_PAD = 76;
+    const CAM_Z = 1350;
+
+    // Continuous physical material presets from 180deg vinyl fold to rigid 600gsm matboard
+    const MATERIAL_PRESETS = {
+      sticker: {
+        mode: 'curl',
+        radius: 1.8,
+        maxAngleDeg: 176,
+        peelLenBase: 0,
+        peelLenMult: 1.05,
+        specStrength: 0.03,
+        backColor: [0.915, 0.915, 0.895],
+        stiffnessSens: 0.08,
+        baseZ: 0.2
+      },
+      washi: {
+        mode: 'curl',
+        radius: 6.2,
+        maxAngleDeg: 158,
+        peelLenBase: 2,
+        peelLenMult: 1.32,
+        specStrength: 0.14,
+        backColor: [0.935, 0.935, 0.915],
+        stiffnessSens: 0.15,
+        baseZ: 0.35
+      },
+      sticky: {
+        // 75gsm adhesive note: tight localized corner/edge curl up toward ~92deg
+        mode: 'curl',
+        radius: 42,
+        maxAngleDeg: 94,
+        peelLenBase: 26,
+        peelLenMult: 3.4,
+        maxPeelFrac: 0.42,
+        specStrength: 0.04,
+        backColor: [0.925, 0.922, 0.898],
+        stiffnessSens: 0.40,
+        baseZ: 0.5
+      },
+      photo: {
+        // 170gsm glossy photo paper: medium sweeping arch across front half
+        mode: 'curl',
+        radius: 155,
+        maxAngleDeg: 46,
+        peelLenBase: 55,
+        peelLenMult: 6.8,
+        maxPeelFrac: 0.62,
+        specStrength: 0.16,
+        backColor: [0.93, 0.93, 0.915],
+        stiffnessSens: 0.38,
+        baseZ: 0.75
+      },
+      playing: {
+        // 280gsm Bicycle playing card: wide springy elastic bow
+        mode: 'curl',
+        radius: 410,
+        maxAngleDeg: 22,
+        peelLenBase: 90,
+        peelLenMult: 12.0,
+        maxPeelFrac: 0.86,
+        specStrength: 0.09,
+        backColor: [0.92, 0.92, 0.905],
+        stiffnessSens: 0.34,
+        baseZ: 1.0
+      },
+      bristol: {
+        // 420gsm heavy Bristol board: subtle authoritative full-length bow
+        mode: 'curl',
+        radius: 960,
+        maxAngleDeg: 10.5,
+        peelLenBase: 140,
+        peelLenMult: 18.0,
+        maxPeelFrac: 0.96,
+        specStrength: 0.03,
+        backColor: [0.91, 0.91, 0.895],
+        stiffnessSens: 0.26,
+        baseZ: 1.25
+      },
+      pry: {
+        mode: 'pry',
+        specStrength: 0.04,
+        backColor: [0.91, 0.91, 0.895]
+      },
+      motion: {
+        mode: 'motion',
+        radius: 3.4,
+        maxAngleDeg: 164,
+        specStrength: 0.05,
+        backColor: [0.92, 0.92, 0.90]
+      }
+    };
+
+    // Whole-cell pickup material profiles (matching each peel stock's weight, flex, sheen & bevel — zero peeling)
+    const CELL_PROFILES = {
+      sticker: {
+        hoverZ: 6.8,
+        domeAmp: 2.6,
+        camberAmp: 0.0,
+        velFlex: 2.9,
+        tiltGain: 3.4,
+        bevelAll: 0.0,
+        specStrength: 0.14,
+        kMult: 1.08,
+        zeta: 0.78
+      },
+      washi: {
+        hoverZ: 7.6,
+        domeAmp: 3.4,
+        camberAmp: 0.0,
+        velFlex: 3.6,
+        tiltGain: 3.9,
+        bevelAll: 0.0,
+        specStrength: 0.05,
+        kMult: 0.88,
+        zeta: 0.82
+      },
+      sticky: {
+        hoverZ: 8.6,
+        domeAmp: 3.9,
+        camberAmp: 0.6,
+        velFlex: 4.1,
+        tiltGain: 4.3,
+        bevelAll: 0.0,
+        specStrength: 0.04,
+        kMult: 0.94,
+        zeta: 0.76
+      },
+      photo: {
+        hoverZ: 9.2,
+        domeAmp: 1.4,
+        camberAmp: 1.45,
+        velFlex: 1.8,
+        tiltGain: 4.8,
+        bevelAll: 0.14,
+        specStrength: 0.28,
+        kMult: 1.08,
+        zeta: 0.80
+      },
+      playing: {
+        hoverZ: 9.8,
+        domeAmp: 0.65,
+        camberAmp: 1.65,
+        velFlex: 1.15,
+        tiltGain: 4.4,
+        bevelAll: 0.24,
+        specStrength: 0.14,
+        kMult: 1.24,
+        zeta: 0.72
+      },
+      bristol: {
+        hoverZ: 10.4,
+        domeAmp: 0.16,
+        camberAmp: 0.32,
+        velFlex: 0.24,
+        tiltGain: 2.7,
+        bevelAll: 0.58,
+        specStrength: 0.04,
+        kMult: 0.82,
+        zeta: 0.90
+      },
+      pry: {
+        hoverZ: 11.0,
+        domeAmp: 0.0,
+        camberAmp: 0.0,
+        velFlex: 0.0,
+        tiltGain: 2.1,
+        bevelAll: 0.95,
+        specStrength: 0.05,
+        kMult: 0.76,
+        zeta: 0.92
+      },
+      motion: {
+        hoverZ: 8.8,
+        domeAmp: 1.1,
+        camberAmp: 0.4,
+        velFlex: 2.3,
+        tiltGain: 5.5,
+        bevelAll: 0.10,
+        specStrength: 0.10,
+        kMult: 1.32,
+        zeta: 0.74
+      }
+    };
+
+    // Snapshot a row, column, or individual cell cleanly onto a HiDPI 2D canvas with 1:1 native typography
+    function captureStripTexture(type, index, W, H, dpr, colIdx = 0) {
+      const cw = Math.max(2, Math.round(W * dpr));
+      const ch = Math.max(2, Math.round(H * dpr));
+      const off = document.createElement('canvas');
+      off.width = cw;
+      off.height = ch;
+      const ctx = off.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      // Base crisp white paper fill
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+
+      const cells = type === 'cell'
+        ? Array.from(gridEl.querySelectorAll(`.cell[data-row-idx="${index}"][data-col-idx="${colIdx}"]`))
+        : type === 'row'
+          ? Array.from(gridEl.querySelectorAll(`.cell[data-row-idx="${index}"]`))
+          : Array.from(gridEl.querySelectorAll(`.cell[data-col-idx="${index}"]`));
+
+      if (cells.length) {
+        // Measure un-transformed layout origin of the captured strip/cell
+        let originLeft = Infinity;
+        let originTop = Infinity;
+        const measured = cells.map((cell) => {
+          const r = cell.getBoundingClientRect();
+          const sp = cellSprings.get(cell.dataset.key);
+          const tx = sp ? sp.x.x : 0;
+          const ty = sp ? sp.y.x : 0;
+          const left = r.left - tx;
+          const top = r.top - ty;
+          if (left < originLeft) originLeft = left;
+          if (top < originTop) originTop = top;
+          return { cell, left, top, width: r.width, height: r.height };
+        });
+
+        for (let i = 0; i < measured.length; i++) {
+          const { cell, left, top, width, height } = measured[i];
+          const x = left - originLeft;
+          const y = top - originTop;
+          const isHeader = cell.classList.contains('is-header');
+          const isMono = cell.classList.contains('is-mono');
+          const style = getComputedStyle(cell);
+
+          // Paint crisp archival paper background (immune to recessed bed classes)
+          ctx.fillStyle = isHeader ? '#fafaf8' : '#ffffff';
+          ctx.fillRect(x, y, width, height);
+
+          // Draw interior grid dividers
+          if (type === 'row' && i < measured.length - 1) {
+            ctx.fillStyle = '#e2e2df';
+            ctx.fillRect(Math.round(x + width) - 1, y, 1, height);
+          } else if (type === 'col' && i < measured.length - 1) {
+            ctx.fillStyle = isHeader ? '#d4d4cf' : '#e2e2df';
+            ctx.fillRect(x, Math.round(y + height) - 1, width, 1);
+          }
+
+          // Render cell typography with ellipsis clipping
+          const span = cell.querySelector('.cell-text');
+          const rawText = span ? span.textContent : '';
+          const text = isHeader ? rawText.toUpperCase() : rawText;
+          if (text) {
+            const padL = parseFloat(style.paddingLeft) || 16;
+            const padR = parseFloat(style.paddingRight) || 16;
+            const maxTextW = Math.max(4, width - padL - padR);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(x + padL, y, maxTextW, height);
+            ctx.clip();
+
+            ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+            ctx.fillStyle = (isHeader || isMono) ? '#70706c' : '#181818';
+            ctx.textBaseline = 'middle';
+            if ('letterSpacing' in ctx) {
+              ctx.letterSpacing = isHeader ? '0.08em' : '0px';
+            }
+
+            let drawText = text;
+            if (ctx.measureText(drawText).width > maxTextW) {
+              while (drawText.length > 1 && ctx.measureText(drawText + '…').width > maxTextW) {
+                drawText = drawText.slice(0, -1);
+              }
+              drawText += '…';
+            }
+            ctx.fillText(drawText, x + padL, y + height * 0.5 + 0.5);
+            ctx.restore();
+          }
+        }
+      }
+
+      // Crisp 1px archival perimeter hairline around the lifted paper strip/cell
+      ctx.strokeStyle = 'rgba(24, 24, 24, 0.14)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(0.5, 0.5, Math.max(1, W - 1), Math.max(1, H - 1));
+
+      return off;
+    }
+
+    // Crisp single-cell texture redraw at any live width/height (prevents typography stretching on settle)
+    function captureCellDirectTexture(text, isMono, W, H, dpr) {
+      const cw = Math.max(2, Math.round(W * dpr));
+      const ch = Math.max(2, Math.round(H * dpr));
+      const off = document.createElement('canvas');
+      off.width = cw;
+      off.height = ch;
+      const ctx = off.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+
+      const sampleCell = gridEl.querySelector('.cell[data-row-idx="0"]');
+      const style = sampleCell ? getComputedStyle(sampleCell) : null;
+      const padL = style ? (parseFloat(style.paddingLeft) || 16) : 16;
+      const padR = style ? (parseFloat(style.paddingRight) || 16) : 16;
+      const baseFontSize = style ? style.fontSize : '13px';
+      const maxTextW = Math.max(4, W - padL - padR);
+
+      if (text) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(padL, 0, maxTextW, H);
+        ctx.clip();
+
+        ctx.font = isMono
+          ? `400 11.5px 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace`
+          : `400 ${baseFontSize} 'Inter', -apple-system, BlinkMacSystemFont, sans-serif`;
+        ctx.fillStyle = isMono ? '#70706c' : '#181818';
+        ctx.textBaseline = 'middle';
+
+        let drawText = text;
+        if (ctx.measureText(drawText).width > maxTextW) {
+          while (drawText.length > 1 && ctx.measureText(drawText + '…').width > maxTextW) {
+            drawText = drawText.slice(0, -1);
+          }
+          drawText += '…';
+        }
+        ctx.fillText(drawText, padL, H * 0.5 + 0.5);
+        ctx.restore();
+      }
+
+      ctx.strokeStyle = 'rgba(24, 24, 24, 0.14)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(0.5, 0.5, Math.max(1, W - 1), Math.max(1, H - 1));
+
+      return off;
+    }
+
+    const PaperRenderer = (() => {
+      const NS = 'http://www.w3.org/2000/svg';
+
+      const wrapper = document.createElement('div');
+      wrapper.className = 'strip-wrapper';
+
+      const canvas = document.createElement('canvas');
+      canvas.className = 'strip-canvas';
+      canvas.style.left = `${-CANVAS_PAD}px`;
+      canvas.style.top = `${-CANVAS_PAD}px`;
+      wrapper.appendChild(canvas);
+
+      const debugSvg = document.createElementNS(NS, 'svg');
+      debugSvg.setAttribute('class', 'debug-svg');
+
+      const dbgCrease = document.createElementNS(NS, 'line');
+      dbgCrease.setAttribute('stroke', '#181818');
+      dbgCrease.setAttribute('stroke-width', '1.2');
+      dbgCrease.setAttribute('stroke-dasharray', '3 3');
+
+      const dbgNormal = document.createElementNS(NS, 'line');
+      dbgNormal.setAttribute('stroke', '#70706c');
+      dbgNormal.setAttribute('stroke-width', '1.2');
+
+      const dbgDrag = document.createElementNS(NS, 'line');
+      dbgDrag.setAttribute('stroke', '#181818');
+      dbgDrag.setAttribute('stroke-width', '1.4');
+
+      const dbgAnchor = document.createElementNS(NS, 'circle');
+      dbgAnchor.setAttribute('r', '3.5');
+      dbgAnchor.setAttribute('fill', '#181818');
+
+      debugSvg.appendChild(dbgCrease);
+      debugSvg.appendChild(dbgNormal);
+      debugSvg.appendChild(dbgDrag);
+      debugSvg.appendChild(dbgAnchor);
+      wrapper.appendChild(debugSvg);
+
+      peelLayerEl.innerHTML = '';
+      peelLayerEl.appendChild(wrapper);
+
+      // Initialize WebGL1 context (fallback to 2D if unavailable)
+      let gl = null;
+      try {
+        gl = canvas.getContext('webgl', {
+          alpha: true,
+          antialias: true,
+          premultipliedAlpha: true,
+          depth: true,
+          preserveDrawingBuffer: false
+        });
+      } catch (_) {
+        gl = null;
+      }
+
+      let ctx2d = gl ? null : canvas.getContext('2d');
+      let fallbackTexCanvas = null;
+
+      // WebGL Shaders & Buffers
+      let paperProg = null;
+      let shadowProg = null;
+      let glTexture = null;
+      let posBuf = null;
+      let normBuf = null;
+      let uvBuf = null;
+      let idxBuf = null;
+
+      let meshNX = 0;
+      let meshNY = 0;
+      let baseX = null;
+      let baseY = null;
+      let baseU = null;
+      let baseV = null;
+      let positions = null;
+      let normals = null;
+      let uvs = null;
+      let indices = null;
+      let indexCount = 0;
+      let mountedCssW = 0;
+      let mountedCssH = 0;
+
+      function compileShader(type, src) {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        return sh;
+      }
+
+      function createProgram(vsSrc, fsSrc) {
+        const p = gl.createProgram();
+        gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vsSrc));
+        gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+        gl.linkProgram(p);
+        return p;
+      }
+
+      if (gl) {
+        const paperVS = `
+          attribute vec3 aPos;
+          attribute vec3 aNorm;
+          attribute vec2 aUv;
+          uniform vec2 uCenter;
+          uniform vec2 uCanvasSize;
+          uniform float uPad;
+          uniform float uCamZ;
+          varying vec2 vUv;
+          varying vec3 vNorm;
+          varying vec3 vPos;
+          void main() {
+            float scale = uCamZ / max(120.0, uCamZ - aPos.z);
+            vec2 p = (aPos.xy - uCenter) * scale + uCenter;
+            vec2 ndc = vec2(
+              ((p.x + uPad) / uCanvasSize.x) * 2.0 - 1.0,
+              1.0 - ((p.y + uPad) / uCanvasSize.y) * 2.0
+            );
+            float ndcZ = clamp(-aPos.z / 520.0, -0.95, 0.95);
+            gl_Position = vec4(ndc, ndcZ, 1.0);
+            vUv = aUv;
+            vNorm = aNorm;
+            vPos = aPos;
+          }
+        `;
+
+        const paperFS = `
+          precision mediump float;
+          uniform sampler2D uTex;
+          uniform vec3 uBackColor;
+          uniform float uSpecStrength;
+          uniform float uBevel;
+          uniform float uBevelAll;
+          uniform vec2 uCardSize;
+          uniform float uIsRow;
+          uniform float uEdgeSign;
+          varying vec2 vUv;
+          varying vec3 vNorm;
+          varying vec3 vPos;
+          void main() {
+            vec3 L = normalize(vec3(-0.18, -0.24, 0.954));
+            vec3 V = vec3(0.0, 0.0, 1.0);
+            vec3 N = normalize(vNorm);
+            if (!gl_FrontFacing) N = -N;
+
+            // Normalize so flat paper (N = 0,0,1) matches #ffffff 1:1 with zero dimming
+            float baseDot = 0.954;
+            float ndl = max(0.0, dot(N, L));
+
+            if (gl_FrontFacing) {
+              vec4 tex = texture2D(uTex, vUv);
+              // Gentle physical shading on curved surfaces; exact 1.0 when flat
+              float diff = mix(0.84, 1.0, clamp(ndl / baseDot, 0.0, 1.0));
+              // Slight warm lift when angled directly toward overhead key light
+              float tiltBoost = max(0.0, ndl - baseDot) * 0.45;
+              vec3 H = normalize(L + V);
+              float spec = pow(max(0.0, dot(N, H)), 24.0) * uSpecStrength * clamp(1.0 - N.z * 0.85, 0.0, 1.0);
+              vec3 col = tex.rgb * (diff + tiltBoost) + vec3(spec);
+
+              // Tactile 2px cardstock edge bevel for 7. Card Pry on the active grabbed edge
+              if (uBevel > 0.01) {
+                float rawCoord = uIsRow > 0.5 ? vUv.x : vUv.y;
+                float edgeCoord = uEdgeSign > 0.0 ? rawCoord : (1.0 - rawCoord);
+                if (edgeCoord < 0.0055) {
+                  col = mix(col, vec3(0.91, 0.91, 0.885), uBevel * 0.85);
+                } else if (edgeCoord < 0.009) {
+                  col = mix(col, vec3(0.82, 0.82, 0.80), uBevel * 0.35);
+                }
+              }
+
+              // Crisp 4-sided perimeter bevel for heavyweight lifted cells (Bristol Board / Card Pry)
+              if (uBevelAll > 0.01) {
+                float pxL = vUv.x * uCardSize.x;
+                float pxR = (1.0 - vUv.x) * uCardSize.x;
+                float pxT = vUv.y * uCardSize.y;
+                float pxB = (1.0 - vUv.y) * uCardSize.y;
+                float minPx = min(min(pxL, pxR), min(pxT, pxB));
+                if (minPx < 1.8) {
+                  bool litEdge = (pxT < 1.8 || pxL < 1.8);
+                  vec3 bevCol = litEdge ? vec3(0.96, 0.96, 0.94) : vec3(0.84, 0.84, 0.815);
+                  col = mix(col, bevCol, uBevelAll * 0.85);
+                } else if (minPx < 2.9) {
+                  col = mix(col, vec3(0.86, 0.86, 0.84), uBevelAll * 0.28);
+                }
+              }
+
+              gl_FragColor = vec4(clamp(col, 0.0, 1.0), tex.a);
+            } else {
+              // Warm archival matte paper underside (never blank white or invisible!)
+              float backShade = 0.82 + 0.18 * clamp(ndl, 0.0, 1.0);
+              vec3 col = uBackColor * backShade;
+              // Crisp edge hairline on underside perimeter
+              float edgeDist = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+              if (edgeDist < 0.006) col *= 0.90;
+              gl_FragColor = vec4(col, 1.0);
+            }
+          }
+        `;
+
+        const shadowVS = `
+          attribute vec3 aPos;
+          attribute vec2 aUv;
+          uniform vec2 uCenter;
+          uniform vec2 uCanvasSize;
+          uniform float uPad;
+          uniform float uSpread;
+          uniform vec2 uShadowDir;
+          varying float vZ;
+          varying vec2 vUv;
+          void main() {
+            float z = max(0.0, aPos.z);
+            vec2 outward = (aUv - vec2(0.5)) * 2.0;
+            vec2 p = aPos.xy + uShadowDir * z + outward * (uSpread * min(1.0, z / 14.0));
+            vec2 ndc = vec2(
+              ((p.x + uPad) / uCanvasSize.x) * 2.0 - 1.0,
+              1.0 - ((p.y + uPad) / uCanvasSize.y) * 2.0
+            );
+            gl_Position = vec4(ndc, 0.9, 1.0);
+            vZ = z;
+            vUv = aUv;
+          }
+        `;
+
+        const shadowFS = `
+          precision mediump float;
+          uniform float uAlpha;
+          varying float vZ;
+          varying vec2 vUv;
+          void main() {
+            float h = clamp(vZ / 16.0, 0.0, 1.0);
+            float a = uAlpha * h;
+            // Soft radial edge feather inside shadow quad
+            float ex = smoothstep(0.0, 0.04, vUv.x) * smoothstep(0.0, 0.04, 1.0 - vUv.x);
+            float ey = smoothstep(0.0, 0.08, vUv.y) * smoothstep(0.0, 0.08, 1.0 - vUv.y);
+            a *= (0.45 + 0.55 * ex * ey);
+            gl_FragColor = vec4(0.094 * a, 0.094 * a, 0.094 * a, a);
+          }
+        `;
+
+        paperProg = createProgram(paperVS, paperFS);
+        shadowProg = createProgram(shadowVS, shadowFS);
+
+        posBuf = gl.createBuffer();
+        normBuf = gl.createBuffer();
+        uvBuf = gl.createBuffer();
+        idxBuf = gl.createBuffer();
+
+        glTexture = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, glTexture);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      }
+
+      function ensureMesh(W, H, edge) {
+        const isCell = edge === 'cell';
+        const isRow = edge === 'left' || edge === 'right';
+        const nx = isCell ? 24 : (isRow ? 56 : 12);
+        const ny = isCell ? 14 : (isRow ? 12 : 56);
+        const vCount = (nx + 1) * (ny + 1);
+
+        if (meshNX !== nx || meshNY !== ny) {
+          meshNX = nx;
+          meshNY = ny;
+          baseX = new Float32Array(vCount);
+          baseY = new Float32Array(vCount);
+          baseU = new Float32Array(vCount);
+          baseV = new Float32Array(vCount);
+          positions = new Float32Array(vCount * 3);
+          normals = new Float32Array(vCount * 3);
+          uvs = new Float32Array(vCount * 2);
+          indices = new Uint16Array(nx * ny * 6);
+
+          let ptr = 0;
+          for (let j = 0; j < ny; j++) {
+            for (let i = 0; i < nx; i++) {
+              const i00 = j * (nx + 1) + i;
+              const i10 = i00 + 1;
+              const i01 = i00 + (nx + 1);
+              const i11 = i01 + 1;
+              // CCW winding in NDC so gl_FrontFacing === true for the front face
+              indices[ptr++] = i00;
+              indices[ptr++] = i01;
+              indices[ptr++] = i10;
+              indices[ptr++] = i10;
+              indices[ptr++] = i01;
+              indices[ptr++] = i11;
+            }
+          }
+          indexCount = ptr;
+
+          if (gl) {
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+            gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+          }
+        }
+
+        // Pack vertices more densely near the grabbed edge, or uniformly for whole-cell pickup
+        let k = 0;
+        for (let j = 0; j <= ny; j++) {
+          const ty = j / ny;
+          const v = isCell
+            ? ty
+            : edge === 'top'
+              ? Math.pow(ty, 1.38)
+              : edge === 'bottom'
+                ? 1 - Math.pow(1 - ty, 1.38)
+                : ty;
+          for (let i = 0; i <= nx; i++) {
+            const tx = i / nx;
+            const u = isCell
+              ? tx
+              : edge === 'left'
+                ? Math.pow(tx, 1.38)
+                : edge === 'right'
+                  ? 1 - Math.pow(1 - tx, 1.38)
+                  : tx;
+            baseU[k] = u;
+            baseV[k] = v;
+            baseX[k] = u * W;
+            baseY[k] = v * H;
+            uvs[k * 2] = u;
+            uvs[k * 2 + 1] = v;
+            k++;
+          }
+        }
+
+        if (gl) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
+          gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
+        }
+      }
+
+      function mountStrip(type, index, edge, slot, colIdx = 0) {
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const W = slot.width;
+        const H = slot.height;
+
+        // Allocate extra width headroom for cells so settling into a wider column never clips or stretches
+        let allocW = W;
+        let allocH = H;
+        if (type === 'cell') {
+          for (let c = 0; c < columns.length; c++) {
+            const cSlot = getCellSlotStageCoords(0, c);
+            if (cSlot && cSlot.width > allocW) allocW = cSlot.width;
+          }
+          for (let r = 0; r < rows.length; r++) {
+            const rSlot = getCellSlotStageCoords(r, 0);
+            if (rSlot && rSlot.height > allocH) allocH = rSlot.height;
+          }
+        }
+
+        const cssW = allocW + CANVAS_PAD * 2;
+        const cssH = allocH + CANVAS_PAD * 2;
+        mountedCssW = cssW;
+        mountedCssH = cssH;
+
+        wrapper.style.width = `${W}px`;
+        wrapper.style.height = `${H}px`;
+        wrapper.style.transform = `translate3d(${slot.x.toFixed(2)}px, ${slot.y.toFixed(2)}px, 0)`;
+        wrapper.style.display = 'block';
+
+        canvas.style.width = `${cssW}px`;
+        canvas.style.height = `${cssH}px`;
+        const backingW = Math.round(cssW * dpr);
+        const backingH = Math.round(cssH * dpr);
+        if (canvas.width !== backingW || canvas.height !== backingH) {
+          canvas.width = backingW;
+          canvas.height = backingH;
+        }
+
+        debugSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+        debugSvg.style.display = 'none';
+
+        const texCanvas = captureStripTexture(type, index, W, H, dpr, colIdx);
+        fallbackTexCanvas = texCanvas;
+
+        if (gl) {
+          gl.viewport(0, 0, backingW, backingH);
+          gl.bindTexture(gl.TEXTURE_2D, glTexture);
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, texCanvas);
+          ensureMesh(W, H, edge);
+        }
+      }
+
+      function unmountStrip() {
+        wrapper.style.display = 'none';
+        debugSvg.style.display = 'none';
+        if (gl) {
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        } else if (ctx2d) {
+          ctx2d.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+
+      function render(s) {
+        const isCell = s.type === 'cell';
+        const W = isCell ? Math.max(12, s.renderW.x) : s.width;
+        const H = isCell ? Math.max(12, s.renderH.x) : s.height;
+        const isRow = s.type === 'row';
+        const edgeSign = (s.edge === 'left' || s.edge === 'top') ? 1 : -1;
+        const depth = isCell ? 0 : Math.min(Math.max(0, s.peelDepth.x), Math.min(W, H) * 0.82);
+        const lift = Math.max(0, s.lift.x);
+        const pickup = isCell ? Math.max(0, s.cellHover.x) : 0;
+        const liftPx = params.liftShadow;
+        const dragZ = lift * liftPx;
+        const dragScale = isCell
+          ? 1 + pickup * 0.016 + lift * 0.022
+          : 1 + lift * 0.012;
+
+        wrapper.style.transform = `translate3d(${s.x.x.toFixed(2)}px, ${s.y.x.toFixed(2)}px, 0)`;
+
+        // Re-rasterize crisp native typography whenever a settling cell smoothly adapts to a new column width
+        if (
+          isCell &&
+          (Math.abs(W - s.lastTexW) > 0.75 || Math.abs(H - s.lastTexH) > 0.75 || s.texMonoDirty)
+        ) {
+          const dpr = Math.min(2, window.devicePixelRatio || 1);
+          const freshTex = captureCellDirectTexture(s.cellText, s.cellMono, W, H, dpr);
+          fallbackTexCanvas = freshTex;
+          if (gl) {
+            gl.bindTexture(gl.TEXTURE_2D, glTexture);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, freshTex);
+            const vCountUpdate = (meshNX + 1) * (meshNY + 1);
+            for (let k = 0; k < vCountUpdate; k++) {
+              baseX[k] = baseU[k] * W;
+              baseY[k] = baseV[k] * H;
+            }
+          }
+          s.lastTexW = W;
+          s.lastTexH = H;
+          s.texMonoDirty = false;
+        }
+
+        // Directional crease normal pointing inward from any grabbed edge/corner
+        const rad = (s.angleDeg.x * Math.PI) / 180;
+        const nx = isRow ? edgeSign * Math.cos(rad) : Math.sin(rad);
+        const ny = isRow ? Math.sin(rad) : edgeSign * Math.cos(rad);
+
+        const rectPoly = [
+          { x: 0, y: 0 },
+          { x: W, y: 0 },
+          { x: W, y: H },
+          { x: 0, y: H }
+        ];
+
+        let minProj = Infinity;
+        for (const p of rectPoly) {
+          const proj = p.x * nx + p.y * ny;
+          if (proj < minProj) minProj = proj;
+        }
+        const dCrease = minProj + depth;
+
+        const mat = MATERIAL_PRESETS[activeVariation] || MATERIAL_PRESETS.sticker;
+        const cellProf = CELL_PROFILES[activeVariation] || CELL_PROFILES.sticker;
+
+        // 2D Canvas fallback if WebGL is unavailable
+        if (!gl) {
+          const dpr = Math.min(2, window.devicePixelRatio || 1);
+          ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx2d.clearRect(0, 0, mountedCssW, mountedCssH);
+          ctx2d.save();
+          ctx2d.translate(CANVAS_PAD + W * 0.5, CANVAS_PAD + H * 0.5);
+          ctx2d.scale(dragScale, dragScale);
+          const elev = isCell ? Math.min(1, pickup * 0.65 + lift) : Math.min(1, lift + depth / 24);
+          ctx2d.shadowColor = `rgba(24,24,24,${(0.18 * elev).toFixed(3)})`;
+          ctx2d.shadowBlur = 10 + elev * liftPx * 1.4;
+          ctx2d.shadowOffsetY = 3 + elev * liftPx * 0.65;
+          if (fallbackTexCanvas) {
+            ctx2d.drawImage(fallbackTexCanvas, -W * 0.5, -H * 0.5, W, H);
+          }
+          ctx2d.restore();
+          s.currentZLift = isCell ? (pickup * cellProf.hoverZ + dragZ) : (dragZ + depth * 0.4);
+          renderDebugOverlay(s, rectPoly, nx, ny, dCrease, isRow, W, H);
+          return;
+        }
+
+        // Compute deformed 3D vertex positions & analytical surface normals
+        const vCount = (meshNX + 1) * (meshNY + 1);
+        const cx = W * 0.5;
+        const cy = H * 0.5;
+        const bendBlend = Math.max(0, 1 - lift * 1.35);
+        const depthRatio = depth / 18;
+        const liftRatio = liftPx / 14;
+        const activeWeight = Math.min(1, depth / 1.5) * bendBlend;
+        const L = isRow ? W : H;
+
+        // Floating rigid-body tilt angles (radians)
+        const rXRad = (s.rotX.x * Math.PI) / 180;
+        const rYRad = (s.rotY.x * Math.PI) / 180;
+        const rZRad = (s.rotZ.x * Math.PI) / 180;
+        const cRx = Math.cos(rXRad), sRx = Math.sin(rXRad);
+        const cRy = Math.cos(rYRad), sRy = Math.sin(rYRad);
+        const cRz = Math.cos(rZRad), sRz = Math.sin(rZRad);
+
+        let maxZSeen = dragZ;
+        let bevelStrength = 0;
+        let bevelAllStrength = 0;
+        let specStrengthOut = mat.specStrength;
+
+        if (isCell) {
+          // WHOLE-CELL PICKUP & CARRY: Material-faithful weight, flex, camber, sheen & bevel — zero peeling!
+          const compliance = Math.max(0.45, 1 + (0.65 - params.peelStiffness) * 1.35);
+          const elevScale = 0.55 + 0.45 * liftRatio;
+          const hoverElev = pickup * cellProf.hoverZ * elevScale;
+          const totalLift = hoverElev + dragZ * 0.9;
+          const activeLift = Math.min(1.4, pickup + lift * 0.65);
+
+          // Cursor-centered micro-dome (thin stocks drape subtly at edges; thick board stays dead flat)
+          const pu = Math.max(-0.6, Math.min(0.6, (s.hoverU.x - 0.5) * 1.4));
+          const pv = Math.max(-0.6, Math.min(0.6, (s.hoverV.x - 0.5) * 1.4));
+          const domeK = cellProf.domeAmp * compliance * activeLift * 0.48;
+          const camberK = cellProf.camberAmp * compliance * activeLift;
+
+          // Subtle aerodynamic edge bow driven by drag velocity while carrying the cell
+          const vxMag = Math.min(1.3, Math.abs(s.velX) / 18);
+          const vyMag = Math.min(1.3, Math.abs(s.velY) / 18);
+          const velBowX = cellProf.velFlex * compliance * lift * vxMag * 0.85;
+          const velBowY = cellProf.velFlex * compliance * lift * vyMag * 0.85;
+
+          // Gentle hover tilt responding to pointer position over the lifted cell
+          const hoverWeight = pickup * Math.max(0, 1 - lift * 0.85);
+          const hTiltX = ((0.5 - s.hoverV.x) * cellProf.tiltGain * hoverWeight * Math.PI) / 180;
+          const hTiltY = ((s.hoverU.x - 0.5) * cellProf.tiltGain * hoverWeight * Math.PI) / 180;
+          const totalRx = rXRad + hTiltX;
+          const totalRy = rYRad + hTiltY;
+          const cTX = Math.cos(totalRx), sTX = Math.sin(totalRx);
+          const cTY = Math.cos(totalRy), sTY = Math.sin(totalRy);
+
+          const halfW = Math.max(1, W * 0.5);
+          const halfH = Math.max(1, H * 0.5);
+
+          // Ensure corners never dip below the table surface even on supple stocks
+          const domeLiftComp = domeK * 1.15 + (velBowX + velBowY) * 0.6;
+          bevelAllStrength = cellProf.bevelAll * Math.min(1, pickup + lift);
+          specStrengthOut = cellProf.specStrength;
+
+          for (let k = 0; k < vCount; k++) {
+            const x0 = baseX[k];
+            const y0 = baseY[k];
+            const bx = (x0 - cx) / halfW;
+            const by = (y0 - cy) / halfH;
+
+            // Smooth C-infinity whole-cell surface height (zero edge fold/peel)
+            const dxp = bx - pu;
+            const dyp = by - pv;
+            const zLocal = domeLiftComp
+              - domeK * (dxp * dxp + dyp * dyp)
+              + camberK * (1 - bx * bx)
+              - velBowX * (bx * bx)
+              - velBowY * (by * by);
+
+            // Exact analytical surface normal for smooth specular & matte shading
+            const dzdx = (-2 * domeK * dxp - 2 * camberK * bx - 2 * velBowX * bx) / halfW;
+            const dzdy = (-2 * domeK * dyp - 2 * velBowY * by) / halfH;
+            const invN = 1 / Math.hypot(dzdx, dzdy, 1);
+            const vnx = -dzdx * invN;
+            const vny = -dzdy * invN;
+            const vnz = invN;
+
+            // Apply scale + rigid hover/drag tilt around live center
+            const rx = (x0 - cx) * dragScale;
+            const ry = (y0 - cy) * dragScale;
+            const rz = zLocal;
+
+            const y1 = ry * cTX - rz * sTX;
+            const z1 = ry * sTX + rz * cTX;
+            const x2 = rx * cTY + z1 * sTY;
+            const z2 = -rx * sTY + z1 * cTY;
+            const x3 = x2 * cRz - y1 * sRz;
+            const y3 = x2 * sRz + y1 * cRz;
+
+            const fz = Math.max(0, z2 + totalLift);
+            if (fz > maxZSeen) maxZSeen = fz;
+
+            positions[k * 3] = x3 + cx;
+            positions[k * 3 + 1] = y3 + cy;
+            positions[k * 3 + 2] = fz;
+
+            const ny1 = vny * cTX - vnz * sTX;
+            const nz1 = vny * sTX + vnz * cTX;
+            const nx2 = vnx * cTY + nz1 * sTY;
+            const nz2 = -vnx * sTY + nz1 * cTY;
+            normals[k * 3] = nx2 * cRz - ny1 * sRz;
+            normals[k * 3 + 1] = nx2 * sRz + ny1 * cRz;
+            normals[k * 3 + 2] = nz2;
+          }
+        } else if (mat.mode === 'curl') {
+          // Unified exact arc-length-preserving directional cylindrical curl (1. Sticker -> 6. Bristol)
+          const compliance = Math.max(0.55, 1 + (0.65 - params.peelStiffness) * mat.stiffnessSens * 2.2);
+          const rawPeelLen = (mat.peelLenBase + depth * mat.peelLenMult) * (activeVariation === 'sticker' || activeVariation === 'washi' ? 1 : (0.72 + 0.28 * compliance));
+          const maxLen = mat.maxPeelFrac ? L * mat.maxPeelFrac : Math.min(W, H) * 0.85;
+          const peelLen = Math.min(maxLen, rawPeelLen) * bendBlend;
+
+          const targetMaxRad = ((mat.maxAngleDeg * Math.PI) / 180) * Math.min(1.25, 0.32 + 0.68 * Math.min(1.35, depthRatio)) * compliance;
+          const maxTheta = Math.min(Math.PI * 0.985, activeVariation === 'sticker' ? (176 * Math.PI) / 180 : targetMaxRad);
+          // Radius adapts smoothly with compliance & lift slider on sheet stocks
+          const isThinTape = activeVariation === 'sticker' || activeVariation === 'washi';
+          const R = isThinTape
+            ? mat.radius
+            : Math.max(14, mat.radius / Math.max(0.55, compliance * (0.75 + 0.25 * liftRatio)));
+          const sArc = R * maxTheta;
+          const baseZ = mat.baseZ * activeWeight;
+
+          for (let k = 0; k < vCount; k++) {
+            const x0 = baseX[k];
+            const y0 = baseY[k];
+            const p = (x0 * nx + y0 * ny) - minProj;
+            const sDist = peelLen - p;
+
+            let x = x0;
+            let y = y0;
+            let z = baseZ;
+            let vnx = 0;
+            let vny = 0;
+            let vnz = 1;
+
+            if (sDist > 0.0001 && peelLen > 0.15) {
+              let intCos, zCurl, theta;
+              if (sDist <= sArc) {
+                theta = sDist / R;
+                intCos = R * Math.sin(theta);
+                zCurl = R * (1 - Math.cos(theta));
+              } else {
+                theta = maxTheta;
+                const rem = sDist - sArc;
+                intCos = R * Math.sin(maxTheta) + rem * Math.cos(maxTheta);
+                zCurl = R * (1 - Math.cos(maxTheta)) + rem * Math.sin(maxTheta);
+              }
+              const disp = sDist - intCos;
+              x = x0 + disp * nx;
+              y = y0 + disp * ny;
+              z = baseZ + zCurl;
+
+              const st = Math.sin(theta);
+              const ct = Math.cos(theta);
+              vnx = st * nx;
+              vny = st * ny;
+              vnz = ct;
+            }
+
+            // Apply smooth floating drag rigid-body transform around center
+            let rx = (x - cx) * dragScale;
+            let ry = (y - cy) * dragScale;
+            let rz = z;
+
+            // Rotate X -> Y -> Z
+            let y1 = ry * cRx - rz * sRx;
+            let z1 = ry * sRx + rz * cRx;
+            let x2 = rx * cRy + z1 * sRy;
+            let z2 = -rx * sRy + z1 * cRy;
+            let x3 = x2 * cRz - y1 * sRz;
+            let y3 = x2 * sRz + y1 * cRz;
+
+            const fx = x3 + cx;
+            const fy = y3 + cy;
+            const fz = z2 + dragZ;
+            if (fz > maxZSeen) maxZSeen = fz;
+
+            positions[k * 3] = fx;
+            positions[k * 3 + 1] = fy;
+            positions[k * 3 + 2] = fz;
+
+            // Rotate normal with floating drag tilt
+            let ny1 = vny * cRx - vnz * sRx;
+            let nz1 = vny * sRx + vnz * cRx;
+            let nx2 = vnx * cRy + nz1 * sRy;
+            let nz2 = -vnx * sRy + nz1 * cRy;
+            normals[k * 3] = nx2 * cRz - ny1 * sRz;
+            normals[k * 3 + 1] = nx2 * sRz + ny1 * cRz;
+            normals[k * 3 + 2] = nz2;
+          }
+        } else if (mat.mode === 'pry') {
+          // 7. CARD PRY: Rigid 600gsm planar matboard lever lift (zero bend, directional corner pitch)
+          const pryBlend = Math.max(0, 1 - lift * 2.0);
+          const zBase = Math.min(24, (depth * 0.48 + liftPx * 0.28 * Math.min(1.35, depthRatio)) * pryBlend);
+          const hingeRad = ((isRow ? 2.8 : 6.4) * Math.min(1.5, depthRatio) * (0.72 + 0.28 * liftRatio) * pryBlend * Math.PI) / 180;
+          const angleNorm = s.angleDeg.x / 45;
+          const twistRad = (angleNorm * (isRow ? 3.2 : 3.6) * Math.min(1.4, depthRatio) * pryBlend * Math.PI) / 180;
+          const creep = Math.min(4.2, depth * 0.18) * pryBlend;
+          bevelStrength = Math.min(1, depth / 2.2) * pryBlend;
+
+          const pivX = isRow ? (edgeSign > 0 ? W : 0) : W * 0.5;
+          const pivY = isRow ? H * 0.5 : (edgeSign > 0 ? H : 0);
+
+          for (let k = 0; k < vCount; k++) {
+            let px = baseX[k] - pivX;
+            let py = baseY[k] - pivY;
+            let pz = 0;
+
+            let vnx = 0, vny = 0, vnz = 1;
+
+            if (isRow) {
+              // Lift grabbed edge (left or right) toward +Z, plus corner twist around X
+              const hAngle = edgeSign * hingeRad;
+              const ch = Math.cos(hAngle), sh = Math.sin(hAngle);
+              const ct = Math.cos(-twistRad), st = Math.sin(-twistRad);
+              const x1 = px * ch;
+              const z1 = -px * sh;
+              const y2 = py * ct - z1 * st;
+              const z2 = py * st + z1 * ct;
+              px = x1 + pivX - edgeSign * creep;
+              py = y2 + pivY;
+              pz = z2 + zBase;
+
+              vnx = sh;
+              vny = -st * ch;
+              vnz = ct * ch;
+            } else {
+              // Lift grabbed edge (top or bottom) toward +Z, plus corner twist around Y
+              const hAngle = -edgeSign * hingeRad;
+              const ch = Math.cos(hAngle), sh = Math.sin(hAngle);
+              const ct = Math.cos(twistRad), st = Math.sin(twistRad);
+              const y1 = py * ch;
+              const z1 = py * sh;
+              const x2 = px * ct + z1 * st;
+              const z2 = -px * st + z1 * ct;
+              px = x2 + pivX;
+              py = y1 + pivY - edgeSign * creep;
+              pz = z2 + zBase;
+
+              vnx = st * ch;
+              vny = -sh;
+              vnz = ct * ch;
+            }
+
+            // Combine with floating drag rigid transform
+            let rx = (px - cx) * dragScale;
+            let ry = (py - cy) * dragScale;
+            let rz = pz;
+            let y1 = ry * cRx - rz * sRx;
+            let z1 = ry * sRx + rz * cRx;
+            let x2 = rx * cRy + z1 * sRy;
+            let z2 = -rx * sRy + z1 * cRy;
+            let x3 = x2 * cRz - y1 * sRz;
+            let y3 = x2 * sRz + y1 * cRz;
+
+            const fz = z2 + dragZ;
+            if (fz > maxZSeen) maxZSeen = fz;
+
+            positions[k * 3] = x3 + cx;
+            positions[k * 3 + 1] = y3 + cy;
+            positions[k * 3 + 2] = fz;
+
+            let ny1 = vny * cRx - vnz * sRx;
+            let nz1 = vny * sRx + vnz * cRx;
+            let nx2 = vnx * cRy + nz1 * sRy;
+            let nz2 = -vnx * sRy + nz1 * cRy;
+            normals[k * 3] = nx2 * cRz - ny1 * sRz;
+            normals[k * 3 + 1] = nx2 * sRz + ny1 * cRz;
+            normals[k * 3 + 2] = nz2;
+          }
+        } else {
+          // 8. MOTION LIFT: Far-end tacked lift + proportional reorder-axis swing + leading-edge curl
+          const ratio = Math.min(1, depth / Math.max(1, params.maxPeelDepth)) * Math.max(0, 1 - lift * 0.92);
+          const reorderDelta = isRow ? s.dy : s.dx;
+          const swingNorm = Math.max(-1, Math.min(1, reorderDelta / Math.max(18, params.detachDistance * 0.9)));
+          const torsionRad = (swingNorm * ratio * (isRow ? 4.4 : 5.6) * Math.PI) / 180;
+          const hingeRad = (ratio * (isRow ? 2.6 : 5.4) * Math.PI) / 180;
+          const zLift = ratio * liftPx * 0.6;
+
+          const R = mat.radius;
+          const maxTheta = (mat.maxAngleDeg * Math.PI) / 180;
+          const sArc = R * maxTheta;
+          const peelLen = depth * 0.85 * bendBlend;
+          const pivX = isRow ? (edgeSign > 0 ? W : 0) : W * 0.5;
+          const pivY = isRow ? H * 0.5 : (edgeSign > 0 ? H : 0);
+
+          for (let k = 0; k < vCount; k++) {
+            const x0 = baseX[k];
+            const y0 = baseY[k];
+            const p = (x0 * nx + y0 * ny) - minProj;
+            const sDist = peelLen - p;
+
+            let x = x0, y = y0, z = 0;
+            let vnx = 0, vny = 0, vnz = 1;
+
+            if (sDist > 0.0001 && peelLen > 0.2) {
+              let intCos, zCurl, theta;
+              if (sDist <= sArc) {
+                theta = sDist / R;
+                intCos = R * Math.sin(theta);
+                zCurl = R * (1 - Math.cos(theta));
+              } else {
+                theta = maxTheta;
+                const rem = sDist - sArc;
+                intCos = R * Math.sin(maxTheta) + rem * Math.cos(maxTheta);
+                zCurl = R * (1 - Math.cos(maxTheta)) + rem * Math.sin(maxTheta);
+              }
+              x = x0 + (sDist - intCos) * nx;
+              y = y0 + (sDist - intCos) * ny;
+              z = zCurl;
+              vnx = Math.sin(theta) * nx;
+              vny = Math.sin(theta) * ny;
+              vnz = Math.cos(theta);
+            }
+
+            // Pivot whole curled strip from far tacked end
+            let px = x - pivX;
+            let py = y - pivY;
+            let pz = z;
+
+            if (isRow) {
+              const hAngle = edgeSign * hingeRad;
+              const ch = Math.cos(hAngle), sh = Math.sin(hAngle);
+              const ct = Math.cos(-torsionRad), st = Math.sin(-torsionRad);
+              const x1 = px * ch + pz * sh;
+              const z1 = -px * sh + pz * ch;
+              const y2 = py * ct - z1 * st;
+              const z2 = py * st + z1 * ct;
+              px = x1 + pivX;
+              py = y2 + pivY;
+              pz = z2 + zLift;
+            } else {
+              const hAngle = -edgeSign * hingeRad;
+              const ch = Math.cos(hAngle), sh = Math.sin(hAngle);
+              const ct = Math.cos(torsionRad), st = Math.sin(torsionRad);
+              const y1 = py * ch - pz * sh;
+              const z1 = py * sh + pz * ch;
+              const x2 = px * ct + z1 * st;
+              const z2 = -px * st + z1 * ct;
+              px = x2 + pivX;
+              py = y1 + pivY;
+              pz = z2 + zLift;
+            }
+
+            // Combine with floating drag rigid transform
+            let rx = (px - cx) * dragScale;
+            let ry = (py - cy) * dragScale;
+            let rz = pz;
+            let y1 = ry * cRx - rz * sRx;
+            let z1 = ry * sRx + rz * cRx;
+            let x2 = rx * cRy + z1 * sRy;
+            let z2 = -rx * sRy + z1 * cRy;
+            let x3 = x2 * cRz - y1 * sRz;
+            let y3 = x2 * sRz + y1 * cRz;
+
+            const fz = z2 + dragZ;
+            if (fz > maxZSeen) maxZSeen = fz;
+
+            positions[k * 3] = x3 + cx;
+            positions[k * 3 + 1] = y3 + cy;
+            positions[k * 3 + 2] = fz;
+            normals[k * 3] = vnx;
+            normals[k * 3 + 1] = vny;
+            normals[k * 3 + 2] = vnz;
+          }
+        }
+
+        s.currentZLift = maxZSeen;
+
+        // Upload deformed vertex buffers
+        gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, positions, gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, normals, gl.DYNAMIC_DRAW);
+
+        // Clear transparent canvas
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+        const cssW = mountedCssW;
+        const cssH = mountedCssH;
+
+        // PASS 1: Soft 3-layer projected bed shadow (follows exact curved corner/edge silhouette!)
+        if (maxZSeen > 0.35) {
+          gl.disable(gl.DEPTH_TEST);
+          gl.depthMask(false);
+          gl.useProgram(shadowProg);
+
+          const sPosLoc = gl.getAttribLocation(shadowProg, 'aPos');
+          const sUvLoc = gl.getAttribLocation(shadowProg, 'aUv');
+          gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+          gl.enableVertexAttribArray(sPosLoc);
+          gl.vertexAttribPointer(sPosLoc, 3, gl.FLOAT, false, 0, 0);
+          gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
+          gl.enableVertexAttribArray(sUvLoc);
+          gl.vertexAttribPointer(sUvLoc, 2, gl.FLOAT, false, 0, 0);
+
+          gl.uniform2f(gl.getUniformLocation(shadowProg, 'uCenter'), cx, cy);
+          gl.uniform2f(gl.getUniformLocation(shadowProg, 'uCanvasSize'), cssW, cssH);
+          gl.uniform1f(gl.getUniformLocation(shadowProg, 'uPad'), CANVAS_PAD);
+
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+
+          const shadowScale = Math.min(1.3, 0.55 + (liftPx / 14) * 0.45);
+          const layers = [
+            { spread: 14 * shadowScale, dx: 0.16, dy: 0.52, alpha: 0.048 },
+            { spread: 7 * shadowScale,  dx: 0.11, dy: 0.34, alpha: 0.070 },
+            { spread: 2.2 * shadowScale, dx: 0.06, dy: 0.16, alpha: 0.085 }
+          ];
+
+          for (const lay of layers) {
+            gl.uniform1f(gl.getUniformLocation(shadowProg, 'uSpread'), lay.spread);
+            gl.uniform2f(gl.getUniformLocation(shadowProg, 'uShadowDir'), lay.dx, lay.dy);
+            gl.uniform1f(gl.getUniformLocation(shadowProg, 'uAlpha'), lay.alpha);
+            gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0);
+          }
+        }
+
+        // PASS 2: Double-sided shaded paper mesh (front text + warm matte archival underside)
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LEQUAL);
+        gl.depthMask(true);
+        gl.useProgram(paperProg);
+
+        const pPosLoc = gl.getAttribLocation(paperProg, 'aPos');
+        const pNormLoc = gl.getAttribLocation(paperProg, 'aNorm');
+        const pUvLoc = gl.getAttribLocation(paperProg, 'aUv');
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+        gl.enableVertexAttribArray(pPosLoc);
+        gl.vertexAttribPointer(pPosLoc, 3, gl.FLOAT, false, 0, 0);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+        gl.enableVertexAttribArray(pNormLoc);
+        gl.vertexAttribPointer(pNormLoc, 3, gl.FLOAT, false, 0, 0);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
+        gl.enableVertexAttribArray(pUvLoc);
+        gl.vertexAttribPointer(pUvLoc, 2, gl.FLOAT, false, 0, 0);
+
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, glTexture);
+        gl.uniform1i(gl.getUniformLocation(paperProg, 'uTex'), 0);
+        gl.uniform2f(gl.getUniformLocation(paperProg, 'uCenter'), cx, cy);
+        gl.uniform2f(gl.getUniformLocation(paperProg, 'uCanvasSize'), cssW, cssH);
+        gl.uniform1f(gl.getUniformLocation(paperProg, 'uPad'), CANVAS_PAD);
+        gl.uniform1f(gl.getUniformLocation(paperProg, 'uCamZ'), CAM_Z);
+        gl.uniform3fv(gl.getUniformLocation(paperProg, 'uBackColor'), mat.backColor);
+        gl.uniform1f(gl.getUniformLocation(paperProg, 'uSpecStrength'), specStrengthOut);
+        gl.uniform1f(gl.getUniformLocation(paperProg, 'uBevel'), bevelStrength);
+        gl.uniform1f(gl.getUniformLocation(paperProg, 'uBevelAll'), bevelAllStrength);
+        gl.uniform2f(gl.getUniformLocation(paperProg, 'uCardSize'), W, H);
+        gl.uniform1f(gl.getUniformLocation(paperProg, 'uIsRow'), isRow ? 1.0 : 0.0);
+        gl.uniform1f(gl.getUniformLocation(paperProg, 'uEdgeSign'), edgeSign);
+
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+        gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0);
+
+        renderDebugOverlay(s, rectPoly, nx, ny, dCrease, isRow, W, H);
+      }
+
+      function renderDebugOverlay(s, rectPoly, nx, ny, dCrease, isRow, W, H) {
+        if (!showZones || s.phase !== 'PEELING' || s.type === 'cell') {
+          debugSvg.style.display = 'none';
+          return;
+        }
+        debugSvg.style.display = 'block';
+        const anchorX = isRow ? (s.edge === 'left' ? 0 : W) : s.grabU * W;
+        const anchorY = isRow ? s.grabU * H : (s.edge === 'top' ? 0 : H);
+
+        dbgAnchor.setAttribute('cx', anchorX.toFixed(1));
+        dbgAnchor.setAttribute('cy', anchorY.toFixed(1));
+        dbgDrag.setAttribute('x1', anchorX.toFixed(1));
+        dbgDrag.setAttribute('y1', anchorY.toFixed(1));
+        dbgDrag.setAttribute('x2', (anchorX + s.dx).toFixed(1));
+        dbgDrag.setAttribute('y2', (anchorY + s.dy).toFixed(1));
+
+        const seg = findCreaseSegment(rectPoly, nx, ny, dCrease);
+        if (seg) {
+          dbgCrease.setAttribute('x1', seg[0].x.toFixed(1));
+          dbgCrease.setAttribute('y1', seg[0].y.toFixed(1));
+          dbgCrease.setAttribute('x2', seg[1].x.toFixed(1));
+          dbgCrease.setAttribute('y2', seg[1].y.toFixed(1));
+
+          const midX = (seg[0].x + seg[1].x) * 0.5;
+          const midY = (seg[0].y + seg[1].y) * 0.5;
+          dbgNormal.setAttribute('x1', midX.toFixed(1));
+          dbgNormal.setAttribute('y1', midY.toFixed(1));
+          dbgNormal.setAttribute('x2', (midX + nx * 24).toFixed(1));
+          dbgNormal.setAttribute('y2', (midY + ny * 24).toFixed(1));
+        }
+      }
+
+      return { mountStrip, unmountStrip, render };
+    })();
+
+    function createStripState(type, index, edge, grabU, slot, colIdx = 0) {
+      const prof = CELL_PROFILES[activeVariation] || CELL_PROFILES.sticker;
+      const k = type === 'cell' ? params.springTension * prof.kMult : params.springTension;
+      const d = criticalDamping(k, type === 'cell' ? prof.zeta : 0.84);
+      PaperRenderer.mountStrip(type, index, edge, slot, colIdx);
+
+      return {
+        type,
+        index,
+        rowIdx: type === 'cell' ? index : -1,
+        colIdx: type === 'cell' ? colIdx : -1,
+        originRow: type === 'cell' ? index : -1,
+        originCol: type === 'cell' ? colIdx : -1,
+        targetRow: type === 'cell' ? index : -1,
+        targetCol: type === 'cell' ? colIdx : -1,
+        key: type === 'cell' ? `${rows[index].id}::${columns[colIdx].id}` : '',
+        cellText: type === 'cell' ? (rows[index][columns[colIdx].key] ?? '') : '',
+        cellMono: type === 'cell' ? Boolean(columns[colIdx].mono) : false,
+        texMonoDirty: false,
+        edge,
+        grabU,
+        width: slot.width,
+        height: slot.height,
+        lastTexW: slot.width,
+        lastTexH: slot.height,
+        phase: 'IDLE',
+        pointerId: null,
+        startClientX: 0,
+        startClientY: 0,
+        lastClientX: 0,
+        lastClientY: 0,
+        grabOffsetX: 0,
+        grabOffsetY: 0,
+        dx: 0,
+        dy: 0,
+        velX: 0,
+        velY: 0,
+        effectivePull: 0,
+        currentZLift: 0,
+        regionLabel: type === 'cell' ? `CELL R${index + 1}·C${colIdx + 1}` : 'EDGE',
+        prevDepth: 0,
+        settleSoundPlayed: false,
+        x: new Spring(slot.x, k, d),
+        y: new Spring(slot.y, k, d),
+        peelDepth: new Spring(0, k * 1.15, criticalDamping(k * 1.15, 0.82)),
+        cellHover: new Spring(0, k * 1.05, criticalDamping(k * 1.05, prof.zeta)),
+        hoverU: new Spring(0.5, 220, 26),
+        hoverV: new Spring(0.5, 220, 26),
+        renderW: new Spring(slot.width, k, criticalDamping(k, 0.9)),
+        renderH: new Spring(slot.height, k, criticalDamping(k, 0.9)),
+        lift: new Spring(0, k, d),
+        angleDeg: new Spring(0, k * 0.9, criticalDamping(k * 0.9, 0.85)),
+        rotX: new Spring(0, 220, 22),
+        rotY: new Spring(0, 220, 22),
+        rotZ: new Spring(0, 220, 22)
+      };
+    }
+
+    function destroyStrip() {
+      Foley.setPeelFriction(0);
+      PaperRenderer.unmountStrip();
+      strip = null;
+      applyBedClasses();
+      renderZones();
+      updateStatusPill();
+    }
+
+    /* ==========================================================================
+       9. DIRECTIONAL PEEL KINEMATICS & POINTER INTERACTION
+       ========================================================================== */
+    function computeDirectionalKinematics(type, edge, grabU, dx, dy, hasDrag) {
+      const isRow = type === 'row';
+      const bias = params.angleGrabBias / 100; // 0 = flat whole-edge, 1 = strong corner/angle sensitivity
+
+      // Grab position angle: top/left corner => positive angle, bottom/right => negative
+      const grabAngle = (0.5 - grabU) * 2 * 42;
+
+      let dragAngle = 0;
+      if (hasDrag && Math.hypot(dx, dy) > 2) {
+        dragAngle = isRow
+          ? Math.atan2(dy, Math.max(8, Math.abs(dx))) * (180 / Math.PI)
+          : Math.atan2(dx, Math.max(8, Math.abs(dy))) * (180 / Math.PI);
+        dragAngle = Math.max(-46, Math.min(46, dragAngle));
+      }
+
+      const rawAngle = hasDrag ? grabAngle * 0.58 + dragAngle * 0.42 : grabAngle * 0.72;
+      const angleDeg = Math.max(-45, Math.min(45, rawAngle * bias));
+
+      const absA = Math.abs(angleDeg);
+      const edgeName = edge.toUpperCase();
+      let regionLabel = `${edgeName} EDGE`;
+      if (absA >= 22) {
+        regionLabel = isRow
+          ? (angleDeg > 0 ? `TOP-${edgeName}` : `BOT-${edgeName}`)
+          : (angleDeg > 0 ? `${edgeName === 'BOTTOM' ? 'BOT' : edgeName}-LEFT` : `${edgeName === 'BOTTOM' ? 'BOT' : edgeName}-RIGHT`);
+      } else if (absA >= 9) {
+        regionLabel = isRow
+          ? (angleDeg > 0 ? `${edgeName} + TOP` : `${edgeName} + BOT`)
+          : (angleDeg > 0 ? `${edgeName} + LEFT` : `${edgeName} + RIGHT`);
+      }
+
+      return { angleDeg, regionLabel };
+    }
+
+    function updateStripSpringConfig(s) {
+      const prof = CELL_PROFILES[activeVariation] || CELL_PROFILES.sticker;
+      const k = s.type === 'cell' ? params.springTension * prof.kMult : params.springTension;
+      const zeta = s.type === 'cell' ? prof.zeta : 0.85;
+      s.x.setConfig(k, criticalDamping(k, zeta));
+      s.y.setConfig(k, criticalDamping(k, zeta));
+      s.peelDepth.setConfig(k * 1.15, criticalDamping(k * 1.15, 0.82));
+      s.cellHover.setConfig(k * 1.05, criticalDamping(k * 1.05, zeta));
+      s.renderW.setConfig(k, criticalDamping(k, 0.9));
+      s.renderH.setConfig(k, criticalDamping(k, 0.9));
+      s.lift.setConfig(k, criticalDamping(k, zeta));
+      s.angleDeg.setConfig(k * 0.9, criticalDamping(k * 0.9, 0.85));
+    }
+
+    stageEl.addEventListener('pointermove', (e) => {
+      // Hover cue when idle (Edge Grab Zones take priority over whole-cell hover pickup)
+      if (!strip || strip.phase === 'IDLE') {
+        const edgeHit = hitTestGrabZone(e.clientX, e.clientY);
+        if (edgeHit) {
+          stageEl.style.cursor = 'grab';
+          if (!hoverLipEnabled) {
+            if (strip && strip.phase === 'IDLE') {
+              strip.peelDepth.target = 0;
+              strip.cellHover.target = 0;
+            }
+            return;
+          }
+          if (!strip || strip.type !== edgeHit.type || strip.index !== edgeHit.index || strip.edge !== edgeHit.edge) {
+            strip = createStripState(edgeHit.type, edgeHit.index, edgeHit.edge, edgeHit.grabU, edgeHit.slot);
+            applyBedClasses();
+            if (showZones) renderZones();
+            renderStripVisuals(strip);
+          }
+          strip.grabU = edgeHit.grabU;
+          const kin = computeDirectionalKinematics(edgeHit.type, edgeHit.edge, edgeHit.grabU, 0, 0, false);
+          strip.angleDeg.target = kin.angleDeg;
+          strip.regionLabel = kin.regionLabel;
+          strip.peelDepth.target = Math.min(7, params.maxPeelDepth * 0.36);
+          updateStatusPill();
+          return;
+        }
+
+        // Check individual data cell hover pickup (whole cell lifts cleanly — no peeling!)
+        const cellHit = hitTestCell(e.clientX, e.clientY);
+        if (cellHit && cellHit.key !== editingCellKey) {
+          stageEl.style.cursor = 'grab';
+          if (!strip || strip.type !== 'cell' || strip.rowIdx !== cellHit.rowIdx || strip.colIdx !== cellHit.colIdx) {
+            finalizeGlidingAtSlot(cellHit.rowIdx, cellHit.colIdx);
+            strip = createStripState('cell', cellHit.rowIdx, 'cell', cellHit.u, cellHit.slot, cellHit.colIdx);
+            strip.hoverU.snap(cellHit.u);
+            strip.hoverV.snap(cellHit.v);
+            const prof = CELL_PROFILES[activeVariation] || CELL_PROFILES.sticker;
+            strip.cellHover.impulse(1.6 * prof.kMult);
+            applyBedClasses();
+            if (showZones) renderZones();
+            renderStripVisuals(strip);
+          }
+          strip.hoverU.target = cellHit.u;
+          strip.hoverV.target = cellHit.v;
+          strip.cellHover.target = 1;
+          strip.regionLabel = `CELL R${cellHit.rowIdx + 1}·C${cellHit.colIdx + 1}`;
+          updateStatusPill();
+          return;
+        }
+
+        stageEl.style.cursor = '';
+        if (strip && strip.phase === 'IDLE') {
+          strip.peelDepth.target = 0;
+          strip.cellHover.target = 0;
+        }
+        return;
+      }
+
+      if (e.pointerId !== strip.pointerId) return;
+
+      const s = strip;
+      const dx = e.clientX - s.startClientX;
+      const dy = e.clientY - s.startClientY;
+      const vx = e.clientX - s.lastClientX;
+      const vy = e.clientY - s.lastClientY;
+      s.lastClientX = e.clientX;
+      s.lastClientY = e.clientY;
+      s.dx = dx;
+      s.dy = dy;
+      s.velX = s.velX * 0.45 + vx * 0.55;
+      s.velY = s.velY * 0.45 + vy * 0.55;
+
+      // Individual cell press-and-drag threshold (keeps single click working for inline text editing)
+      if (s.phase === 'CELL_HOLD') {
+        if (Math.hypot(dx, dy) >= 5) {
+          s.phase = 'FLOATING';
+          stageEl.style.cursor = 'grabbing';
+          s.cellHover.target = 1;
+          s.lift.target = 1;
+          s.lift.impulse(2.2);
+
+          const stageRect = stageEl.getBoundingClientRect();
+          s.x.target = e.clientX - stageRect.left - s.grabOffsetX;
+          s.y.target = e.clientY - stageRect.top - s.grabOffsetY;
+
+          applyBedClasses();
+          Foley.unstickPop();
+          updateStatusPill();
+        }
+        return;
+      }
+
+      if (s.phase === 'PEELING') {
+        const isRow = s.type === 'row';
+        const pullMag = Math.hypot(dx, dy);
+        // Motion Lift prioritizes reorder-axis travel; other modes respond to any 2D peel pull
+        const effectivePull = activeVariation === 'motion'
+          ? Math.max(pullMag * 0.85, Math.abs(isRow ? dy : dx) * 1.15)
+          : pullMag;
+
+        s.effectivePull = effectivePull;
+        const progress = Math.min(1, effectivePull / Math.max(1, params.detachDistance));
+        const resistance = Math.pow(progress, 0.55 + params.peelStiffness * 0.7);
+        s.peelDepth.target = resistance * params.maxPeelDepth;
+
+        const kin = computeDirectionalKinematics(s.type, s.edge, s.grabU, dx, dy, true);
+        s.angleDeg.target = kin.angleDeg;
+        s.regionLabel = kin.regionLabel;
+
+        // Check detach threshold
+        if (effectivePull >= params.detachDistance) {
+          s.phase = 'FLOATING';
+          stageEl.style.cursor = 'grabbing';
+          s.peelDepth.target = 0;
+          s.lift.target = 1;
+          s.lift.impulse(2.8);
+
+          const stageRect = stageEl.getBoundingClientRect();
+          s.x.target = e.clientX - stageRect.left - s.grabOffsetX;
+          s.y.target = e.clientY - stageRect.top - s.grabOffsetY;
+
+          applyBedClasses();
+          Foley.unstickPop();
+          updateStatusPill();
+        }
+      } else if (s.phase === 'FLOATING') {
+        const stageRect = stageEl.getBoundingClientRect();
+        const targetX = e.clientX - stageRect.left - s.grabOffsetX;
+        const targetY = e.clientY - stageRect.top - s.grabOffsetY;
+        s.x.target = targetX;
+        s.y.target = targetY;
+
+        // Velocity-driven 3D tilt while floating
+        const tiltMult = s.type === 'cell' ? 0.72 : 0.55;
+        s.rotX.target = Math.max(-12, Math.min(12, -vy * tiltMult));
+        s.rotY.target = Math.max(-12, Math.min(12, vx * tiltMult));
+        s.rotZ.target = Math.max(-4.5, Math.min(4.5, vx * 0.18));
+
+        if (s.type === 'cell') {
+          // Live reversible swap preview with 5px border hysteresis so crossing hairlines never jitters
+          const currentTargetHit = hitTestCell(e.clientX, e.clientY, 0);
+          if (currentTargetHit && currentTargetHit.rowIdx === s.targetRow && currentTargetHit.colIdx === s.targetCol) {
+            return;
+          }
+          const insetHit = hitTestCell(e.clientX, e.clientY, 5);
+          if (insetHit) {
+            setCellSwapPreview(insetHit.rowIdx, insetHit.colIdx);
+          } else if (!isInsideDataGrid(e.clientX, e.clientY, 10)) {
+            setCellSwapPreview(s.originRow, s.originCol);
+          }
+          return;
+        }
+
+        // Live FLIP reorder check for rows & columns
+        if (s.type === 'row') {
+          const midY = targetY + s.height * 0.5;
+          for (let r = 0; r < rows.length; r++) {
+            if (r === s.index) continue;
+            const slot = getSlotStageCoords('row', r);
+            if (slot && midY >= slot.y && midY <= slot.y + slot.height) {
+              reorderWithFlip('row', s.index, r);
+              break;
+            }
+          }
+        } else {
+          const midX = targetX + s.width * 0.5;
+          for (let c = 0; c < columns.length; c++) {
+            if (c === s.index) continue;
+            const slot = getSlotStageCoords('col', c);
+            if (slot && midX >= slot.x && midX <= slot.x + slot.width) {
+              reorderWithFlip('col', s.index, c);
+              break;
+            }
+          }
+        }
+      }
+    });
+
+    stageEl.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+
+      // 1. Check row/column edge grab zones first
+      const edgeHit = hitTestGrabZone(e.clientX, e.clientY);
+      if (edgeHit) {
+        e.preventDefault();
+        if (document.activeElement && document.activeElement.classList.contains('cell-text')) {
+          document.activeElement.blur();
+        }
+        editingCellKey = null;
+
+        if (!strip || strip.type !== edgeHit.type || strip.index !== edgeHit.index || strip.edge !== edgeHit.edge) {
+          strip = createStripState(edgeHit.type, edgeHit.index, edgeHit.edge, edgeHit.grabU, edgeHit.slot);
+          renderStripVisuals(strip);
+        }
+
+        updateStripSpringConfig(strip);
+        strip.phase = 'PEELING';
+        strip.pointerId = e.pointerId;
+        strip.grabU = edgeHit.grabU;
+        strip.startClientX = e.clientX;
+        strip.startClientY = e.clientY;
+        strip.lastClientX = e.clientX;
+        strip.lastClientY = e.clientY;
+        strip.dx = 0;
+        strip.dy = 0;
+        strip.effectivePull = 0;
+        strip.settleSoundPlayed = false;
+
+        const stageRect = stageEl.getBoundingClientRect();
+        strip.grabOffsetX = e.clientX - stageRect.left - edgeHit.slot.x;
+        strip.grabOffsetY = e.clientY - stageRect.top - edgeHit.slot.y;
+
+        stageEl.setPointerCapture(e.pointerId);
+        stageEl.style.cursor = 'grabbing';
+        applyBedClasses();
+        if (showZones) renderZones();
+        updateStatusPill();
+        return;
+      }
+
+      // 2. Check individual data cell pickup & drag
+      const cellHit = hitTestCell(e.clientX, e.clientY);
+      if (!cellHit) return;
+
+      // If user is already editing text inside this exact cell, let native caret/selection work
+      if (cellHit.key === editingCellKey) return;
+
+      e.preventDefault();
+      if (document.activeElement && document.activeElement.classList.contains('cell-text')) {
+        document.activeElement.blur();
+      }
+      editingCellKey = null;
+
+      if (!strip || strip.type !== 'cell' || strip.rowIdx !== cellHit.rowIdx || strip.colIdx !== cellHit.colIdx) {
+        finalizeGlidingAtSlot(cellHit.rowIdx, cellHit.colIdx);
+        strip = createStripState('cell', cellHit.rowIdx, 'cell', cellHit.u, cellHit.slot, cellHit.colIdx);
+        strip.hoverU.snap(cellHit.u);
+        strip.hoverV.snap(cellHit.v);
+        renderStripVisuals(strip);
+      }
+
+      updateStripSpringConfig(strip);
+      strip.phase = 'CELL_HOLD';
+      strip.pointerId = e.pointerId;
+      strip.cellHover.target = 1;
+      strip.startClientX = e.clientX;
+      strip.startClientY = e.clientY;
+      strip.lastClientX = e.clientX;
+      strip.lastClientY = e.clientY;
+      strip.dx = 0;
+      strip.dy = 0;
+      strip.velX = 0;
+      strip.velY = 0;
+      strip.originRow = cellHit.rowIdx;
+      strip.originCol = cellHit.colIdx;
+      strip.targetRow = cellHit.rowIdx;
+      strip.targetCol = cellHit.colIdx;
+      strip.settleSoundPlayed = false;
+
+      const stageRect = stageEl.getBoundingClientRect();
+      strip.grabOffsetX = e.clientX - stageRect.left - cellHit.slot.x;
+      strip.grabOffsetY = e.clientY - stageRect.top - cellHit.slot.y;
+
+      stageEl.setPointerCapture(e.pointerId);
+      stageEl.style.cursor = 'grabbing';
+      applyBedClasses();
+      updateStatusPill();
+    });
+
+    function finishPointerInteraction(e) {
+      if (!strip || e.pointerId !== strip.pointerId) return;
+      try { stageEl.releasePointerCapture(e.pointerId); } catch (_) {}
+      stageEl.style.cursor = '';
+
+      // Quick click on a cell without dragging -> enter inline text edit mode
+      if (strip.type === 'cell' && strip.phase === 'CELL_HOLD') {
+        const targetRow = strip.rowIdx;
+        const targetCol = strip.colIdx;
+        destroyStrip();
+        const cellEl = gridEl.querySelector(`.cell[data-row-idx="${targetRow}"][data-col-idx="${targetCol}"]`);
+        const span = cellEl ? cellEl.querySelector('.cell-text') : null;
+        if (span) {
+          editingCellKey = cellEl.dataset.key;
+          span.focus();
+          const range = document.createRange();
+          range.selectNodeContents(span);
+          range.collapse(false);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+        return;
+      }
+
+      // If pointer is cancelled mid-drag, reverse any active preview swap back to origin
+      if (strip.type === 'cell' && strip.phase === 'FLOATING') {
+        if (e.type === 'pointercancel') {
+          setCellSwapPreview(strip.originRow, strip.originCol);
+        } else {
+          commitCellSwap();
+        }
+      }
+
+      strip.pointerId = null;
+      strip.phase = 'SETTLING';
+      strip.peelDepth.target = 0;
+      strip.cellHover.target = 0;
+      strip.lift.target = 0;
+      strip.rotX.target = 0;
+      strip.rotY.target = 0;
+      strip.rotZ.target = 0;
+
+      const liveSlot = strip.type === 'cell'
+        ? getCellSlotStageCoords(strip.targetRow, strip.targetCol)
+        : getSlotStageCoords(strip.type, strip.index);
+      if (liveSlot) {
+        strip.x.target = liveSlot.x;
+        strip.y.target = liveSlot.y;
+        if (strip.type === 'cell') {
+          strip.renderW.target = liveSlot.width;
+          strip.renderH.target = liveSlot.height;
+        }
+      }
+
+      applyBedClasses();
+      updateStatusPill();
+    }
+
+    stageEl.addEventListener('pointerup', finishPointerInteraction);
+    stageEl.addEventListener('pointercancel', finishPointerInteraction);
+    stageEl.addEventListener('pointerleave', () => {
+      if (strip && strip.phase === 'IDLE') {
+        strip.peelDepth.target = 0;
+        strip.cellHover.target = 0;
+        stageEl.style.cursor = '';
+      }
+    });
+
+    /* ==========================================================================
+       10. PER-FRAME VISUAL RENDERING (Delegates to Single-Canvas PaperRenderer)
+       ========================================================================== */
+    function renderStripVisuals(s) {
+      PaperRenderer.render(s);
+    }
+
+    /* ==========================================================================
+       11. LIVE STATUS PILL UPDATE
+       ========================================================================== */
+    function updateStatusPill() {
+      if (!strip) {
+        statusDotEl.className = 'status-dot';
+        stPhaseEl.textContent = 'IDLE';
+        stRegionEl.textContent = '—';
+        stAngleEl.textContent = '0°';
+        stPullEl.textContent = `0 / ${params.detachDistance}px`;
+        stLiftEl.textContent = '0.0px';
+        return;
+      }
+
+      const phase = strip.phase;
+      const isCell = strip.type === 'cell';
+      statusDotEl.className = 'status-dot' +
+        (phase === 'PEELING' || (isCell && (phase === 'IDLE' || phase === 'CELL_HOLD')) ? ' is-peeling' :
+         phase === 'FLOATING' ? ' is-floating' :
+         phase === 'SETTLING' ? ' is-settling' : '');
+
+      stPhaseEl.textContent = phase === 'FLOATING'
+        ? 'DRAGGING'
+        : isCell && (phase === 'IDLE' || phase === 'CELL_HOLD')
+          ? 'PICKUP'
+          : phase;
+      stRegionEl.textContent = strip.regionLabel;
+      stAngleEl.textContent = isCell ? '—' : `${Math.round(strip.angleDeg.x)}°`;
+      const pullVal = Math.round(strip.effectivePull);
+      stPullEl.textContent = isCell ? 'WHOLE' : `${pullVal} / ${params.detachDistance}px`;
+      stLiftEl.textContent = `${(strip.currentZLift || 0).toFixed(1)}px`;
+    }
+
+    /* ==========================================================================
+       12. MAIN REQUESTANIMATIONFRAME LOOP
+       ========================================================================== */
+    let lastTime = performance.now();
+
+    function tick(now) {
+      const rawDt = Math.min(0.04, (now - lastTime) / 1000);
+      lastTime = now;
+      const dt = rawDt * timeScale;
+
+      // Step FLIP neighbor springs
+      gridEl.querySelectorAll('.cell').forEach((cell) => {
+        const sp = cellSprings.get(cell.dataset.key);
+        if (!sp) return;
+        if (!sp.x.isSettled(0.05, 0.1) || !sp.y.isSettled(0.05, 0.1)) {
+          const tx = sp.x.step(dt);
+          const ty = sp.y.step(dt);
+          cell.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0)`;
+        } else if (cell.style.transform) {
+          sp.x.snap(0);
+          sp.y.snap(0);
+          cell.style.transform = '';
+          cellSprings.delete(cell.dataset.key);
+        }
+      });
+
+      // Step reversible gliding preview tiles
+      stepGlidingCells(dt);
+
+      // Step active strip physics
+      if (strip) {
+        const s = strip;
+
+        if (s.phase === 'SETTLING') {
+          const liveCoords = s.type === 'cell'
+            ? getCellSlotStageCoords(s.targetRow, s.targetCol)
+            : getSlotStageCoords(s.type, s.index);
+          if (liveCoords) {
+            s.x.target = liveCoords.x;
+            s.y.target = liveCoords.y;
+            if (s.type === 'cell') {
+              s.renderW.target = liveCoords.width;
+              s.renderH.target = liveCoords.height;
+            }
+          }
+        }
+
+        if (s.phase === 'FLOATING') {
+          s.rotX.target *= Math.pow(0.03, dt);
+          s.rotY.target *= Math.pow(0.03, dt);
+          s.rotZ.target *= Math.pow(0.03, dt);
+        }
+
+        s.velX *= Math.pow(0.008, dt);
+        s.velY *= Math.pow(0.008, dt);
+
+        s.x.step(dt);
+        s.y.step(dt);
+        s.peelDepth.step(dt);
+        s.cellHover.step(dt);
+        s.hoverU.step(dt);
+        s.hoverV.step(dt);
+        s.renderW.step(dt);
+        s.renderH.step(dt);
+        s.lift.step(dt);
+        s.angleDeg.step(dt);
+        s.rotX.step(dt);
+        s.rotY.step(dt);
+        s.rotZ.step(dt);
+
+        if (s.phase === 'PEELING' && dt > 0) {
+          const pxPerSec = Math.abs(s.peelDepth.x - s.prevDepth) / dt;
+          Foley.setPeelFriction(pxPerSec);
+        } else {
+          Foley.setPeelFriction(0);
+        }
+        s.prevDepth = s.peelDepth.x;
+
+        renderStripVisuals(s);
+
+        if (s.phase === 'PEELING' || s.phase === 'SETTLING' || (s.type === 'cell' && s.phase === 'IDLE')) {
+          updateStatusPill();
+        }
+
+        if (s.phase === 'SETTLING' && !s.settleSoundPlayed && s.lift.x < 0.16 && s.peelDepth.x < 2 && s.cellHover.x < 0.16) {
+          s.settleSoundPlayed = true;
+          Foley.pressSettle();
+        }
+
+        if (
+          s.phase === 'IDLE' &&
+          s.peelDepth.target === 0 &&
+          s.cellHover.target === 0 &&
+          s.peelDepth.isSettled(0.08, 0.2) &&
+          s.cellHover.isSettled(0.01, 0.02)
+        ) {
+          destroyStrip();
+        } else if (
+          s.phase === 'SETTLING' &&
+          s.x.isSettled(0.25, 0.5) &&
+          s.y.isSettled(0.25, 0.5) &&
+          s.lift.isSettled(0.008, 0.015) &&
+          s.peelDepth.isSettled(0.1, 0.2) &&
+          s.cellHover.isSettled(0.01, 0.02) &&
+          s.renderW.isSettled(0.25, 0.5) &&
+          s.renderH.isSettled(0.25, 0.5) &&
+          s.rotX.isSettled(0.1, 0.5) &&
+          s.rotY.isSettled(0.1, 0.5)
+        ) {
+          destroyStrip();
+        }
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    /* ==========================================================================
+       13. TOOLBAR & SLIDER BINDINGS
+       ========================================================================== */
+    function positionIndicator(activeBtn) {
+      const parentRect = segmentedEl.getBoundingClientRect();
+      const btnRect = activeBtn.getBoundingClientRect();
+      segIndicatorEl.style.width = `${btnRect.width}px`;
+      segIndicatorEl.style.height = `${btnRect.height}px`;
+      segIndicatorEl.style.transform = `translate3d(${btnRect.left - parentRect.left}px, ${btnRect.top - parentRect.top}px, 0)`;
+    }
+
+    document.querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.seg-btn').forEach((b) => {
+          b.classList.remove('active');
+          b.setAttribute('aria-selected', 'false');
+        });
+        btn.classList.add('active');
+        btn.setAttribute('aria-selected', 'true');
+        positionIndicator(btn);
+        activeVariation = btn.dataset.var;
+        document.body.dataset.variation = activeVariation;
+        if (strip) renderStripVisuals(strip);
+      });
+    });
+
+    document.getElementById('btnSpeed').addEventListener('click', (e) => {
+      const isSlow = timeScale === 1.0;
+      timeScale = isSlow ? 0.35 : 1.0;
+      e.currentTarget.classList.toggle('active', isSlow);
+      document.getElementById('speedLabel').textContent = isSlow ? '0.35×' : '1×';
+    });
+
+    document.getElementById('btnHoverLip').addEventListener('click', (e) => {
+      hoverLipEnabled = !hoverLipEnabled;
+      e.currentTarget.classList.toggle('active', hoverLipEnabled);
+      if (!hoverLipEnabled && strip && strip.phase === 'IDLE') {
+        strip.peelDepth.target = 0;
+      }
+    });
+
+    document.getElementById('btnFoley').addEventListener('click', (e) => {
+      foleyEnabled = !foleyEnabled;
+      e.currentTarget.classList.toggle('active', foleyEnabled);
+      if (!foleyEnabled) Foley.setPeelFriction(0);
+    });
+
+    document.getElementById('btnZones').addEventListener('click', (e) => {
+      showZones = !showZones;
+      e.currentTarget.classList.toggle('active', showZones);
+      document.body.classList.toggle('show-zones', showZones);
+      renderZones();
+    });
+
+    document.getElementById('btnTune').addEventListener('click', (e) => {
+      showTune = !showTune;
+      e.currentTarget.classList.toggle('active', showTune);
+      tunePanelEl.classList.toggle('is-hidden', !showTune);
+    });
+
+    document.getElementById('btnReset').addEventListener('click', () => {
+      destroyStrip();
+      clearAllGlidingCells();
+      editingCellKey = null;
+      columns = structuredClone(INITIAL_COLUMNS);
+      rows = structuredClone(INITIAL_ROWS);
+      cellSprings.clear();
+      renderTable();
+      updateStatusPill();
+    });
+
+    // Slider Sync Helper
+    function syncSlidersUI() {
+      document.getElementById('slDetach').value = params.detachDistance;
+      document.getElementById('valDetach').textContent = `${params.detachDistance}px`;
+
+      document.getElementById('slMaxDepth').value = params.maxPeelDepth;
+      document.getElementById('valMaxDepth').textContent = `${params.maxPeelDepth}px`;
+
+      document.getElementById('slStiffness').value = params.peelStiffness;
+      document.getElementById('valStiffness').textContent = params.peelStiffness.toFixed(2);
+
+      document.getElementById('slBias').value = params.angleGrabBias;
+      document.getElementById('valBias').textContent = `${params.angleGrabBias}%`;
+
+      document.getElementById('slLift').value = params.liftShadow;
+      document.getElementById('valLift').textContent = `${params.liftShadow}px`;
+
+      document.getElementById('slTension').value = params.springTension;
+      document.getElementById('valTension').textContent = String(params.springTension);
+      updateStatusPill();
+    }
+
+    document.getElementById('slDetach').addEventListener('input', (e) => {
+      params.detachDistance = Number(e.target.value);
+      syncSlidersUI();
+    });
+    document.getElementById('slMaxDepth').addEventListener('input', (e) => {
+      params.maxPeelDepth = Number(e.target.value);
+      syncSlidersUI();
+    });
+    document.getElementById('slStiffness').addEventListener('input', (e) => {
+      params.peelStiffness = Number(e.target.value);
+      syncSlidersUI();
+    });
+    document.getElementById('slBias').addEventListener('input', (e) => {
+      params.angleGrabBias = Number(e.target.value);
+      syncSlidersUI();
+    });
+    document.getElementById('slLift').addEventListener('input', (e) => {
+      params.liftShadow = Number(e.target.value);
+      syncSlidersUI();
+    });
+    document.getElementById('slTension').addEventListener('input', (e) => {
+      params.springTension = Number(e.target.value);
+      syncSlidersUI();
+    });
+
+    document.getElementById('btnResetDefaults').addEventListener('click', () => {
+      params = { ...DEFAULT_PARAMS };
+      syncSlidersUI();
+    });
+
+    document.getElementById('btnCopyJson').addEventListener('click', (e) => {
+      const btn = e.currentTarget;
+      const payload = JSON.stringify({ variation: activeVariation, ...params }, null, 2);
+      const ta = document.createElement('textarea');
+      ta.value = payload;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (_) {}
+      document.body.removeChild(ta);
+
+      btn.textContent = 'Copied';
+      btn.classList.add('is-copied');
+      setTimeout(() => {
+        btn.textContent = 'Copy JSON';
+        btn.classList.remove('is-copied');
+      }, 1300);
+    });
+
+    window.addEventListener('resize', () => {
+      clearAllGlidingCells();
+      renderZones();
+      const activeBtn = segmentedEl.querySelector('.seg-btn.active');
+      if (activeBtn) positionIndicator(activeBtn);
+    });
+
+    // Boot
+    renderTable();
+    syncSlidersUI();
+    requestAnimationFrame(() => {
+      const activeBtn = segmentedEl.querySelector('.seg-btn.active');
+      if (activeBtn) positionIndicator(activeBtn);
+      lastTime = performance.now();
+      requestAnimationFrame(tick);
+    });
+  </script>
+</body>
+</html>

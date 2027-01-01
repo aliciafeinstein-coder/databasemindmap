@@ -1,0 +1,183 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated user profile document anchored at /users/{userId}. Strictly owner-readable and owner-writable.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document path ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from Google sign-in.",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email address (isolated PII, readable only by owner).",
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional user avatar URL.",
+          "maxLength": 512
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["uid", "createdAt", "updatedAt"]
+    },
+    "Workspace": {
+      "title": "Workspace",
+      "description": "A mind map, freeform board, or scrollable page workspace belonging to a single user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Workspace identifier matching document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Workspace title.",
+          "maxLength": 160
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["mindmap", "freeform", "page"],
+          "description": "Workspace layout mode.",
+          "maxLength": 20
+        },
+        "clientUpdatedAt": {
+          "type": "number",
+          "description": "Client monotonic edit timestamp (ms) used to prevent stale overwrites."
+        },
+        "settings": {
+          "type": "object",
+          "description": "Per-workspace layout, typography, and canvas appearance settings."
+        },
+        "nodes": {
+          "type": "array",
+          "description": "Normalized list of workspace nodes/cards/containers/tables/media."
+        },
+        "stashFolders": {
+          "type": "array",
+          "description": "Per-workspace shelf folder hierarchy."
+        },
+        "stashItems": {
+          "type": "array",
+          "description": "Per-workspace stashed shelf items."
+        },
+        "projectLibraryFolders": {
+          "type": "array",
+          "description": "Per-workspace Project Library folder hierarchy."
+        },
+        "projectLibraryItems": {
+          "type": "array",
+          "description": "Per-workspace Project Library reusable media items."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "mode",
+        "clientUpdatedAt",
+        "settings",
+        "nodes",
+        "stashFolders",
+        "stashItems",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceStateBundle": {
+      "title": "WorkspaceStateBundle",
+      "description": "Owner-scoped cross-workspace state document (active workspace pointer, databases, personal component templates, font library, palette studio, global shelf, and global media library metadata).",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "enum": ["meta", "datablocks", "templates", "fonts", "palette_studio", "media_catalog", "global_shelf"],
+          "description": "State partition key matching document ID.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientUpdatedAt": {
+          "type": "number",
+          "description": "Client monotonic edit timestamp (ms)."
+        },
+        "payload": {
+          "type": "object",
+          "description": "Structured native Map storing the state partition."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["key", "ownerId", "clientUpdatedAt", "payload", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-private user profile document."
+    },
+    "/users/{userId}/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "User's mind maps, freeform boards, and scrollable pages."
+    },
+    "/users/{userId}/state/{stateKey}": {
+      "schema": { "$ref": "#/entities/WorkspaceStateBundle" },
+      "description": "Cross-workspace shared libraries, active map selection, databases, fonts, and palette studio."
+    }
+  }
+}

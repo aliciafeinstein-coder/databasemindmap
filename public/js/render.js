@@ -15,12 +15,73 @@ function renderMediaSrcAttrs(rawSrc, fallbackSrc = '') {
   return `src="${escapeHTML(resolved)}"${idbAttr}`;
 }
 
+function renderMediaPosterAttrs(rawSrc) {
+  const raw = String(rawSrc || '').trim();
+  if (!raw) return '';
+  const isIdb = typeof isIdbMediaRef === 'function' && isIdbMediaRef(raw);
+  const resolved = typeof resolveMediaUrl === 'function' ? resolveMediaUrl(raw, '') : raw;
+  const idbAttr = isIdb ? ` data-idb-poster="${escapeHTML(raw)}"` : '';
+  if (isIdb && !resolved) return idbAttr;
+  return ` poster="${escapeHTML(resolved)}"${idbAttr}`;
+}
+
+function renderPdfPreviewStageHTML(rawSrc, opts = {}) {
+  const src = String(rawSrc || '').trim();
+  const page = Math.max(1, Math.floor(Number(opts.page) || 1));
+  const compact = Boolean(opts.compact);
+  const nodeId = opts.nodeId ? String(opts.nodeId) : '';
+  const sourceId = opts.sourceId ? String(opts.sourceId) : '';
+  const thumbFallback = page === 1 && opts.thumbSrc ? String(opts.thumbSrc).trim() : '';
+  const cacheMap = typeof window !== 'undefined' ? window.__pdfPreviewCache : null;
+  const cached = cacheMap ? cacheMap.get(`${src}::${page}`) : null;
+  const knownPages = cached?.numPages || Number(opts.pageCount) || 0;
+  let imgHTML = '';
+  let stateCls = ' is-loading';
+  if (cached && cached.dataUrl) {
+    imgHTML = `<img class="cm-pdf-preview-img" src="${escapeHTML(cached.dataUrl)}" alt="Page ${page}" draggable="false" />`;
+    stateCls = ' is-ready';
+  } else if (thumbFallback) {
+    imgHTML = `<img class="cm-pdf-preview-img is-thumb-fallback" ${renderMediaSrcAttrs(thumbFallback)} alt="Page ${page}" draggable="false" />`;
+    stateCls = ' is-thumb';
+  }
+  const loaderHTML = `<div class="cm-pdf-loading" aria-hidden="true"><span class="cm-pdf-spinner"></span><span>Rendering page ${page}…</span></div>`;
+  const nodeAttr = nodeId ? ` data-pdf-node="${escapeHTML(nodeId)}"` : '';
+  const srcIdAttr = sourceId ? ` data-pdf-source-id="${escapeHTML(sourceId)}"` : '';
+  const pagesAttr = knownPages > 0 ? ` data-pdf-pages="${knownPages}"` : '';
+  return `
+    <div class="cm-pdf-stage${compact ? ' is-compact' : ''}${stateCls}" data-pdf-preview-src="${escapeHTML(src)}" data-pdf-page="${page}"${nodeAttr}${srcIdAttr}${pagesAttr}>
+      ${imgHTML}
+      ${loaderHTML}
+    </div>
+  `;
+}
+
 function renderMediaHrefAttrs(rawSrc) {
   const raw = String(rawSrc || '');
   const isIdb = typeof isIdbMediaRef === 'function' && isIdbMediaRef(raw);
   const resolved = typeof resolveMediaUrl === 'function' ? resolveMediaUrl(raw, '') : raw;
   const idbAttr = isIdb ? ` data-idb-href="${escapeHTML(raw)}"` : '';
   return `href="${escapeHTML(resolved || '#')}"${idbAttr}`;
+}
+
+function resolveWebEmbedIframeSrc(rawUrl) {
+  const s = String(rawUrl || '').trim();
+  if (!/^https?:\/\//i.test(s)) return s;
+  try {
+    const u = new URL(s);
+    const host = u.hostname.toLowerCase();
+    const path = u.pathname.toLowerCase();
+    const isDirectEmbedPlayer =
+      ((host.endsWith('youtube.com') || host.endsWith('youtube-nocookie.com')) && path.startsWith('/embed/')) ||
+      host === 'player.vimeo.com' ||
+      (host.endsWith('figma.com') && path.startsWith('/embed')) ||
+      (host.endsWith('loom.com') && path.startsWith('/embed/')) ||
+      (host.endsWith('spotify.com') && path.startsWith('/embed/')) ||
+      (host.endsWith('codepen.io') && path.includes('/embed/')) ||
+      (host === 'docs.google.com' && (path.includes('/preview') || path.includes('/embed')));
+    if (isDirectEmbedPlayer) return s;
+  } catch (_) {}
+  return `/api/web-proxy?url=${encodeURIComponent(s)}`;
 }
 
 function contentSummaryHTML(content) {
@@ -694,24 +755,20 @@ function computeSiblingBadgeText(n, mode, customPrefix) {
   if (!n || !mode || mode === 'none') return '';
   const rawPrefix = customPrefix !== undefined ? customPrefix : (effectiveStyle(n).badgePrefix ?? 'STEP');
   const cleanPrefix = String(rawPrefix || '').trim().toUpperCase();
-  if (n.parent === null) {
-    if (mode === 'alpha') return 'A';
-    if (mode === 'plain') return '1';
-    if (mode === 'step') return cleanPrefix ? `${cleanPrefix} 1` : '1';
-    return '01';
-  }
-  const sibs = children(n.parent);
-  const idx = Math.max(0, sibs.findIndex(s => s.id === n.id));
+  const posInfo = typeof getCounterCardPosition === 'function'
+    ? getCounterCardPosition(n, nodes)
+    : { displayNum: 1 };
+  const num = Math.max(1, Number(posInfo.displayNum) || 1);
   if (mode === 'alpha') {
-    return String.fromCharCode(65 + (idx % 26));
+    return String.fromCharCode(65 + ((num - 1) % 26));
   }
   if (mode === 'plain') {
-    return String(idx + 1);
+    return String(num);
   }
   if (mode === 'step') {
-    return cleanPrefix ? `${cleanPrefix} ${idx + 1}` : `${idx + 1}`;
+    return cleanPrefix ? `${cleanPrefix} ${num}` : `${num}`;
   }
-  return String(idx + 1).padStart(2, '0');
+  return String(num).padStart(2, '0');
 }
 
 function applySiblingBadgePrefix(nodeId, nextPrefix, scopeOverride) {
@@ -928,12 +985,38 @@ function computeNodeProgress(n, st) {
 }
 
 
+function isCellItemDarkFill(hex) {
+  const s = String(hex || '').trim();
+  if (!s || s === 'transparent' || s === 'glass') return false;
+  if (/^#([0-9a-f]{3})$/i.test(s)) {
+    const r = parseInt(s[1] + s[1], 16);
+    const g = parseInt(s[2] + s[2], 16);
+    const b = parseInt(s[3] + s[3], 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) < 130;
+  }
+  if (/^#([0-9a-f]{6})$/i.test(s)) {
+    const r = parseInt(s.slice(1, 3), 16);
+    const g = parseInt(s.slice(3, 5), 16);
+    const b = parseInt(s.slice(5, 7), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) < 130;
+  }
+  return false;
+}
+
 function renderTableCellItemHTML(n, tableKey, rIdx, cIdx, item) {
   if (!n || !item || !item.id) return '';
   const nid = escapeHTML(n.id);
   const tkey = escapeHTML(tableKey);
   const iid = escapeHTML(item.id);
   const kind = item.kind || item.mediaType || 'image';
+  const hostSt = effectiveStyle(n);
+  const ns = (item.nodeStyle && typeof item.nodeStyle === 'object') ? item.nodeStyle : null;
+  const itemSt = ns ? { ...hostSt, ...ns } : hostSt;
+  const isItemSelected = typeof window !== 'undefined' && window.__selectedTableCellItemId === item.id;
+  const hasSavedFill = Boolean(ns && ns.fill);
+  const isItemDark = hasSavedFill
+    ? isCellItemDarkFill(ns.fill)
+    : (typeof isDarkColor === 'function' ? isDarkColor(hostSt.fill) : isCellItemDarkFill(hostSt.fill));
   const popSVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5h4v4M13.5 2.5 7 9M6.5 4H3.8A1.3 1.3 0 0 0 2.5 5.3v6.9A1.3 1.3 0 0 0 3.8 13.5h6.9a1.3 1.3 0 0 0 1.3-1.3V9.5"/></svg>';
   const chromeHTML = `
     <div class="tbl-item-chrome" contenteditable="false" data-tbl-item-chrome="1">
@@ -942,34 +1025,114 @@ function renderTableCellItemHTML(n, tableKey, rIdx, cIdx, item) {
       <button type="button" class="tbl-item-btn is-del" data-tbl-item-act="remove" data-tbl-item="${iid}" data-tbl-node="${nid}" data-table-key="${tkey}" data-row="${rIdx}" data-col="${cIdx}" title="Remove from cell" aria-label="Remove from cell">×</button>
     </div>
   `;
+  const resizeHandleHTML = `
+    <div class="tbl-item-resize-handle" data-tbl-item-resize="${iid}" data-tbl-node="${nid}" data-table-key="${tkey}" data-row="${rIdx}" data-col="${cIdx}" contenteditable="false" title="Drag corner to resize inside cell">
+      <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M9.5 4.5v2.2a2.8 2.8 0 0 1-2.8 2.8H4.5"/></svg>
+    </div>
+  `;
+
+  const wrapStyleParts = [];
+  const savedW = Number.isFinite(Number(item.width)) && Number(item.width) > 0 ? Math.round(Number(item.width)) : 0;
+  const savedH = Number.isFinite(Number(item.height)) && Number(item.height) > 0 ? Math.round(Number(item.height)) : 0;
+  if (savedW > 0) {
+    wrapStyleParts.push(`width:${savedW}px`);
+    wrapStyleParts.push('max-width:100%');
+  }
+  if (hasSavedFill) {
+    const cssFill = ns.fill === 'transparent' ? 'transparent' : (ns.fill === 'glass' ? 'rgba(255,255,255,0.72)' : ns.fill);
+    wrapStyleParts.push(`background:${escapeHTML(cssFill)}`);
+    wrapStyleParts.push(`--card-fill:${escapeHTML(ns.fill === 'transparent' ? '#ffffff' : cssFill)}`);
+  }
+  if (ns && ns.textColor) {
+    wrapStyleParts.push(`color:${escapeHTML(ns.textColor)}`);
+    wrapStyleParts.push(`--card-text-color:${escapeHTML(ns.textColor)}`);
+  } else if (hasSavedFill && isItemDark) {
+    wrapStyleParts.push('color:#f4f4f5');
+    wrapStyleParts.push('--card-text-color:#f4f4f5');
+  }
+  if (ns && ns.borderStyle === 'none') {
+    wrapStyleParts.push('border-width:0');
+    wrapStyleParts.push('border-color:transparent');
+  } else if (ns && (ns.borderColor || ns.borderWidth || ns.borderStyle)) {
+    const bw = ns.borderWidth ? `${Number(ns.borderWidth)}px` : '1.5px';
+    const bs = ns.borderStyle || 'solid';
+    const bc = ns.borderColor || 'rgba(15,23,42,0.18)';
+    wrapStyleParts.push(`border:${bw} ${escapeHTML(bs)} ${escapeHTML(bc)}`);
+    wrapStyleParts.push(`--frame-color:${escapeHTML(bc)}`);
+  }
+  if (ns && ns.font && typeof fontVar === 'function') {
+    wrapStyleParts.push(`font-family:${fontVar(ns.font)}`);
+  }
+  if (ns && ns.shadowColor) {
+    wrapStyleParts.push(`--shadow-color:${escapeHTML(ns.shadowColor)}`);
+  }
+  if (kind === 'image' && item.pad !== undefined && item.pad !== null && Number.isFinite(Number(item.pad))) {
+    wrapStyleParts.push(`--cm-img-pad:${Math.max(0, Math.min(48, Math.round(Number(item.pad))))}px`);
+  }
 
   let bodyHTML = '';
-  if (kind === 'audio') {
-    const h = item.height || (item.navigator === 'vinyl' ? 290 : (item.navigator === 'vinyl-sleeve' ? 232 : 96));
+  if (kind === 'card') {
+    const snap = (item.cardSnapshot && typeof item.cardSnapshot === 'object') ? item.cardSnapshot : {};
+    const vStyle = { ...(snap.style || {}), ...(ns || {}) };
+    const vW = savedW || 220;
+    const vH = savedH || 76;
+    const vNode = {
+      id: item.id,
+      parent: null,
+      title: snap.title || item.title || 'Card',
+      titleHtml: snap.titleHtml || '',
+      subtitle: snap.subtitle || '',
+      subtitleHtml: snap.subtitleHtml || '',
+      content: snap.content || null,
+      blocks: Array.isArray(snap.blocks) ? snap.blocks.filter(b => b && b.kind !== 'table') : [],
+      rows: Array.isArray(snap.rows) ? snap.rows : [],
+      attachments: Array.isArray(snap.attachments) ? snap.attachments : [],
+      pageBlock: Boolean(snap.pageBlock),
+      pageBlockRole: snap.pageBlockRole || '',
+      lineType: snap.lineType || '',
+      done: Boolean(snap.done),
+      style: vStyle,
+      _inTableCell: true
+    };
+    bodyHTML = cardMarkup(vNode, { x: 0, y: 0, width: vW, height: vH, depth: 1, side: 0, branch: 0 }, new Set());
+    // Clear outer wrapper bg/border so the embedded card owns its exact shape, fill, border, and shadow
+    wrapStyleParts.length = 0;
+    if (savedW > 0) {
+      wrapStyleParts.push(`width:${savedW}px`);
+      wrapStyleParts.push('max-width:100%');
+    }
+  } else if (kind === 'audio') {
+    const defaultAudioH = item.navigator === 'vinyl' ? 290 : (item.navigator === 'vinyl-sleeve' ? 232 : 96);
+    const h = savedH || defaultAudioH;
     const hasSrc = Boolean(item.src);
     const nav = item.navigator || 'editorial';
     const isPlaying = typeof isAudioBlockPlaying === 'function' ? isAudioBlockPlaying(item.id) : false;
+    const resolvedTxt = (ns && ns.textColor) || (hasSavedFill && isItemDark ? '#f4f4f5' : '');
+    const titleFont = ns
+      ? `${ns.font && typeof fontVar === 'function' ? `font-family:${fontVar(ns.font)};` : ''}${ns.size ? `font-size:${ns.size}px;` : ''}${ns.bold ? 'font-weight:700;' : ''}${ns.italic ? 'font-style:italic;' : ''}${resolvedTxt ? `color:${escapeHTML(resolvedTxt)};` : ''}`
+      : '';
     const playerHTML = renderAudioPlayerUI({
       nodeId: n.id,
       audioId: item.id,
       audioData: item,
-      st: effectiveStyle(n),
-      titleFont: '',
+      st: itemSt,
+      titleFont,
       inlinePrefixHTML: '',
       isStandalone: false,
       showInlineSourceBar: false,
       height: h
     });
+    const audioBlockStyle = savedH ? ` style="min-height:${h}px;"` : '';
     bodyHTML = `
-      <div class="card-media-block card-audio-block tbl-audio-item audio-nav-${escapeHTML(nav)}${isPlaying ? ' is-playing' : ''}${hasSrc ? ' has-src' : ' is-empty-audio'}" data-custom-block="${iid}" data-custom-kind="audio" data-custom-node="${nid}" data-audio-id="${iid}" data-tbl-audio="1">
+      <div class="card-media-block card-audio-block tbl-audio-item audio-nav-${escapeHTML(nav)}${isPlaying ? ' is-playing' : ''}${hasSrc ? ' has-src' : ' is-empty-audio'}${isItemDark ? ' is-dark-fill' : ''}${resolvedTxt ? ' has-custom-text-color' : ''}" data-custom-block="${iid}" data-custom-kind="audio" data-custom-node="${nid}" data-audio-id="${iid}" data-tbl-audio="1"${audioBlockStyle}>
         ${playerHTML}
       </div>
     `;
   } else if (kind === 'video') {
-    const h = item.height || 126;
+    const h = savedH || 126;
     if (item.embedUrl) {
       const player = item.isDirectVideo
-        ? `<video class="tbl-item-video" ${renderMediaSrcAttrs(item.embedUrl)} controls playsinline preload="metadata"></video>`
+        ? `<video class="tbl-item-video" ${renderMediaSrcAttrs(item.embedUrl)}${renderMediaPosterAttrs(item.thumbSrc)} controls playsinline preload="metadata"></video>`
         : `<iframe class="tbl-item-iframe" ${renderMediaSrcAttrs(item.embedUrl)} allowfullscreen loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe>`;
       bodyHTML = `
         <div class="tbl-item-frame" style="--tbl-media-h:${h}px;">${player}</div>
@@ -977,42 +1140,48 @@ function renderTableCellItemHTML(n, tableKey, rIdx, cIdx, item) {
       `;
     } else {
       bodyHTML = `
-        <div class="tbl-item-empty" data-tbl-item-act="pick" data-tbl-item="${iid}" data-tbl-node="${nid}" data-table-key="${tkey}" data-row="${rIdx}" data-col="${cIdx}">
+        <div class="tbl-item-empty" data-tbl-item-act="pick" data-tbl-item="${iid}" data-tbl-node="${nid}" data-table-key="${tkey}" data-row="${rIdx}" data-col="${cIdx}"${savedH ? ` style="min-height:${h}px;"` : ''}>
           <span>Video · Drop or click to add</span>
         </div>
       `;
     }
   } else if (kind === 'pdf') {
-    const h = item.height || 156;
+    const h = savedH || 156;
     const pdfTitle = item.title || item.caption || 'PDF Document';
-    const isDataPdf = /^data:/i.test(item.src || '');
-    if (item.src) {
-      const openLink = !isDataPdf
-        ? `<a class="cm-doc-open" ${renderMediaHrefAttrs(item.src)} target="_blank" rel="noopener noreferrer" data-stop-tbl-select="1">Open</a>`
+    const rawPdfSrc = String(item.src || '').trim();
+    const idbFallback = item.assetBlobId && typeof toIdbMediaRef === 'function' ? toIdbMediaRef(item.assetBlobId) : '';
+    const effectivePdfSrc = (rawPdfSrc && !rawPdfSrc.startsWith('blob:')) ? rawPdfSrc : (idbFallback || rawPdfSrc);
+    const isExternalPdf = /^https?:\/\//i.test(effectivePdfSrc) || effectivePdfSrc.startsWith('/');
+    if (effectivePdfSrc) {
+      const readBtn = `<button type="button" class="cm-doc-open is-read-source" data-open-pdf-src="${escapeHTML(effectivePdfSrc)}" data-open-pdf-title="${escapeHTML(pdfTitle)}" data-stop-tbl-select="1" title="Open in Source Reader">Read</button>`;
+      const openLink = isExternalPdf
+        ? `<a class="cm-doc-open" ${renderMediaHrefAttrs(effectivePdfSrc)} target="_blank" rel="noopener noreferrer" data-stop-tbl-select="1">Open</a>`
         : '';
       bodyHTML = `
         <div class="tbl-doc-shell" style="--tbl-media-h:${h}px;">
           <div class="cm-doc-head">
             <span class="cm-doc-badge" aria-hidden="true">PDF</span>
             <span class="cm-doc-title" title="${escapeHTML(pdfTitle)}">${escapeHTML(pdfTitle)}</span>
+            ${readBtn}
             ${openLink}
           </div>
-          <iframe class="cm-pdf-frame tbl-doc-frame" ${renderMediaSrcAttrs(item.src)} title="${escapeHTML(pdfTitle)}" loading="lazy"></iframe>
+          ${renderPdfPreviewStageHTML(effectivePdfSrc, { page: item.pdfPage || 1, pageCount: item.pageCount || 0, thumbSrc: item.thumbSrc || '', compact: true })}
         </div>
       `;
     } else {
       bodyHTML = `
-        <div class="tbl-item-empty" data-tbl-item-act="pick" data-tbl-item="${iid}" data-tbl-node="${nid}" data-table-key="${tkey}" data-row="${rIdx}" data-col="${cIdx}">
+        <div class="tbl-item-empty" data-tbl-item-act="pick" data-tbl-item="${iid}" data-tbl-node="${nid}" data-table-key="${tkey}" data-row="${rIdx}" data-col="${cIdx}"${savedH ? ` style="min-height:${h}px;"` : ''}>
           <span>PDF · Drop or click to upload</span>
         </div>
       `;
     }
   } else if (kind === 'embed') {
-    const h = item.height || 140;
+    const h = savedH || 140;
     const embedSrc = item.embedUrl || item.url || '';
     const embedTitle = item.title || item.caption || embedSrc || 'Embedded link';
     if (embedSrc) {
       const safeOpen = /^https?:\/\//i.test(embedSrc) ? embedSrc : '';
+      const frameSrc = resolveWebEmbedIframeSrc(embedSrc);
       const openLink = safeOpen
         ? `<a class="cm-doc-open" href="${escapeHTML(safeOpen)}" target="_blank" rel="noopener noreferrer" data-stop-tbl-select="1">Open</a>`
         : '';
@@ -1023,19 +1192,19 @@ function renderTableCellItemHTML(n, tableKey, rIdx, cIdx, item) {
             <span class="cm-doc-title" title="${escapeHTML(embedTitle)}">${escapeHTML(embedTitle)}</span>
             ${openLink}
           </div>
-          <iframe class="cm-embed-frame tbl-doc-frame" src="${escapeHTML(embedSrc)}" title="${escapeHTML(embedTitle)}" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-forms"></iframe>
+          <iframe class="cm-embed-frame tbl-doc-frame" src="${escapeHTML(frameSrc)}" title="${escapeHTML(embedTitle)}" loading="lazy" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
         </div>
       `;
     } else {
       bodyHTML = `
-        <div class="tbl-item-empty">
+        <div class="tbl-item-empty"${savedH ? ` style="min-height:${h}px;"` : ''}>
           <span>Web Embed · Paste URL via pop-out</span>
         </div>
       `;
     }
   } else if (kind === 'gallery') {
     const items = Array.isArray(item.items) ? item.items : [];
-    const h = item.height || 148;
+    const h = savedH || 148;
     if (items.length) {
       const shown = items.slice(0, 4);
       const gridCls = shown.length === 1 ? 'is-1' : (shown.length === 2 ? 'is-2' : 'is-multi');
@@ -1058,13 +1227,13 @@ function renderTableCellItemHTML(n, tableKey, rIdx, cIdx, item) {
       `;
     } else {
       bodyHTML = `
-        <div class="tbl-item-empty" data-tbl-item-act="pick" data-tbl-item="${iid}" data-tbl-node="${nid}" data-table-key="${tkey}" data-row="${rIdx}" data-col="${cIdx}">
+        <div class="tbl-item-empty" data-tbl-item-act="pick" data-tbl-item="${iid}" data-tbl-node="${nid}" data-table-key="${tkey}" data-row="${rIdx}" data-col="${cIdx}"${savedH ? ` style="min-height:${h}px;"` : ''}>
           <span>Gallery · Drop photos here</span>
         </div>
       `;
     }
   } else {
-    const h = item.height || 116;
+    const h = savedH || 116;
     const vis = resolveMediaCardVisual(item);
     if (item.src) {
       const fitStyle = (item.fit === 'contain' || vis.isPng) ? 'object-fit:contain;' : '';
@@ -1077,14 +1246,23 @@ function renderTableCellItemHTML(n, tableKey, rIdx, cIdx, item) {
       `;
     } else {
       bodyHTML = `
-        <div class="tbl-item-empty" data-tbl-item-act="pick" data-tbl-item="${iid}" data-tbl-node="${nid}" data-table-key="${tkey}" data-row="${rIdx}" data-col="${cIdx}">
+        <div class="tbl-item-empty" data-tbl-item-act="pick" data-tbl-item="${iid}" data-tbl-node="${nid}" data-table-key="${tkey}" data-row="${rIdx}" data-col="${cIdx}"${savedH ? ` style="min-height:${h}px;"` : ''}>
           <span>Image · Drop or click to upload</span>
         </div>
       `;
     }
   }
 
-  return `<div class="tbl-cell-item is-kind-${escapeHTML(kind)}" data-tbl-cell-item="${iid}" data-tbl-item-kind="${escapeHTML(kind)}" data-tbl-node="${nid}" data-table-key="${tkey}" data-row="${rIdx}" data-col="${cIdx}" contenteditable="false">${chromeHTML}${bodyHTML}</div>`;
+  const wrapCls = [
+    'tbl-cell-item',
+    `is-kind-${escapeHTML(kind)}`,
+    isItemSelected ? 'is-selected' : '',
+    hasSavedFill ? 'has-custom-fill' : '',
+    isItemDark ? 'is-dark-fill' : '',
+    savedW > 0 ? 'has-saved-w' : ''
+  ].filter(Boolean).join(' ');
+  const wrapStyleAttr = wrapStyleParts.length ? ` style="${wrapStyleParts.join(';')};"` : '';
+  return `<div class="${wrapCls}" data-tbl-cell-item="${iid}" data-tbl-item-kind="${escapeHTML(kind)}" data-tbl-node="${nid}" data-table-key="${tkey}" data-row="${rIdx}" data-col="${cIdx}" contenteditable="false"${wrapStyleAttr}>${chromeHTML}${bodyHTML}${resizeHandleHTML}</div>`;
 }
 
 function renderInteractiveTableHTML(n, tblData, tableKey = 'table') {
@@ -1113,7 +1291,7 @@ function renderInteractiveTableHTML(n, tblData, tableKey = 'table') {
       }
       return `<${tag} contenteditable="false" spellcheck="false" data-table-cell="${escapeHTML(n.id)}" data-table-key="${escapeHTML(tableKey)}" data-row="${rIdx}" data-col="${cIdx}" data-cell-container="1">${escapeHTML(textVal)}</${tag}>`;
     }).join('');
-    return `<tr${isTotalRow ? ' class="is-total-row"' : ''}${rh}>${cells}</tr>`;
+    return `<tr data-tbl-row="${rIdx}"${isTotalRow ? ' class="is-total-row"' : ''}${rh}>${cells}</tr>`;
   }).join('');
   return `
     <div class="card-mini-table-wrap${isSchedule ? ' is-schedule-table' : (isLedger ? ' is-ledger-table' : '')}" data-mini-table="${escapeHTML(n.id)}" data-table-key="${escapeHTML(tableKey)}">
@@ -1283,6 +1461,90 @@ function renderCustomBlockHTML(n, blk, blockMap, rowMap) {
         <div class="card-media-actions">
           <button type="button" class="mini-tbl-btn" data-blk-act="blk-remove" data-blk-node="${nid}" data-blk-id="${bid}" title="Remove video placeholder">×</button>
         </div>
+      </div>
+    `;
+  }
+  if (blk.kind === 'embed') {
+    const embedSrc = blk.embedUrl || blk.url || '';
+    const embedTitle = blk.title || blk.caption || blk.domain || embedSrc || 'Embedded link';
+    const safeOpen = /^https?:\/\//i.test(embedSrc) ? embedSrc : '';
+    const isBookmark = blk.displayMode === 'bookmark';
+    const isLinkCard = blk.displayMode === 'link-card';
+    const h = blk.height || (isBookmark ? (blk.coverSrc ? 210 : 124) : (isLinkCard ? 104 : 180));
+    const openLink = safeOpen
+      ? `<a class="cm-doc-open" href="${escapeHTML(safeOpen)}" target="_blank" rel="noopener noreferrer" title="Open link in new tab" data-stop-cm-pick="1">Open</a>`
+      : '';
+    if (isLinkCard) {
+      const domainLbl = blk.domain || (typeof parseSourceDomain === 'function' ? parseSourceDomain(embedSrc) : '') || 'Website';
+      const favHTML = blk.favicon && /^https?:\/\//i.test(blk.favicon)
+        ? `<img class="cm-bm-fav" src="${escapeHTML(blk.favicon)}" alt="" loading="lazy" draggable="false" onerror="this.style.display='none'" />`
+        : `<svg class="cm-bm-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M2.6 8h10.8"/><ellipse cx="8" cy="8" rx="2.4" ry="5.6"/></svg>`;
+      const openHref = safeOpen
+        ? `<a class="cm-lc-open" href="${escapeHTML(safeOpen)}" target="_blank" rel="noopener noreferrer" title="Open ${escapeHTML(safeOpen)}" data-stop-cm-pick="1">Open ↗</a>`
+        : '';
+      return `
+        <div class="card-media-block card-embed-block is-link-card" data-custom-block="${bid}" data-custom-kind="embed" data-custom-node="${nid}">
+          <div class="cm-link-card">
+            <div class="cm-lc-title" contenteditable="true" spellcheck="false" data-link-card-title="${bid}" data-blk-node="${nid}" data-placeholder="Card title">${escapeHTML(blk.title || domainLbl)}</div>
+            <div class="cm-lc-desc" contenteditable="true" spellcheck="false" data-link-card-desc="${bid}" data-blk-node="${nid}" data-placeholder="Add a description…">${escapeHTML(blk.description || '')}</div>
+            <div class="cm-lc-foot">
+              <span class="cm-lc-origin">${favHTML}<span class="cm-lc-domain">${escapeHTML(domainLbl)}</span></span>
+              ${openHref}
+            </div>
+          </div>
+          <div class="card-media-actions">
+            <button type="button" class="mini-tbl-btn" data-blk-act="link-card-popout" data-blk-node="${nid}" data-blk-id="${bid}" title="Pop out as a standalone designable card">Card ↗</button>
+            <button type="button" class="mini-tbl-btn" data-blk-act="blk-remove" data-blk-node="${nid}" data-blk-id="${bid}" title="Remove link card">×</button>
+          </div>
+        </div>
+      `;
+    }
+    if (isBookmark) {
+      const domainLbl = blk.domain || (typeof parseSourceDomain === 'function' ? parseSourceDomain(embedSrc) : '') || 'Website';
+      const coverHTML = blk.coverSrc && /^https?:\/\//i.test(blk.coverSrc)
+        ? `<div class="cm-bm-cover"><img src="${escapeHTML(blk.coverSrc)}" alt="" loading="lazy" draggable="false" /></div>`
+        : '';
+      const favHTML = blk.favicon && /^https?:\/\//i.test(blk.favicon)
+        ? `<img class="cm-bm-fav" src="${escapeHTML(blk.favicon)}" alt="" loading="lazy" draggable="false" onerror="this.style.display='none'" />`
+        : `<svg class="cm-bm-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M2.6 8h10.8"/><ellipse cx="8" cy="8" rx="2.4" ry="5.6"/></svg>`;
+      const descHTML = blk.description
+        ? `<div class="cm-bm-desc">${escapeHTML(blk.description)}</div>`
+        : '';
+      return `
+        <div class="card-media-block card-embed-block is-bookmark" data-custom-block="${bid}" data-custom-kind="embed" data-custom-node="${nid}" style="--media-h:${h}px;">
+          <div class="cm-bookmark-card">
+            ${coverHTML}
+            <div class="cm-bm-body">
+              <div class="cm-bm-top">
+                <span class="cm-bm-origin">${favHTML}<span class="cm-bm-domain">${escapeHTML(domainLbl)}</span></span>
+                <span class="cm-bm-acts">${openLink}</span>
+              </div>
+              <div class="cm-bm-title" title="${escapeHTML(embedTitle)}">${escapeHTML(embedTitle)}</div>
+              ${descHTML}
+            </div>
+          </div>
+          <div class="card-media-actions">
+            <button type="button" class="mini-tbl-btn" data-blk-act="blk-remove" data-blk-node="${nid}" data-blk-id="${bid}" title="Remove bookmark">×</button>
+          </div>
+          <div class="card-media-resize-h" data-media-resize="${bid}" data-media-node="${nid}" title="Drag to resize height"></div>
+        </div>
+      `;
+    }
+    const frameSrc = resolveWebEmbedIframeSrc(embedSrc);
+    return `
+      <div class="card-media-block card-embed-block" data-custom-block="${bid}" data-custom-kind="embed" data-custom-node="${nid}" style="--media-h:${h}px;">
+        <div class="cm-doc-shell">
+          <div class="cm-doc-head">
+            <span class="cm-doc-badge cm-embed-badge" aria-hidden="true">WEB</span>
+            <span class="cm-doc-title" title="${escapeHTML(embedTitle)}">${escapeHTML(embedTitle)}</span>
+            ${openLink}
+          </div>
+          <iframe class="cm-el cm-embed-frame" src="${escapeHTML(frameSrc)}" title="${escapeHTML(embedTitle)}" loading="lazy" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+        </div>
+        <div class="card-media-actions">
+          <button type="button" class="mini-tbl-btn" data-blk-act="blk-remove" data-blk-node="${nid}" data-blk-id="${bid}" title="Remove embed">×</button>
+        </div>
+        <div class="card-media-resize-h" data-media-resize="${bid}" data-media-node="${nid}" title="Drag to resize height"></div>
       </div>
     `;
   }
@@ -1839,6 +2101,16 @@ function renderCustomBlockHTML(n, blk, blockMap, rowMap) {
 }
 
 
+function resolveActiveHyperlink(hyperlinkId) {
+  if (!hyperlinkId || typeof getHyperlinkById !== 'function') return null;
+  return getHyperlinkById(hyperlinkId) || null;
+}
+
+function renderHyperlinkBadgeHTML(hyperlinkId, opts = {}) {
+  // Linked workspace objects function directly as tactile buttons without corner link badges
+  return '';
+}
+
 function renderSingleAttachmentHTML(n, st, att, opts = {}) {
   if (!att || !att.category || !att.type) return '';
   const isInline = Boolean(opts.isInline);
@@ -1856,16 +2128,25 @@ function renderSingleAttachmentHTML(n, st, att, opts = {}) {
   const nid = escapeHTML(n.id);
   const aid = escapeHTML(att.id || '');
   const anchor = VALID_ATTACHMENT_ANCHORS.includes(att.anchor) ? att.anchor : 'top-left';
+  const attHlink = resolveActiveHyperlink(att.hyperlinkId);
   const baseAttrs = `data-att-id="${aid}" data-att-cat="${escapeHTML(att.category)}" data-att-type="${escapeHTML(att.type)}" data-attach-node="${nid}"`
-    + (isInline ? ` data-att-inline="1" data-att-block="${escapeHTML(blockId)}"` : ` data-att-anchor="${escapeHTML(anchor)}"`);
+    + (isInline ? ` data-att-inline="1" data-att-block="${escapeHTML(blockId)}"` : ` data-att-anchor="${escapeHTML(anchor)}"`)
+    + (attHlink ? ` data-hlink-id="${escapeHTML(attHlink.id)}" data-hlink-node="${nid}" data-hlink-att="${aid}"${blockId ? ` data-hlink-block="${escapeHTML(blockId)}"` : ''}` : '');
   const styleVar = `--att-color:${escapeHTML(attCol)};--att-fg:${attFg};--att-ink:${escapeHTML(inkCol)};${accCol ? `--att-accent:${escapeHTML(accCol)};` : ''}`;
 
   if (att.category === 'badge') {
     const label = resolveAutoNumber(n, att, isInline ? { scope: 'inline', blockId } : { scope: 'card' }) || '1';
-    const cls = `card-att card-att-badge is-badge-${escapeHTML(att.type)}${isInline ? ' is-inline' : ` pos-${anchor}`}`;
+    const isMulti = String(label).trim().length >= 2;
+    const cgId = (!isInline && att.auto !== false && typeof resolveCounterGroupId === 'function')
+      ? resolveCounterGroupId(n, nodes)
+      : '';
+    const cgAttrs = cgId
+      ? ` data-counter-group="${escapeHTML(cgId)}" data-counter-node="${nid}"`
+      : '';
+    const cls = `card-att card-att-badge is-badge-${escapeHTML(att.type)}${isInline ? ' is-inline' : ` pos-${anchor}`}${isMulti ? ' is-multi-digit' : ''}`;
     if (att.type === 'big-outlined') {
       const svg = renderDuotoneNumeralSVG(label);
-      return `<span class="${cls}" ${baseAttrs} style="${styleVar}" aria-label="Badge ${escapeHTML(label)}">${svg}</span>`;
+      return `<span class="${cls}" ${baseAttrs}${cgAttrs} style="${styleVar}" aria-label="Badge ${escapeHTML(label)}">${svg}</span>`;
     }
     if (att.type === 'big-cutout') {
       const digitKey = String(label).trim();
@@ -1878,16 +2159,20 @@ function renderSingleAttachmentHTML(n, st, att, opts = {}) {
           + `<path d="${d}" fill="none" stroke="${inkCol}" stroke-width="3.6" stroke-linejoin="round" fill-rule="evenodd" />`
           + `</svg>`;
       } else {
-        const safeTxt = escapeHTML(digitKey.slice(0, 3));
-        cutoutSvg = `<svg viewBox="0 0 88 106" preserveAspectRatio="xMidYMid meet" aria-hidden="true">`
-          + `<text x="44" y="84" text-anchor="middle" font-size="82" font-weight="900" font-family="Plus Jakarta Sans,Inter,sans-serif" fill="${maskFill}" stroke="${maskFill}" stroke-width="12" stroke-linejoin="round">${safeTxt}</text>`
-          + `<text x="47" y="88" text-anchor="middle" font-size="82" font-weight="900" font-family="Plus Jakarta Sans,Inter,sans-serif" fill="${attCol}">${safeTxt}</text>`
-          + `<text x="44" y="84" text-anchor="middle" font-size="82" font-weight="900" font-family="Plus Jakarta Sans,Inter,sans-serif" fill="none" stroke="${inkCol}" stroke-width="3.2" stroke-linejoin="round">${safeTxt}</text>`
+        const safeTxt = escapeHTML(digitKey.slice(0, 4));
+        const len = digitKey.length;
+        const vbW = len <= 1 ? 88 : (len === 2 ? 136 : 168);
+        const cx = Math.round(vbW / 2);
+        const fz = len <= 1 ? 82 : (len === 2 ? 70 : 56);
+        cutoutSvg = `<svg viewBox="0 0 ${vbW} 106" preserveAspectRatio="xMinYMid meet" aria-hidden="true">`
+          + `<text x="${cx}" y="82" text-anchor="middle" font-size="${fz}" font-weight="900" font-family="Plus Jakarta Sans,Inter,sans-serif" fill="${maskFill}" stroke="${maskFill}" stroke-width="12" stroke-linejoin="round">${safeTxt}</text>`
+          + `<text x="${cx + 3}" y="86" text-anchor="middle" font-size="${fz}" font-weight="900" font-family="Plus Jakarta Sans,Inter,sans-serif" fill="${attCol}">${safeTxt}</text>`
+          + `<text x="${cx}" y="82" text-anchor="middle" font-size="${fz}" font-weight="900" font-family="Plus Jakarta Sans,Inter,sans-serif" fill="none" stroke="${inkCol}" stroke-width="3.2" stroke-linejoin="round">${safeTxt}</text>`
           + `</svg>`;
       }
-      return `<span class="${cls}" ${baseAttrs} style="${styleVar}" aria-label="Badge ${escapeHTML(label)}">${cutoutSvg}</span>`;
+      return `<span class="${cls}" ${baseAttrs}${cgAttrs} style="${styleVar}" aria-label="Badge ${escapeHTML(label)}">${cutoutSvg}</span>`;
     }
-    return `<span class="${cls}" ${baseAttrs} style="${styleVar}">${escapeHTML(label)}</span>`;
+    return `<span class="${cls}" ${baseAttrs}${cgAttrs} style="${styleVar}">${escapeHTML(label)}</span>`;
   }
 
   if (att.category === 'mount') {
@@ -1920,7 +2205,7 @@ function renderSingleAttachmentHTML(n, st, att, opts = {}) {
   return '';
 }
 
-function renderCardWidgets(n, st, isDark) {
+function renderCardWidgets(n, st, isDark, isHeaderless = false) {
   const widgetCol = st.widgetColor
     || (st.shadowColor && st.shadowColor.toLowerCase() !== '#0f1115' ? st.shadowColor : '')
     || (st.borderColor && st.borderColor.toLowerCase() !== '#d4d8e0' ? st.borderColor : '')
@@ -1952,42 +2237,70 @@ function renderCardWidgets(n, st, isDark) {
     const bs = st.badgeStyle || 'corner';
     const bPos = st.badgePos && st.badgePos !== 'auto' ? st.badgePos : '';
     const editBadgeAttr = st.badgeMode === 'step' ? ` data-edit-badge="${escapeHTML(n.id)}"` : '';
+    const cgId = typeof resolveCounterGroupId === 'function' ? resolveCounterGroupId(n, nodes) : '';
+    const cgAttr = cgId ? ` data-counter-group="${escapeHTML(cgId)}" data-counter-node="${escapeHTML(n.id)}"` : '';
     const badgeTip = st.badgeMode === 'step'
-      ? 'Double-click to edit sibling prefix · Hold &amp; drag to snap'
-      : 'Hold &amp; drag to snap badge';
+      ? 'Click to select · Type 1 to restart or next number to continue · Double-click to edit prefix · Drag to snap'
+      : 'Click to select · Type 1 to restart or next number to continue · Drag to snap';
     if (bs === 'overhang') {
       const oPos = VALID_BADGE_POS.includes(bPos) && bPos !== 'auto' ? bPos : 'left-spine';
       const shortNum = st.badgeMode === 'step' ? badgeText.split(' ').pop() : badgeText;
+      const multiCls = String(shortNum || '').trim().length >= 2 ? ' is-multi-digit' : '';
       if (oPos === 'inline') {
-        inlinePrefixHTML += `<span class="card-badge-overhang pos-inline" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${editBadgeAttr} title="${badgeTip}">${escapeHTML(shortNum)}</span>`;
+        inlinePrefixHTML += `<span class="card-badge-overhang pos-inline${multiCls}" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${cgAttr}${editBadgeAttr} title="${badgeTip}">${escapeHTML(shortNum)}</span>`;
       } else {
         extraClasses.push('has-badge-overhang-frame', `has-badge-overhang-${oPos}`);
-        outerHTML += `<span class="card-badge-overhang pos-${oPos}" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${editBadgeAttr} title="${badgeTip}">${escapeHTML(shortNum)}</span>`;
+        outerHTML += `<span class="card-badge-overhang pos-${oPos}${multiCls}" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${cgAttr}${editBadgeAttr} title="${badgeTip}">${escapeHTML(shortNum)}</span>`;
       }
     } else if (bs === 'duotone') {
       const dPos = VALID_BADGE_POS.includes(bPos) && bPos !== 'auto' ? bPos : 'left-spine';
       const shortNum = st.badgeMode === 'step' ? badgeText.split(' ').pop() : badgeText;
+      const multiCls = String(shortNum || '').trim().length >= 2 ? ' is-multi-digit' : '';
       const duoSvg = renderDuotoneNumeralSVG(shortNum);
       if (dPos === 'inline') {
-        inlinePrefixHTML += `<span class="card-badge-duotone pos-inline" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${editBadgeAttr} title="${badgeTip}" aria-label="Step ${escapeHTML(shortNum)}">${duoSvg}</span>`;
+        inlinePrefixHTML += `<span class="card-badge-duotone pos-inline${multiCls}" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${cgAttr}${editBadgeAttr} title="${badgeTip}" aria-label="Step ${escapeHTML(shortNum)}">${duoSvg}</span>`;
       } else {
         extraClasses.push('has-badge-duotone-frame', `has-badge-duotone-${dPos}`);
-        outerHTML += `<span class="card-badge-duotone pos-${dPos}" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${editBadgeAttr} title="${badgeTip}" aria-label="Step ${escapeHTML(shortNum)}">${duoSvg}</span>`;
+        outerHTML += `<span class="card-badge-duotone pos-${dPos}${multiCls}" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${cgAttr}${editBadgeAttr} title="${badgeTip}" aria-label="Step ${escapeHTML(shortNum)}">${duoSvg}</span>`;
       }
     } else if (bs === 'pill-cap') {
-      extraClasses.push('has-badge-pill-cap');
+      const pPos = VALID_BADGE_POS.includes(bPos) && bPos !== 'auto' ? bPos : 'left-spine';
       const shortNum = st.badgeMode === 'step' ? badgeText.split(' ').pop() : badgeText;
-      outerHTML += `<span class="card-badge-pill-cap" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${editBadgeAttr} title="${badgeTip}">${escapeHTML(shortNum)}</span>`;
+      const multiCls = String(shortNum || '').trim().length >= 2 ? ' is-multi-digit' : '';
+      if (pPos === 'inline') {
+        inlinePrefixHTML += `<span class="card-badge-pill-cap pos-inline${multiCls}" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${cgAttr}${editBadgeAttr} title="${badgeTip}">${escapeHTML(shortNum)}</span>`;
+      } else {
+        extraClasses.push('has-badge-pill-cap', `has-badge-pill-cap-${pPos}`);
+        outerHTML += `<span class="card-badge-pill-cap pos-${pPos}${multiCls}" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${cgAttr}${editBadgeAttr} title="${badgeTip}">${escapeHTML(shortNum)}</span>`;
+      }
     } else if (bs === 'arc-medal') {
+      const aPos = VALID_BADGE_POS.includes(bPos) && bPos !== 'auto' ? bPos : 'top-right';
       const shortNum = st.badgeMode === 'step' ? badgeText.split(' ').pop() : badgeText;
-      outerHTML += `<span class="card-badge-arc-medal" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${editBadgeAttr} title="${badgeTip}">${escapeHTML(shortNum)}</span>`;
+      const multiCls = String(shortNum || '').trim().length >= 2 ? ' is-multi-digit' : '';
+      if (aPos === 'inline') {
+        inlinePrefixHTML += `<span class="card-badge-arc-medal pos-inline${multiCls}" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${cgAttr}${editBadgeAttr} title="${badgeTip}">${escapeHTML(shortNum)}</span>`;
+      } else {
+        extraClasses.push(`has-badge-arc-medal-${aPos}`);
+        outerHTML += `<span class="card-badge-arc-medal pos-${aPos}${multiCls}" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${cgAttr}${editBadgeAttr} title="${badgeTip}">${escapeHTML(shortNum)}</span>`;
+      }
+    } else if (bs === 'corner-circle') {
+      const ccPos = VALID_BADGE_POS.includes(bPos) && bPos !== 'auto' ? bPos : 'top-left';
+      const shortNum = st.badgeMode === 'step' ? badgeText.split(' ').pop() : badgeText;
+      const multiCls = String(shortNum || '').trim().length >= 2 ? ' is-multi-digit' : '';
+      if (ccPos === 'inline') {
+        inlinePrefixHTML += `<span class="card-badge-corner-circle pos-inline${multiCls}" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${cgAttr}${editBadgeAttr} title="${badgeTip}">${escapeHTML(shortNum)}</span>`;
+      } else {
+        extraClasses.push(`has-badge-corner-circle-${ccPos}`);
+        outerHTML += `<span class="card-badge-corner-circle pos-${ccPos}${multiCls}" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${cgAttr}${editBadgeAttr} title="${badgeTip}">${escapeHTML(shortNum)}</span>`;
+      }
     } else if (bs === 'cutout-num') {
-      extraClasses.push('has-badge-cutout-num');
+      const cPos = VALID_BADGE_POS.includes(bPos) && bPos !== 'auto' ? bPos : 'left-spine';
       const shortNum = st.badgeMode === 'step' ? badgeText.split(' ').pop() : badgeText;
       const fillCol = st.widgetColor || '#ffd624';
       const inkCol = (st.borderColor && st.borderColor !== '#d4d8e0' && st.borderColor !== '#cfd4dc') ? st.borderColor : '#1b1464';
       const maskFill = st.fill || '#ffffff';
       const digitKey = String(shortNum || '1').trim();
+      const multiCls = digitKey.length >= 2 ? ' is-multi-digit' : '';
       let cutoutSvg = '';
       if (/^[0-9]$/.test(digitKey) && DUOTONE_DIGIT_PATHS[digitKey]) {
         const d = DUOTONE_DIGIT_PATHS[digitKey];
@@ -1997,30 +2310,41 @@ function renderCardWidgets(n, st, isDark) {
           `<path d="${d}" fill="none" stroke="${inkCol}" stroke-width="3.6" stroke-linejoin="round" fill-rule="evenodd" />` +
           `</svg>`;
       } else {
-        const safeTxt = escapeHTML(digitKey.slice(0, 2));
-        cutoutSvg = `<svg viewBox="0 0 88 106" preserveAspectRatio="xMidYMid meet" aria-hidden="true">` +
-          `<text x="44" y="84" text-anchor="middle" font-size="82" font-weight="900" font-family="Plus Jakarta Sans,Inter,sans-serif" fill="${maskFill}" stroke="${maskFill}" stroke-width="12" stroke-linejoin="round">${safeTxt}</text>` +
-          `<text x="47" y="88" text-anchor="middle" font-size="82" font-weight="900" font-family="Plus Jakarta Sans,Inter,sans-serif" fill="${fillCol}">${safeTxt}</text>` +
-          `<text x="44" y="84" text-anchor="middle" font-size="82" font-weight="900" font-family="Plus Jakarta Sans,Inter,sans-serif" fill="none" stroke="${inkCol}" stroke-width="3.2" stroke-linejoin="round">${safeTxt}</text>` +
+        const safeTxt = escapeHTML(digitKey.slice(0, 4));
+        const len = digitKey.length;
+        const vbW = len <= 1 ? 88 : (len === 2 ? 136 : 168);
+        const cx = Math.round(vbW / 2);
+        const fz = len <= 1 ? 82 : (len === 2 ? 70 : 56);
+        cutoutSvg = `<svg viewBox="0 0 ${vbW} 106" preserveAspectRatio="xMinYMid meet" aria-hidden="true">` +
+          `<text x="${cx}" y="82" text-anchor="middle" font-size="${fz}" font-weight="900" font-family="Plus Jakarta Sans,Inter,sans-serif" fill="${maskFill}" stroke="${maskFill}" stroke-width="12" stroke-linejoin="round">${safeTxt}</text>` +
+          `<text x="${cx + 3}" y="86" text-anchor="middle" font-size="${fz}" font-weight="900" font-family="Plus Jakarta Sans,Inter,sans-serif" fill="${fillCol}">${safeTxt}</text>` +
+          `<text x="${cx}" y="82" text-anchor="middle" font-size="${fz}" font-weight="900" font-family="Plus Jakarta Sans,Inter,sans-serif" fill="none" stroke="${inkCol}" stroke-width="3.2" stroke-linejoin="round">${safeTxt}</text>` +
           `</svg>`;
       }
-      outerHTML += `<span class="card-badge-cutout-num" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${editBadgeAttr} title="${badgeTip}" aria-label="Step ${escapeHTML(shortNum)}">${cutoutSvg}</span>`;
+      if (cPos === 'inline') {
+        inlinePrefixHTML += `<span class="card-badge-cutout-num pos-inline${multiCls}" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${cgAttr}${editBadgeAttr} title="${badgeTip}" aria-label="Step ${escapeHTML(shortNum)}">${cutoutSvg}</span>`;
+      } else {
+        extraClasses.push('has-badge-cutout-num', `has-badge-cutout-num-${cPos}`);
+        outerHTML += `<span class="card-badge-cutout-num pos-${cPos}${multiCls}" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${cgAttr}${editBadgeAttr} title="${badgeTip}" aria-label="Step ${escapeHTML(shortNum)}">${cutoutSvg}</span>`;
+      }
     } else {
       const effectiveBs = bPos === 'inline'
         ? 'inline'
         : ((bPos === 'left-spine' || bPos === 'right-spine') ? 'strip' : bs);
+      const multiCls = String(badgeText || '').trim().length >= 2 ? ' is-multi-digit' : '';
       if (effectiveBs === 'inline') {
-        inlinePrefixHTML += `<span class="card-badge-inline" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${editBadgeAttr} title="${badgeTip}">${escapeHTML(badgeText)}</span>`;
+        inlinePrefixHTML += `<span class="card-badge-inline${multiCls}" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${cgAttr}${editBadgeAttr} title="${badgeTip}">${escapeHTML(badgeText)}</span>`;
       } else if (effectiveBs === 'strip') {
         const side = bPos === 'right-spine' ? 'right-spine' : 'left-spine';
         extraClasses.push(side === 'right-spine' ? 'has-badge-strip-right' : 'has-badge-strip-left');
         const shortStrip = st.badgeMode === 'step' ? badgeText.split(' ').pop() : badgeText;
-        outerHTML += `<span class="card-badge-strip pos-${side}" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${editBadgeAttr} title="${badgeTip}">${escapeHTML(shortStrip)}</span>`;
+        const stripMultiCls = String(shortStrip || '').trim().length >= 2 ? ' is-multi-digit' : '';
+        outerHTML += `<span class="card-badge-strip pos-${side}${stripMultiCls}" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${cgAttr}${editBadgeAttr} title="${badgeTip}">${escapeHTML(shortStrip)}</span>`;
       } else {
         const posCls = bPos && ['top-left', 'top-center', 'top-right', 'bottom-right', 'bottom-center', 'bottom-left'].includes(bPos)
           ? ` pos-${bPos}`
           : '';
-        outerHTML += `<span class="card-badge-${effectiveBs}${posCls}" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${editBadgeAttr} title="${badgeTip}">${escapeHTML(badgeText)}</span>`;
+        outerHTML += `<span class="card-badge-${effectiveBs}${posCls}${multiCls}" data-drag-attachment="badge" data-attach-node="${escapeHTML(n.id)}"${cgAttr}${editBadgeAttr} title="${badgeTip}">${escapeHTML(badgeText)}</span>`;
       }
     }
   }
@@ -2077,7 +2401,8 @@ function renderCardWidgets(n, st, isDark) {
   let headOrnamentHTML = '';
 
   // Modular Header Band (takes precedence over legacy band/bar headerStyle)
-  if (effHeaderBand !== 'none') {
+  const isCardFrameBand = effHeaderBand === 'edge-bar' || effHeaderBand === 'memo-strip';
+  if (effHeaderBand !== 'none' && (!isHeaderless || isCardFrameBand)) {
     extraClasses.push(`is-hband-${effHeaderBand}`);
     const hPos = st.headerPos && st.headerPos !== 'auto' ? st.headerPos : '';
     if (effHeaderBand === 'edge-bar') {
@@ -2100,7 +2425,7 @@ function renderCardWidgets(n, st, isDark) {
   }
 
   // Modular Title Highlight
-  if (effTitleHighlight !== 'none') {
+  if (!isHeaderless && effTitleHighlight !== 'none') {
     extraClasses.push(`is-thl-${effTitleHighlight}`);
   }
 
@@ -2108,9 +2433,11 @@ function renderCardWidgets(n, st, isDark) {
   const legacyTabHeaders = ['pill-cap', 'notch-pill', 'doodle-tab', 'ink-tag'];
   const legacyBandHeaders = ['bar', 'banner', 'band-tint', 'band-outline', 'underline'];
   const legacyHighlightHeaders = ['highlight', 'quote-marks'];
+  const isCardFrameLegacyHdr = st.headerStyle === 'bar' || st.headerStyle === 'pill-cap';
   const suppressLegacyHdr = (hasAttBadge && legacyTabHeaders.includes(st.headerStyle))
     || (effHeaderBand !== 'none' && legacyBandHeaders.includes(st.headerStyle))
-    || (effTitleHighlight !== 'none' && legacyHighlightHeaders.includes(st.headerStyle));
+    || (effTitleHighlight !== 'none' && legacyHighlightHeaders.includes(st.headerStyle))
+    || (isHeaderless && !isCardFrameLegacyHdr);
 
   if (!suppressLegacyHdr && st.headerStyle && st.headerStyle !== 'none') {
     extraClasses.push(`has-hdr-${st.headerStyle}`);
@@ -2157,7 +2484,7 @@ function renderCardWidgets(n, st, isDark) {
     const dots = [1, 2, 3, 4, 5].map(i => `<button type="button" class="card-rating-dot${i <= val ? ' filled' : ''}" data-rating-node="${escapeHTML(n.id)}" data-rating-val="${i}" aria-label="Rate ${i} of 5"></button>`).join('');
     footerHTML = `<div class="card-widget-footer"><div class="card-rating-dots">${dots}</div></div>`;
   }
-  if (!suppressLegacyHdr && st.headerStyle === 'quote-marks') {
+  if (!suppressLegacyHdr && !isHeaderless && st.headerStyle === 'quote-marks') {
     footerHTML += `<div class="card-quote-close-mark" aria-hidden="true">”</div>`;
   }
 
@@ -2235,6 +2562,7 @@ function canvasContainerMarkup(n, pos, selSet) {
   const hasCustomFill = Boolean(n.style && n.style.fill && n.style.fill !== 'transparent');
   const hasCustomBorder = Boolean(n.style && (n.style.borderColor || (n.style.borderStyle && n.style.borderStyle !== 'none')));
   const isDark = hasCustomFill ? (st.fill !== 'glass' && isDarkHex(st.fill)) : (typeof isDarkCanvasTheme === 'function' ? isDarkCanvasTheme() : false);
+  const containerHlink = !pageRoot ? resolveActiveHyperlink(n.hyperlinkId) : null;
 
   const cls = [
     'node',
@@ -2246,6 +2574,7 @@ function canvasContainerMarkup(n, pos, selSet) {
     `cc-var-${cfg.variant || 'surface'}`,
     kids.length === 0 ? 'is-empty' : 'is-populated',
     isDark ? 'is-dark-fill' : '',
+    containerHlink ? 'has-hyperlink' : '',
     isSelected ? 'selected' : ''
   ].filter(Boolean).join(' ');
 
@@ -2368,15 +2697,18 @@ function canvasContainerMarkup(n, pos, selSet) {
     isSection ? 'data-page-section="1"' : '',
     isSecCol ? 'data-section-col="1"' : '',
     hasCustomFill && !pageRoot ? 'data-custom-fill="1"' : '',
-    hasCustomBorder && !pageRoot ? 'data-custom-border="1"' : ''
+    hasCustomBorder && !pageRoot ? 'data-custom-border="1"' : '',
+    containerHlink ? `data-hlink-id="${escapeHTML(containerHlink.id)}"` : ''
   ].filter(Boolean).join(' ');
 
   const resizeHTML = (pageRoot || isSecCol)
     ? ''
     : '<div class="resize-handle" data-resize="se" title="Drag corner to resize (double-click to reset)"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M9.5 4.5v2.2a2.8 2.8 0 0 1-2.8 2.8H4.5"/></svg></div>';
+  const containerHlinkBadge = containerHlink ? renderHyperlinkBadgeHTML(containerHlink.id, { nodeId: n.id, extraCls: ' is-container-badge' }) : '';
 
   return `
     <div class="${cls}" ${dataAttrs} style="${styleParts.join(';')};">
+      ${containerHlinkBadge}
       <div class="cc-body" data-cc-body="${nid}">
         ${splitLinesHTML}
         ${gridGuidesHTML}
@@ -2985,9 +3317,9 @@ function canvasAudioMarkup(n, pos, selSet) {
 
 function resolveMediaCardVisual(entry) {
   const src = entry?.src || '';
-  const isPng = typeof isPngImageSrc === 'function' && isPngImageSrc(src);
   const cardBg = entry?.cardBg || 'auto';
-  const isWhite = cardBg === 'white' || (isPng && cardBg !== 'dark');
+  const isPng = cardBg !== 'none' && typeof isPngImageSrc === 'function' && isPngImageSrc(src);
+  const isWhite = cardBg === 'white' || (isPng && cardBg !== 'dark' && cardBg !== 'none');
   const isDark = cardBg === 'dark';
   const surfaceCls = `${isPng ? ' is-png' : ''}${isWhite ? ' is-card-white' : (isDark ? ' is-card-dark' : '')}`;
   const styleBits = [];
@@ -3303,6 +3635,7 @@ function canvasMediaMarkup(n, pos, selSet) {
           : (isEmbed ? 'cm-kind-embed' : 'cm-kind-photo'))));
 
   const photoVis = isImage && hasMedia ? resolveMediaCardVisual(m) : { isPng: false, isWhite: false, surfaceCls: '', surfaceStyle: '', imgStyle: '' };
+  const mediaHlink = resolveActiveHyperlink(n.hyperlinkId);
   const cls = [
     'node',
     'is-canvas-media',
@@ -3316,6 +3649,7 @@ function canvasMediaMarkup(n, pos, selSet) {
     photoVis.isWhite ? 'is-card-white' : (m.cardBg === 'dark' ? 'is-card-dark' : ''),
     m.caption ? 'has-caption' : '',
     isEditingCap ? 'is-editing-caption' : '',
+    mediaHlink ? 'has-hyperlink' : '',
     isSelected ? 'selected' : ''
   ].filter(Boolean).join(' ');
 
@@ -3351,7 +3685,7 @@ function canvasMediaMarkup(n, pos, selSet) {
         } catch (_) {}
       }
       mediaEl = m.isDirectVideo
-        ? `<video class="cm-el cm-video" ${renderMediaSrcAttrs(m.embedUrl)} controls playsinline preload="metadata"></video>`
+        ? `<video class="cm-el cm-video" ${renderMediaSrcAttrs(m.embedUrl)}${renderMediaPosterAttrs(m.thumbSrc)} controls playsinline preload="metadata"></video>`
         : `<iframe class="cm-el cm-iframe"${isYouTubeVideo ? ' data-ls-yt="1"' : ''} ${renderMediaSrcAttrs(iframeSrc)} allowfullscreen loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe>`;
     } else if (isAudio) {
       const audioLabel = m.title || m.caption || n.title || 'Audio track';
@@ -3371,18 +3705,42 @@ function canvasMediaMarkup(n, pos, selSet) {
       `;
     } else if (isPdf) {
       const pdfTitle = m.title || m.caption || n.title || 'PDF Document';
-      const isDataPdf = /^data:/i.test(m.src || '');
-      const openLink = (!isDataPdf && m.src)
-        ? `<a class="cm-doc-open" ${renderMediaHrefAttrs(m.src)} target="_blank" rel="noopener noreferrer" title="Open PDF in new tab" data-stop-cm-pick="1">Open</a>`
+      const linkedSrc = (m.sourceId && typeof getSourceById === 'function') ? getSourceById(m.sourceId) : null;
+      const rawPdfSrc = String(m.src || '').trim();
+      const idbBlobFallback = m.assetBlobId && typeof toIdbMediaRef === 'function' ? toIdbMediaRef(m.assetBlobId) : '';
+      const linkedRef = (linkedSrc && linkedSrc.mediaRef) ? String(linkedSrc.mediaRef).trim() : '';
+      const effectivePdfSrc = (rawPdfSrc && !rawPdfSrc.startsWith('blob:'))
+        ? rawPdfSrc
+        : (idbBlobFallback || ((linkedRef && !linkedRef.startsWith('blob:')) ? linkedRef : (rawPdfSrc || linkedRef)));
+      const effectiveThumb = m.thumbSrc || linkedSrc?.coverSrc || '';
+      const pdfPage = Math.max(1, Math.floor(Number(m.pdfPage) || 1));
+      const cacheMap = typeof window !== 'undefined' ? window.__pdfPreviewCache : null;
+      const cached = cacheMap ? cacheMap.get(`${effectivePdfSrc}::${pdfPage}`) : null;
+      const knownPages = cached?.numPages || Number(m.pageCount) || Number(linkedSrc?.pageCount) || 0;
+      const isExternalPdf = /^https?:\/\//i.test(effectivePdfSrc) || effectivePdfSrc.startsWith('/');
+      const pagerHTML = effectivePdfSrc
+        ? `<span class="cm-pdf-pager" data-pdf-pager-node="${nid}"${knownPages === 1 ? ' hidden' : ''} data-stop-cm-pick="1">` +
+            `<button type="button" class="cm-pdf-pager-btn" data-pdf-step-node="${nid}" data-pdf-step="-1" title="Previous page" aria-label="Previous page"${pdfPage <= 1 ? ' disabled' : ''}>‹</button>` +
+            `<span class="cm-pdf-page-ind" data-pdf-page-ind="${nid}">${pdfPage}${knownPages > 0 ? `/${knownPages}` : ''}</span>` +
+            `<button type="button" class="cm-pdf-pager-btn" data-pdf-step-node="${nid}" data-pdf-step="1" title="Next page" aria-label="Next page"${knownPages > 0 && pdfPage >= knownPages ? ' disabled' : ''}>›</button>` +
+          `</span>`
+        : '';
+      const readBtn = effectivePdfSrc
+        ? `<button type="button" class="cm-doc-open is-read-source" data-open-pdf-in-reader="${nid}" title="Read, highlight, and excerpt in Source Reader" data-stop-cm-pick="1">Read</button>`
+        : '';
+      const openLink = (isExternalPdf && effectivePdfSrc)
+        ? `<a class="cm-doc-open" ${renderMediaHrefAttrs(effectivePdfSrc)} target="_blank" rel="noopener noreferrer" title="Open PDF in new tab" data-stop-cm-pick="1">↗</a>`
         : '';
       mediaEl = `
         <div class="cm-doc-shell">
           <div class="cm-doc-head">
             <span class="cm-doc-badge" aria-hidden="true">PDF</span>
             <span class="cm-doc-title" title="${escapeHTML(pdfTitle)}">${escapeHTML(pdfTitle)}</span>
+            ${pagerHTML}
+            ${readBtn}
             ${openLink}
           </div>
-          <iframe class="cm-el cm-pdf-frame" ${renderMediaSrcAttrs(m.src)} title="${escapeHTML(pdfTitle)}" loading="lazy"></iframe>
+          ${renderPdfPreviewStageHTML(effectivePdfSrc, { nodeId: n.id, sourceId: m.sourceId || '', page: pdfPage, pageCount: knownPages, thumbSrc: effectiveThumb })}
         </div>
       `;
     } else if (isEmbed) {
@@ -3392,16 +3750,43 @@ function canvasMediaMarkup(n, pos, selSet) {
       const openLink = safeOpen
         ? `<a class="cm-doc-open" href="${escapeHTML(safeOpen)}" target="_blank" rel="noopener noreferrer" title="Open link in new tab" data-stop-cm-pick="1">Open</a>`
         : '';
-      mediaEl = `
-        <div class="cm-doc-shell">
-          <div class="cm-doc-head">
-            <span class="cm-doc-badge cm-embed-badge" aria-hidden="true">WEB</span>
-            <span class="cm-doc-title" title="${escapeHTML(embedTitle)}">${escapeHTML(embedTitle)}</span>
-            ${openLink}
+      if (m.displayMode === 'bookmark') {
+        const domainLbl = m.domain || (typeof parseSourceDomain === 'function' ? parseSourceDomain(embedSrc) : '') || 'Website';
+        const coverHTML = m.coverSrc
+          ? `<div class="cm-bm-cover"><img src="${escapeHTML(m.coverSrc)}" alt="" loading="lazy" draggable="false" /></div>`
+          : '';
+        const favHTML = m.favicon
+          ? `<img class="cm-bm-fav" src="${escapeHTML(m.favicon)}" alt="" loading="lazy" draggable="false" onerror="this.style.display='none'" />`
+          : `<svg class="cm-bm-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M2.6 8h10.8"/><ellipse cx="8" cy="8" rx="2.4" ry="5.6"/></svg>`;
+        const descHTML = m.description
+          ? `<div class="cm-bm-desc">${escapeHTML(m.description)}</div>`
+          : '';
+        mediaEl = `
+          <div class="cm-bookmark-card">
+            ${coverHTML}
+            <div class="cm-bm-body">
+              <div class="cm-bm-top">
+                <span class="cm-bm-origin">${favHTML}<span class="cm-bm-domain">${escapeHTML(domainLbl)}</span></span>
+                <span class="cm-bm-acts">${openLink}</span>
+              </div>
+              <div class="cm-bm-title" title="${escapeHTML(embedTitle)}">${escapeHTML(embedTitle)}</div>
+              ${descHTML}
+            </div>
           </div>
-          <iframe class="cm-el cm-embed-frame" src="${escapeHTML(embedSrc)}" title="${escapeHTML(embedTitle)}" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-forms"></iframe>
-        </div>
-      `;
+        `;
+      } else {
+        const frameSrc = resolveWebEmbedIframeSrc(embedSrc);
+        mediaEl = `
+          <div class="cm-doc-shell">
+            <div class="cm-doc-head">
+              <span class="cm-doc-badge cm-embed-badge" aria-hidden="true">WEB</span>
+              <span class="cm-doc-title" title="${escapeHTML(embedTitle)}">${escapeHTML(embedTitle)}</span>
+              ${openLink}
+            </div>
+            <iframe class="cm-el cm-embed-frame" src="${escapeHTML(frameSrc)}" title="${escapeHTML(embedTitle)}" loading="lazy" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+          </div>
+        `;
+      }
     } else {
       const pImgStyle = photoVis.imgStyle ? ` style="${photoVis.imgStyle}"` : '';
       mediaEl = `<img class="cm-el cm-img" ${renderMediaSrcAttrs(m.src, m.thumbSrc || '')} alt="${escapeHTML(m.caption || n.title || 'Photo')}"${pImgStyle} draggable="false" />`;
@@ -3425,6 +3810,7 @@ function canvasMediaMarkup(n, pos, selSet) {
         ${pickupSurfaceHTML}
       </div>
       ${captionHTML}
+      ${renderNodeSourceCitationHTML(n)}
       ${trimBarHTML}
     `;
   } else {
@@ -3509,10 +3895,76 @@ function canvasMediaMarkup(n, pos, selSet) {
   }
 
   const videoKeyAttr = videoKey ? ` data-cm-video-key="${escapeHTML(videoKey)}"` : '';
+  const mediaHlinkAttr = mediaHlink ? ` data-hlink-id="${escapeHTML(mediaHlink.id)}"` : '';
+  const mediaHlinkBadge = mediaHlink ? renderHyperlinkBadgeHTML(mediaHlink.id, { nodeId: n.id, extraCls: ' is-media-badge' }) : '';
   return `
-    <div class="${cls}" data-id="${nid}" data-canvas-media="1"${videoKeyAttr} style="${styleParts.join(';')};">
+    <div class="${cls}" data-id="${nid}" data-canvas-media="1"${videoKeyAttr}${mediaHlinkAttr} style="${styleParts.join(';')};">
+      ${mediaHlinkBadge}
       ${innerHTML}
       ${resizeHandlesHTML}
+    </div>
+  `;
+}
+
+function renderNodeSourceCitationHTML(n) {
+  if (!n || typeof getNodeSourceCitations !== 'function') return '';
+  const cites = getNodeSourceCitations(n);
+  if (!cites.length) return '';
+  const primary = cites[0];
+  const extraCount = cites.length - 1;
+  const liveSrc = (typeof getSourceById === 'function' && primary.sourceId) ? getSourceById(primary.sourceId) : null;
+  const liveMark = (typeof getSourceMarkById === 'function' && primary.markId) ? getSourceMarkById(primary.markId) : null;
+  const srcTitle = (liveSrc && liveSrc.title) || primary.sourceTitle || 'Source';
+  const loc = (liveMark && liveMark.loc) || primary.loc || { page: primary.page || 1, pageEnd: primary.pageEnd || primary.page || 1 };
+  const isPdf = !liveSrc || liveSrc.kind === 'pdf';
+  const pageLabel = isPdf && typeof formatSourcePageLabel === 'function'
+    ? formatSourcePageLabel(loc.page || primary.page || 1, loc.pageEnd || primary.pageEnd || loc.page || 1, liveSrc?.kind || 'pdf')
+    : (isPdf && loc && loc.page ? `p. ${loc.page}` : '');
+  const locText = pageLabel ? `${srcTitle} · ${pageLabel}` : srcTitle;
+  const showTags = Boolean(n.sourceExcerpt && n.sourceExcerpt.showTags);
+  const tags = showTags && typeof getNodeHiddenSourceTags === 'function' ? getNodeHiddenSourceTags(n) : [];
+  const tagsHTML = (showTags && tags.length)
+    ? `<div class="node-source-cite-tags" title="Source tags">${tags.map(t => `<span class="node-source-cite-tag">${escapeHTML(t)}</span>`).join('<span class="node-source-cite-dot" aria-hidden="true">·</span>')}</div>`
+    : '';
+  const nid = escapeHTML(n.id);
+  const kindCls = primary.role === 'excerpt' ? 'is-excerpt' : 'is-ref';
+  const tagsVisCls = (showTags && tags.length) ? ' has-visible-tags' : '';
+  return `
+    <div class="node-source-cite ${kindCls}${tagsVisCls}" data-source-cite-node="${nid}">
+      <div class="node-source-cite-row">
+        <button type="button" class="node-source-cite-btn" data-open-source-citation="1" data-source-id="${escapeHTML(primary.sourceId || '')}" data-mark-id="${escapeHTML(primary.markId || '')}" data-source-page="${Number((loc && loc.page) || 1)}" title="Open source · ${escapeHTML(locText)}">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.6A1.6 1.6 0 0 1 4.1 2H8v11.6H4.1a1.6 1.6 0 0 0-1.6 1.4V3.6Z"/><path d="M13.5 3.6A1.6 1.6 0 0 0 11.9 2H8v11.6h3.9a1.6 1.6 0 0 1 1.6 1.4V3.6Z"/></svg>
+          <span class="node-source-cite-loc">${escapeHTML(locText)}</span>
+          <span class="node-source-cite-act">Open source</span>
+        </button>
+        ${extraCount > 0 ? `<button type="button" class="node-source-cite-more" data-open-node-refs="${nid}" title="View all ${cites.length} linked sources">+${extraCount}</button>` : ''}
+      </div>
+      ${tagsHTML}
+    </div>
+  `;
+}
+
+function renderNodeHyperlinkFooterHTML(n) {
+  if (!n || typeof n.linkUrl !== 'string' || !/^https?:\/\//i.test(n.linkUrl)) return '';
+  if (typeof isPageTextBlock === 'function' && isPageTextBlock(n)) return '';
+  const safeUrl = n.linkUrl;
+  const domain = n.linkDomain || safeUrl.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0] || 'website';
+  const nid = escapeHTML(n.id);
+  const favHTML = n.linkFavicon && /^https?:\/\//i.test(n.linkFavicon)
+    ? `<img class="node-link-fav" src="${escapeHTML(n.linkFavicon)}" alt="" loading="lazy" draggable="false" onerror="this.style.display='none'" />`
+    : `<svg class="node-link-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M2.6 8h10.8"/><ellipse cx="8" cy="8" rx="2.4" ry="5.6"/></svg>`;
+  return `
+    <div class="node-link-footer" data-node-link-footer="${nid}">
+      <a class="node-link-origin" href="${escapeHTML(safeUrl)}" target="_blank" rel="noopener noreferrer" title="${escapeHTML(safeUrl)}">
+        ${favHTML}
+        <span class="node-link-domain">${escapeHTML(domain)}</span>
+      </a>
+      <span class="node-link-acts">
+        <button type="button" class="node-link-edit-btn" data-node-link-edit="${nid}" title="Edit card link URL" aria-label="Edit card link URL">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.2 2.8a1.6 1.6 0 0 1 2.2 2.2L6.2 12.2l-3 .8.8-3 7.2-7.2Z"/></svg>
+        </button>
+        <a class="node-link-open" href="${escapeHTML(safeUrl)}" target="_blank" rel="noopener noreferrer" title="Open ${escapeHTML(safeUrl)}">Open ↗</a>
+      </span>
     </div>
   `;
 }
@@ -3567,9 +4019,11 @@ function cardMarkup(n, pos, selSet) {
     })();
     const isSelected = selSet.has(n.id);
     const isEditingAny = editingNodeId === n.id || editingNoteId === n.id;
-    const widgets = renderCardWidgets(n, st, isDark);
+    const isHeaderless = typeof isHeaderlessCard === 'function' && isHeaderlessCard(n, editingNodeId === n.id && !editingSubtitle);
+    const widgets = renderCardWidgets(n, st, isDark, isHeaderless);
 
     const isPageBlk = typeof isPageTextBlock === 'function' && isPageTextBlock(n);
+    const isHyperlinkCard = !isPageBlk && Boolean(n.linkUrl && /^https?:\/\//i.test(n.linkUrl));
     const isPageBlkTitle = isPageBlk && n.pageBlockRole === 'title';
     const pageLineType = (isPageBlk && !isPageBlkTitle && (n.lineType === 'check' || n.lineType === 'bullet' || n.lineType === 'number')) ? n.lineType : '';
     const pageDone = pageLineType === 'check' && Boolean(n.done);
@@ -3579,8 +4033,11 @@ function cardMarkup(n, pos, selSet) {
     const hasStoryCardBlk = Array.isArray(n.blocks) && n.blocks.some(b => b && b.kind === 'widget' && b.widgetType === 'story-card');
     const hasPastelCatStrip = st.checkStyle === 'pastel-ruled' && Boolean(n.subtitle) && st.headerStyle !== 'band-tint';
     const pageListRowCls = (pageLineType && st.listRowStyle && st.listRowStyle !== 'plain') ? `is-list-row-${st.listRowStyle}` : '';
+    const isLockedExcerpt = typeof isImmutableTextExcerpt === 'function' && isImmutableTextExcerpt(n);
+    const inTableCell = Boolean(n._inTableCell);
+    const nodeHlink = resolveActiveHyperlink(n.hyperlinkId);
     const cls = [
-      'node',
+      inTableCell ? 'tbl-embedded-card' : 'node',
       isRoot ? 'root-node' : `branch-${pos.branch}`,
       `depth-${pos.depth}`,
       `shape-${st.shape}`,
@@ -3591,16 +4048,20 @@ function cardMarkup(n, pos, selSet) {
       isDark ? 'is-dark-fill' : '',
       resolvedTextColor ? 'has-custom-text-color' : '',
       isPageBlk ? 'is-page-block' : '',
+      isHyperlinkCard ? 'is-hyperlink-card' : '',
+      nodeHlink ? 'has-hyperlink' : '',
       isPageBlkTitle ? 'is-page-block-title' : '',
       pageLineType ? `is-page-list-item is-page-list-${pageLineType}` : '',
       pageListRowCls,
       isPageBlkEmpty ? 'is-empty-line' : '',
+      isLockedExcerpt ? 'is-source-excerpt' : '',
+      isHeaderless ? 'is-headerless-card' : '',
       hasWeekPlannerBlk ? 'has-week-planner' : '',
       hasTimeClocksBlk ? 'has-time-clocks' : '',
       hasStoryCardBlk ? 'has-story-card' : '',
       hasPastelCatStrip ? 'has-pastel-cat-strip' : '',
-      isSelected ? 'selected' : '',
-      isEditingAny ? 'is-editing-any' : '',
+      !inTableCell && isSelected ? 'selected' : '',
+      !inTableCell && isEditingAny ? 'is-editing-any' : '',
       ...widgets.extraClasses
     ].filter(Boolean).join(' ');
 
@@ -3612,10 +4073,10 @@ function cardMarkup(n, pos, selSet) {
     const lhMap = { compact: '1.22', normal: '', relaxed: '1.62' };
     const pageLhMap = { compact: '1.18', normal: '', relaxed: '1.54' };
     const styleParts = [
-      `width:${pos.width}px`,
+      inTableCell ? 'width:100%' : `width:${pos.width}px`,
       `min-height:${pos.height}px`,
-      `transform:translate3d(${pos.x}px,${pos.y}px,0)`,
-      ...(freeform && n.parent !== null ? [`z-index:${4 + (pos.depth || 0)}`] : []),
+      ...(inTableCell ? [] : [`transform:translate3d(${pos.x}px,${pos.y}px,0)`]),
+      ...(!inTableCell && freeform && n.parent !== null ? [`z-index:${4 + (pos.depth || 0)}`] : []),
       `font-family:${fontVar(st.font)}`,
       `--shadow-color:${st.shadowColor || '#0f1115'}`,
       `--card-fill:${isTransparentFill ? (canvasDark ? '#14171f' : '#ffffff') : (isGlassFill ? (canvasDark ? '#181c26' : '#ffffff') : (st.fill || '#ffffff'))}`,
@@ -3705,12 +4166,16 @@ function cardMarkup(n, pos, selSet) {
       ? `<span class="banner-drag-grip" data-drag-attachment="header" data-attach-node="${escapeHTML(n.id)}" title="Drag to snap banner">⋮</span>`
       : '';
     const headCls = widgets.isBannerHeader ? `node-head is-banner-head pos-${widgets.bannerPos}` : 'node-head';
-    const headBlockHTML = `<div class="card-inner-block${isEditingTitle ? ' is-editing-block' : ''}" data-inner-block="head" data-block-draggable="1"><div class="${headCls}">${pageListPrefixHTML}${widgets.inlinePrefixHTML}${titleHTML}${bannerGrip}</div>${widgets.headOrnamentHTML || ''}</div>`;
+    const headBlockHTML = isHeaderless
+      ? ''
+      : `<div class="card-inner-block${isEditingTitle ? ' is-editing-block' : ''}" data-inner-block="head" data-block-draggable="1"><div class="${headCls}">${pageListPrefixHTML}${widgets.inlinePrefixHTML}${titleHTML}${bannerGrip}</div>${widgets.headOrnamentHTML || ''}</div>`;
 
     let subtitleBlockHTML = '';
-    if (n.subtitle || isEditingSub) {
+    if (n.subtitle || isEditingSub || isHyperlinkCard) {
       const subDisplay = (n.subtitleHtml && sanitizeInlineHTML(n.subtitleHtml)) || escapeHTML(n.subtitle || '');
-      subtitleBlockHTML = `<div class="card-inner-block${isEditingSub ? ' is-editing-block' : ''}" data-inner-block="subtitle" data-block-draggable="1"><div class="node-subtitle${isEditingSub ? ' is-editing' : ''}" data-subtitle-for="${escapeHTML(n.id)}"${isEditingSub ? ` contenteditable="true" spellcheck="false" data-edit-sub="${escapeHTML(n.id)}"` : ''}>${subDisplay}</div></div>`;
+      const emptyDescCls = (isHyperlinkCard && !n.subtitle && !isEditingSub) ? ' is-empty-desc' : '';
+      const descPhAttr = isHyperlinkCard ? ' data-placeholder="Add a description…"' : '';
+      subtitleBlockHTML = `<div class="card-inner-block${isEditingSub ? ' is-editing-block' : ''}" data-inner-block="subtitle" data-block-draggable="1"><div class="node-subtitle${isEditingSub ? ' is-editing' : ''}${emptyDescCls}" data-subtitle-for="${escapeHTML(n.id)}"${descPhAttr}${isEditingSub ? ` contenteditable="true" spellcheck="false" data-edit-sub="${escapeHTML(n.id)}"` : ''}>${subDisplay}</div></div>`;
     }
 
     const noteContentHTML = renderNodeContentHTML(n, st);
@@ -3751,7 +4216,11 @@ function cardMarkup(n, pos, selSet) {
       if (blk.kind !== 'container') {
         const inner = renderCustomBlockHTML(n, blk, blockMap);
         const selCls = structSelIds && structSelIds.has(blk.id) ? ' is-struct-selected' : '';
-        if (inner) blockMap[blk.id] = `<div class="card-inner-block${selCls}"${(blk.lineType==='bullet'||blk.lineType==='check'||blk.lineType==='number')?' role="listitem"':''} data-inner-block="${escapeHTML(blk.id)}" data-block-draggable="1">${inner}</div>`;
+        const blkHlink = resolveActiveHyperlink(blk.hyperlinkId);
+        const blkHlinkCls = blkHlink ? ' has-hyperlink' : '';
+        const blkHlinkAttr = blkHlink ? ` data-hlink-id="${escapeHTML(blkHlink.id)}"` : '';
+        const blkHlinkBadge = blkHlink ? renderHyperlinkBadgeHTML(blkHlink.id, { nodeId: n.id, blockId: blk.id, extraCls: ' is-block-badge' }) : '';
+        if (inner) blockMap[blk.id] = `<div class="card-inner-block${selCls}${blkHlinkCls}"${(blk.lineType==='bullet'||blk.lineType==='check'||blk.lineType==='number')?' role="listitem"':''} data-inner-block="${escapeHTML(blk.id)}" data-block-draggable="1"${blkHlinkAttr}>${blkHlinkBadge}${inner}</div>`;
       }
     });
     for (const b of customBlocks) if (b.kind!=='container') blockMap[b.id]=indented(blockMap[b.id],b.id);
@@ -3801,7 +4270,11 @@ function cardMarkup(n, pos, selSet) {
         building.delete(blk.id);
         const inner = renderCustomBlockHTML(n, blk, blockMap, rowMap);
         const selCls = structSelIds && structSelIds.has(blk.id) ? ' is-struct-selected' : '';
-        if (inner) blockMap[blk.id] = `<div class="card-inner-block${selCls}" data-inner-block="${escapeHTML(blk.id)}" data-block-draggable="1">${inner}</div>`;
+        const blkHlink = resolveActiveHyperlink(blk.hyperlinkId);
+        const blkHlinkCls = blkHlink ? ' has-hyperlink' : '';
+        const blkHlinkAttr = blkHlink ? ` data-hlink-id="${escapeHTML(blkHlink.id)}"` : '';
+        const blkHlinkBadge = blkHlink ? renderHyperlinkBadgeHTML(blkHlink.id, { nodeId: n.id, blockId: blk.id, extraCls: ' is-block-badge' }) : '';
+        if (inner) blockMap[blk.id] = `<div class="card-inner-block${selCls}${blkHlinkCls}" data-inner-block="${escapeHTML(blk.id)}" data-block-draggable="1"${blkHlinkAttr}>${blkHlinkBadge}${inner}</div>`;
       }
     }
     containers.forEach(buildContainer);
@@ -3858,12 +4331,35 @@ function cardMarkup(n, pos, selSet) {
       ? ` data-page-block="1"${pageLineType ? ` data-page-line-type="${pageLineType}"` : ''}${pageLineType === 'check' ? ` data-done="${pageDone ? 1 : 0}"` : ''}`
       : '';
 
+    const sourceCiteHTML = renderNodeSourceCitationHTML(n);
+    const linkFooterHTML = isHyperlinkCard ? renderNodeHyperlinkFooterHTML(n) : '';
+    const nodeHlinkAttr = nodeHlink ? ` data-hlink-id="${escapeHTML(nodeHlink.id)}"` : '';
+    const nodeHlinkBadge = nodeHlink ? renderHyperlinkBadgeHTML(nodeHlink.id, { nodeId: n.id }) : '';
+
+    if (inTableCell) {
+      return `
+        <div class="${cls}" data-tbl-embedded-card="${escapeHTML(n.id)}"${pageBlkAttr}${customBorderAttr}${noBorderAttr}${nodeHlinkAttr} style="${styleParts.join(';')};">
+          ${nodeHlinkBadge}
+          ${svgHTML}
+          ${widgets.outerHTML}
+          <div class="node-body">
+            ${orderedBlocksHTML}
+            ${linkFooterHTML}
+            ${sourceCiteHTML}
+          </div>
+        </div>
+      `;
+    }
+
     return `
-      <div class="${cls}" data-id="${escapeHTML(n.id)}"${pageBlkAttr}${customBorderAttr}${noBorderAttr} style="${styleParts.join(';')};">
+      <div class="${cls}" data-id="${escapeHTML(n.id)}"${pageBlkAttr}${customBorderAttr}${noBorderAttr}${nodeHlinkAttr} style="${styleParts.join(';')};">
+        ${nodeHlinkBadge}
         ${svgHTML}
         ${widgets.outerHTML}
         <div class="node-body">
           ${orderedBlocksHTML}
+          ${linkFooterHTML}
+          ${sourceCiteHTML}
           ${underPreviewHTML}
         </div>
         ${foldHTML}
@@ -4201,6 +4697,14 @@ function render(opts = {}) {
     }
     if (typeof syncAllTableOverlays === 'function') syncAllTableOverlays();
     if (typeof syncDataBlockCornerPips === 'function') syncDataBlockCornerPips(nodesEl);
+    if (typeof syncSelectedCardAttachmentDOM === 'function' && typeof selectedCardAttachment !== 'undefined' && selectedCardAttachment) {
+      syncSelectedCardAttachmentDOM(true);
+    }
+    if (typeof window !== 'undefined' && typeof window.hydrateIdbImagesInContainer === 'function') {
+      window.hydrateIdbImagesInContainer(nodesEl);
+    } else if (typeof window !== 'undefined' && typeof window.renderCanvasPdfPreviews === 'function') {
+      window.renderCanvasPdfPreviews(nodesEl);
+    }
 
     if (opts && opts.branchTransition) {
       animateBranchTransition(opts.branchTransition);

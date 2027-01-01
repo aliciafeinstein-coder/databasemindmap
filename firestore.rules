@@ -1,0 +1,170 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Safety Net (default deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Pillar 3: Primitives & Static Helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function hasParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // UserProfile Blueprint Validation
+    function isValidUserProfile(data, userId) {
+      return data is map
+        && data.keys().hasAll(['uid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 254))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Workspace Blueprint Validation
+    function isValidWorkspace(data, userId, workspaceId) {
+      return data is map
+        && data.keys().hasAll([
+          'id', 'ownerId', 'name', 'mode', 'clientUpdatedAt',
+          'settings', 'nodes', 'stashFolders', 'stashItems', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'mode', 'clientUpdatedAt',
+          'settings', 'nodes', 'stashFolders', 'stashItems',
+          'projectLibraryFolders', 'projectLibraryItems', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == workspaceId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() <= 160
+        && data.mode is string && data.mode.size() <= 20 && data.mode in ['mindmap', 'freeform', 'page']
+        && data.clientUpdatedAt is number && data.clientUpdatedAt >= 0
+        && data.settings is map
+        && data.nodes is list && data.nodes.size() <= 2500
+        && (data.nodes.size() == 0 || data.nodes[0] is map)
+        && data.stashFolders is list && data.stashFolders.size() <= 300
+        && (data.stashFolders.size() == 0 || data.stashFolders[0] is map)
+        && data.stashItems is list && data.stashItems.size() <= 800
+        && (data.stashItems.size() == 0 || data.stashItems[0] is map)
+        && (!('projectLibraryFolders' in data) || (data.projectLibraryFolders is list && data.projectLibraryFolders.size() <= 300 && (data.projectLibraryFolders.size() == 0 || data.projectLibraryFolders[0] is map)))
+        && (!('projectLibraryItems' in data) || (data.projectLibraryItems is list && data.projectLibraryItems.size() <= 800 && (data.projectLibraryItems.size() == 0 || data.projectLibraryItems[0] is map)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStateKey(stateKey) {
+      return isValidId(stateKey)
+        && stateKey.size() <= 64
+        && stateKey in ['meta', 'datablocks', 'templates', 'fonts', 'palette_studio', 'media_catalog', 'global_shelf'];
+    }
+
+    // WorkspaceStateBundle Blueprint Validation
+    function isValidStateBundle(data, userId, stateKey) {
+      return data is map
+        && data.keys().hasAll(['key', 'ownerId', 'clientUpdatedAt', 'payload', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['key', 'ownerId', 'clientUpdatedAt', 'payload', 'createdAt', 'updatedAt'])
+        && isValidStateKey(data.key)
+        && data.key == stateKey
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.clientUpdatedAt is number && data.clientUpdatedAt >= 0
+        && data.payload is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // User profile (PII isolated: owner-only get/create/update; no list)
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+
+      // User workspaces (maps, freeform boards, pages)
+      match /workspaces/{workspaceId} {
+        allow get: if isOwner(userId) && isValidId(workspaceId) && hasParentUser(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(workspaceId)
+          && isValidWorkspace(incoming(), userId, workspaceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isOwner(userId)
+          && isValidId(workspaceId)
+          && isValidWorkspace(incoming(), userId, workspaceId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'mode', 'clientUpdatedAt', 'settings', 'nodes',
+            'stashFolders', 'stashItems', 'projectLibraryFolders', 'projectLibraryItems', 'updatedAt'
+          ])
+          && hasParentUser(userId);
+        allow delete: if isOwner(userId) && isValidId(workspaceId) && hasParentUser(userId);
+      }
+
+      // Cross-workspace shared state partitions
+      match /state/{stateKey} {
+        allow get: if isOwner(userId) && isValidStateKey(stateKey) && hasParentUser(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidStateKey(stateKey)
+          && isValidStateBundle(incoming(), userId, stateKey)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isOwner(userId)
+          && isValidStateKey(stateKey)
+          && isValidStateBundle(incoming(), userId, stateKey)
+          && incoming().key == existing().key
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'clientUpdatedAt', 'payload', 'updatedAt'
+          ])
+          && hasParentUser(userId);
+        allow delete: if isOwner(userId) && isValidStateKey(stateKey) && hasParentUser(userId);
+      }
+    }
+  }
+}

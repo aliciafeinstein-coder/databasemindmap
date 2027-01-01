@@ -4,10 +4,11 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const source = [
   'dist/js/assets-templates.js',
+  'dist/js/sources-model.js',
   'dist/js/model.js',
   'dist/js/render.js'
 ].map(file => fs.readFileSync(file, 'utf8')).join('\n');
-const context = vm.createContext({innerWidth:1440, structuredClone, crypto:require('node:crypto').webcrypto, localStorage:{getItem:()=>null}, document:{querySelector:()=>null}, console});
+const context = vm.createContext({innerWidth:1440, URL, structuredClone, crypto:require('node:crypto').webcrypto, localStorage:{getItem:()=>null}, document:{querySelector:()=>null}, console});
 vm.runInContext(source, context);
 const run = code => JSON.parse(JSON.stringify(vm.runInContext(code, context)));
 let p=run('plan()');
@@ -3577,11 +3578,13 @@ const stashAudit = run(`(() => {
   const ctrSubNames = getStashFolderChildren('fld_containers').map(f => f.name).join(',');
   const mediaSubNames = getStashFolderChildren('fld_media').map(f => f.name).join(',');
   const imgSubNames = getStashFolderChildren('fld_media_images').map(f => f.name).join(',');
-  const defaultFoldersOk = rootNames === 'Cards,Text,Containers,Media,Tables' &&
+  const exSubNames = getStashFolderChildren('fld_excerpts').map(f => f.name).join(',');
+  const defaultFoldersOk = rootNames === 'Cards,Text,Containers,Media,Tables,Excerpts' &&
     textSubNames === 'Headers,Paragraphs,Ticklists,Bullet Lists,Numbered Lists' &&
     ctrSubNames === 'Layouts,Sections' &&
     mediaSubNames === 'Images,Music,Videos,PDFs,Embeds' &&
-    imgSubNames === 'Photos,Galleries';
+    imgSubNames === 'Photos,Galleries' &&
+    exSubNames === 'Images,Text';
 
   // Verify real node classification & auto-routing for galleries, sections, and text block subtypes
   const galNode = addFreeformMedia({ mediaType: 'gallery', items: [{ id: 'g1', src: 'data:image/png;base64,iVBORw0KGgo=' }] }, 120, 120, { ensureVisible: false });
@@ -3618,7 +3621,9 @@ const stashAudit = run(`(() => {
     inferDefaultFolderIdForKind('media', 'embed') === 'fld_media_embeds' &&
     inferDefaultFolderIdForKind('media', 'image') === 'fld_media_photos' &&
     inferDefaultFolderIdForKind('media', 'gallery') === 'fld_media_galleries' &&
-    inferDefaultFolderIdForKind('table') === 'fld_tables';
+    inferDefaultFolderIdForKind('table') === 'fld_tables' &&
+    inferDefaultFolderIdForKind('excerpt', 'excerpt-image') === 'fld_excerpts_images' &&
+    inferDefaultFolderIdForKind('excerpt', 'excerpt-text') === 'fld_excerpts_text';
 
   // Legacy migration: old workspaces with fld_media_photos directly under fld_media migrate under fld_media_images
   const migrated = ensureStashFolders([
@@ -3629,7 +3634,10 @@ const stashAudit = run(`(() => {
   ]);
   const legacyMigratedOk = migrated.find(f => f.id === 'fld_media_photos')?.parentId === 'fld_media_images' &&
     migrated.some(f => f.id === 'fld_media_galleries' && f.parentId === 'fld_media_images') &&
-    migrated.some(f => f.id === 'fld_text_ticklists' && f.parentId === 'fld_text');
+    migrated.some(f => f.id === 'fld_text_ticklists' && f.parentId === 'fld_text') &&
+    migrated.some(f => f.id === 'fld_excerpts' && f.parentId === null) &&
+    migrated.some(f => f.id === 'fld_excerpts_images' && f.parentId === 'fld_excerpts') &&
+    migrated.some(f => f.id === 'fld_excerpts_text' && f.parentId === 'fld_excerpts');
 
   // Strict subtype guards & blocking user folder creation inside category folders with system subcategories
   const subtypeGuardOk = !moveStashItemToFolder(stashedAud[0].id, 'fld_media_videos') &&
@@ -3644,20 +3652,30 @@ const stashAudit = run(`(() => {
     !createStashFolder('NotAllowedInImages', 'fld_media_images') &&
     !createStashFolder('NotAllowedInText', 'fld_text') &&
     !createStashFolder('NotAllowedInContainers', 'fld_containers') &&
+    !createStashFolder('NotAllowedInExcerpts', 'fld_excerpts') &&
     !canCreateSubfolderIn('fld_media') &&
     !canCreateSubfolderIn('fld_media_images') &&
     !canCreateSubfolderIn('fld_text') &&
     !canCreateSubfolderIn('fld_containers') &&
+    !canCreateSubfolderIn('fld_excerpts') &&
     canCreateSubfolderIn('fld_cards') &&
     canCreateSubfolderIn('fld_media_photos') &&
     canCreateSubfolderIn('fld_media_galleries') &&
     canCreateSubfolderIn('fld_text_ticklists') &&
     canCreateSubfolderIn('fld_containers_sections') &&
+    canCreateSubfolderIn('fld_excerpts_images') &&
+    canCreateSubfolderIn('fld_excerpts_text') &&
     !renameStashFolder('fld_media_music', 'Renamed') &&
     !renameStashFolder('fld_media_galleries', 'Renamed') &&
+    !renameStashFolder('fld_excerpts', 'Renamed') &&
+    !renameStashFolder('fld_excerpts_images', 'Renamed') &&
+    !renameStashFolder('fld_excerpts_text', 'Renamed') &&
     !deleteStashFolder('fld_media_music') &&
     !deleteStashFolder('fld_media_galleries') &&
     !deleteStashFolder('fld_containers') &&
+    !deleteStashFolder('fld_excerpts') &&
+    !deleteStashFolder('fld_excerpts_images') &&
+    !deleteStashFolder('fld_excerpts_text') &&
     legacyMigratedOk;
   const viewSizeSettingsOk = setStashViewMode('grid') === 'grid' &&
     cleanSettings({ stashViewMode: 'grid' }).stashViewMode === 'grid' &&
@@ -5677,5 +5695,1232 @@ console.log('Passed: Slash Commands (/table, /audio, /image, /todo, /2col, Page,
 
 console.log('Passed: Spatial-to-Relational Database Blocks Phase 1 (multi-key inheritance, Record+Context, Live>Stamp, Slot auto-ingest, Cross-page sync, Unnamed [_] routing, Safe Delete).');
 
+// =========================================================================
+// Suite 38: 4-Scope Shelf & Library + Left-Edge Top-Left Sidebar Relocation
+// =========================================================================
+(() => {
+  const pathMod = require('node:path');
+  const res = run(`(() => {
+    const prevLibrary = structuredClone(library);
+    const prevNodes = structuredClone(nodes);
+    const prevMode = workspaceMode;
+    const prevGlobalShelfItems = structuredClone(globalShelfItems);
+    const prevGlobalShelfFolders = structuredClone(globalShelfFolders);
+    const prevProjectLibItems = structuredClone(projectLibraryItems);
+    const prevProjectLibFolders = structuredClone(projectLibraryFolders);
+    const prevGlobalLibItems = structuredClone(mediaLibraryItems);
+    const prevGlobalLibFolders = structuredClone(mediaLibraryFolders);
+
+    try {
+      // 1. Scope helpers & normalization
+      const normOk =
+        normalizeDrawerScope('shelf') === 'shelf' &&
+        normalizeDrawerScope('global_shelf') === 'global_shelf' &&
+        normalizeDrawerScope('project_library') === 'project_library' &&
+        normalizeDrawerScope('library') === 'library' &&
+        normalizeDrawerScope('unknown') === 'shelf';
+      const predOk =
+        !isLibraryScope('shelf') &&
+        !isLibraryScope('global_shelf') &&
+        isLibraryScope('project_library') &&
+        isLibraryScope('library') &&
+        !isGlobalScope('shelf') &&
+        isGlobalScope('global_shelf') &&
+        !isGlobalScope('project_library') &&
+        isGlobalScope('library');
+      const labelOk =
+        drawerScopeLabel('shelf') === 'Project Shelf' &&
+        drawerScopeLabel('global_shelf') === 'Global Shelf' &&
+        drawerScopeLabel('project_library') === 'Project Library' &&
+        drawerScopeLabel('library') === 'Global Library';
+
+      // Reset workspaces cleanly
+      globalShelfItems = [];
+      globalShelfFolders = ensureStashFolders([]);
+      mediaLibraryItems = [];
+      mediaLibraryFolders = ensureMediaLibraryFolders([]);
+      library = {
+        activeId: 'map_p1',
+        maps: [
+          normalizeWorkspaceMapRecord({ id: 'map_p1', name: 'Project One', mode: 'freeform', nodes: [] }),
+          normalizeWorkspaceMapRecord({ id: 'map_p2', name: 'Project Two', mode: 'freeform', nodes: [] })
+        ]
+      };
+      activateMap('map_p1', { silent: true });
+
+      // 2. Per-project isolation vs Cross-project persistence
+      const cardA = addFreeformCard(100, 100);
+      cardA.title = 'Project One Card';
+      const cardB = addFreeformCard(320, 100);
+      cardB.title = 'Shared Card';
+
+      const stashedProj = stashNodesFromCanvas([cardA.id], { scope: 'shelf', skipHistory: true });
+      const stashedGlobal = stashNodesFromCanvas([cardB.id], { scope: 'global_shelf', skipHistory: true });
+
+      const projLibAdded = addUploadedMediaItemToDrawer({
+        mediaType: 'image',
+        src: 'idb://blob_proj_img',
+        title: 'ProjImg',
+        contentHash: 'hash_proj_img',
+        assetBlobId: 'blob_proj_img'
+      }, { scope: 'project_library', silent: true });
+
+      const globLibAdded = addUploadedMediaItemToDrawer({
+        mediaType: 'image',
+        src: 'idb://blob_glob_img',
+        title: 'GlobImg',
+        contentHash: 'hash_glob_img',
+        assetBlobId: 'blob_glob_img'
+      }, { scope: 'library', silent: true });
+
+      // Dedup check on project_library
+      let projDupCaught = null;
+      const projDupRetry = addUploadedMediaItemToDrawer({
+        mediaType: 'image',
+        src: 'idb://blob_proj_img',
+        title: 'ProjImg',
+        contentHash: 'hash_proj_img',
+        assetBlobId: 'blob_proj_img'
+      }, { scope: 'project_library', silent: true, onDuplicate: ex => { projDupCaught = ex; } });
+
+      // Flush Project One snapshot & check IDB refs across all 4 scopes (note: persist() is stubbed in test runner)
+      const flushActive = () => {
+        const cur = activeMap();
+        if (cur) {
+          cur.nodes = structuredClone(nodes);
+          cur.stashFolders = ensureStashFolders(stashFolders);
+          cur.stashItems = structuredClone(stashItems);
+          cur.projectLibraryFolders = ensureMediaLibraryFolders(projectLibraryFolders);
+          cur.projectLibraryItems = structuredClone(projectLibraryItems);
+        }
+      };
+      flushActive();
+      const blobIdsP1 = collectAllReferencedIdbBlobIds();
+      const idbAll4Ok = blobIdsP1.has('blob_proj_img') && blobIdsP1.has('blob_glob_img');
+
+      // Switch to Project Two
+      activateMap('map_p2', false);
+      const isolationInP2Ok =
+        stashItems.length === 0 &&
+        projectLibraryItems.length === 0 &&
+        globalShelfItems.length === 1 &&
+        mediaLibraryItems.length === 1 &&
+        globalShelfItems[0].title === 'Shared Card' &&
+        mediaLibraryItems[0].title === 'GlobImg';
+
+      // Inactive project's projectLibrary blob must still be preserved by collectAllReferencedIdbBlobIds!
+      const blobIdsFromP2 = collectAllReferencedIdbBlobIds();
+      const inactiveIdbPreserved = blobIdsFromP2.has('blob_proj_img') && blobIdsFromP2.has('blob_glob_img');
+
+      // 3. Copy vs Move semantics on canvas restore & cross-scope copy
+      // Library keeps master (copy); Global Shelf moves out unless keepInDrawer
+      const placedProjCopy = restoreStashItemToCanvas(globLibAdded ? globLibAdded.id : 'missing', 150, 150, { skipHistory: true, scope: 'library' });
+      const globalLibKeptMaster = mediaLibraryItems.length === 1;
+
+      const copyNonMediaRejected = copyDrawerItemBetweenScopes(stashedGlobal[0].id, 'global_shelf', 'project_library') === null;
+      const copyShelfToProjectShelf = copyDrawerItemBetweenScopes(stashedGlobal[0].id, 'global_shelf', 'shelf');
+
+      // Move out of Global Shelf in Project Two
+      const restoredGlobal = restoreStashItemToCanvas(stashedGlobal[0].id, 260, 260, { skipHistory: true, scope: 'global_shelf', keepInDrawer: false });
+      const globalMovedOut = Boolean(restoredGlobal) && globalShelfItems.length === 0;
+
+      // Switch back to Project One & check persistence
+      flushActive();
+      activateMap('map_p1', false);
+      const backInP1Ok =
+        stashItems.length === 1 &&
+        stashItems[0].title === 'Project One Card' &&
+        projectLibraryItems.length === 1 &&
+        projectLibraryItems[0].title === 'ProjImg';
+
+      // 4. Active map snapshot & workspace normalization preserves all 4 scopes
+      flushActive();
+      const mapP1Saved = library.maps.find(m => m.id === 'map_p1');
+      const normalizedCopy = normalizeWorkspaceMapRecord(structuredClone(mapP1Saved));
+      const bridgeOk =
+        Array.isArray(globalShelfItems) &&
+        Array.isArray(globalShelfFolders) &&
+        Array.isArray(mediaLibraryItems) &&
+        normalizedCopy.stashItems.length === 1 &&
+        normalizedCopy.projectLibraryItems.length === 1;
+
+      return {
+        normOk,
+        predOk,
+        labelOk,
+        stashedProjOk: stashedProj.length === 1,
+        stashedGlobalOk: stashedGlobal.length === 1,
+        projLibOk: Boolean(projLibAdded),
+        globLibOk: Boolean(globLibAdded),
+        projDupOk: projDupRetry === null && Boolean(projDupCaught && projDupCaught.id === projLibAdded.id),
+        idbAll4Ok,
+        isolationInP2Ok,
+        inactiveIdbPreserved,
+        placedGlobCopyOk: Boolean(placedProjCopy) && globalLibKeptMaster,
+        copyNonMediaRejected,
+        copyShelfOk: Boolean(copyShelfToProjectShelf) && stashItems.length >= 1,
+        globalMovedOut,
+        backInP1Ok,
+        bridgeOk
+      };
+    } finally {
+      library = prevLibrary;
+      nodes = prevNodes;
+      workspaceMode = prevMode;
+      globalShelfItems = prevGlobalShelfItems;
+      globalShelfFolders = prevGlobalShelfFolders;
+      projectLibraryItems = prevProjectLibItems;
+      projectLibraryFolders = prevProjectLibFolders;
+      mediaLibraryItems = prevGlobalLibItems;
+      mediaLibraryFolders = prevGlobalLibFolders;
+    }
+  })()`);
+
+  assert.strictEqual(res.normOk, true, 'normalizeDrawerScope handles all 4 scopes + fallback');
+  assert.strictEqual(res.predOk, true, 'isLibraryScope and isGlobalScope classify all 4 scopes accurately');
+  assert.strictEqual(res.labelOk, true, 'drawerScopeLabel returns distinct human labels for all 4 scopes');
+  assert.strictEqual(res.stashedProjOk && res.stashedGlobalOk && res.projLibOk && res.globLibOk, true, 'Items add to all 4 scopes');
+  assert.strictEqual(res.projDupOk, true, 'project_library deduplicates identical uploads just like global library');
+  assert.strictEqual(res.idbAll4Ok && res.inactiveIdbPreserved, true, 'IDB garbage collection scans active and inactive project_library + global_shelf blobs');
+  assert.strictEqual(res.isolationInP2Ok, true, 'Project scopes isolate per project while Global scopes share across projects');
+  assert.strictEqual(res.placedGlobCopyOk, true, 'Library keeps master intact when placing copy onto canvas');
+  assert.strictEqual(res.copyNonMediaRejected, true, 'copyDrawerItemBetweenScopes blocks non-media items from project_library');
+  assert.strictEqual(res.copyShelfOk, true, 'copyDrawerItemBetweenScopes copies items between global_shelf and shelf');
+  assert.strictEqual(res.globalMovedOut, true, 'Global Shelf removes item when moved out onto canvas');
+  assert.strictEqual(res.backInP1Ok, true, 'Returning to Project One restores its isolated shelf and project library');
+  assert.strictEqual(res.bridgeOk, true, 'Workspace map normalization & global stores preserve all 4 scopes');
+
+  // HTML, CSS, CloudSync, and Interactions wiring assertions for 4-tab dock + top-left / left-edge relocation
+  const htmlSrc = fs.readFileSync(pathMod.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const cssSrc = fs.readFileSync(pathMod.join(__dirname, '..', 'public', 'css', 'main.css'), 'utf8');
+  const interSrc = fs.readFileSync(pathMod.join(__dirname, '..', 'public', 'js', 'interactions.js'), 'utf8');
+  const toolSrc = fs.readFileSync(pathMod.join(__dirname, '..', 'public', 'js', 'toolbars.js'), 'utf8');
+  const modelSrc = fs.readFileSync(pathMod.join(__dirname, '..', 'public', 'js', 'model.js'), 'utf8');
+  const cloudSrc = fs.readFileSync(pathMod.join(__dirname, '..', 'public', 'js', 'cloud-sync.js'), 'utf8');
+
+  assert.ok(
+    modelSrc.includes('getGlobalShelfData()') &&
+    modelSrc.includes('applyGlobalShelfData(') &&
+    cloudSrc.includes('getGlobalShelfData') &&
+    cloudSrc.includes('applyGlobalShelfData'),
+    'model.js and cloud-sync.js must wire global_shelf cloud sync handlers'
+  );
+
+  assert.ok(
+    htmlSrc.includes('id="stash-scope-shelf"') &&
+    htmlSrc.includes('data-drawer-section="shelf"') &&
+    htmlSrc.includes('id="stash-scope-library"') &&
+    htmlSrc.includes('data-drawer-section="library"') &&
+    htmlSrc.includes('id="stash-scope-sources"') &&
+    htmlSrc.includes('data-drawer-section="sources"') &&
+    htmlSrc.includes('id="stash-tier-project"') &&
+    htmlSrc.includes('data-drawer-tier="project"') &&
+    htmlSrc.includes('id="stash-tier-global"') &&
+    htmlSrc.includes('data-drawer-tier="global"'),
+    'index.html must expose split section tabs (Shelf, Library, Sources) and tier tabs (Project, Global) in the drawer dock'
+  );
+  assert.ok(
+    cssSrc.includes('left: 16px') &&
+    cssSrc.includes('right: 16px') &&
+    cssSrc.includes('right: 0;') &&
+    cssSrc.includes('translateX(102%)') &&
+    !cssSrc.includes('body.is-stash-left-full-open') &&
+    cssSrc.includes('body.is-toolbar-stacked .studio-subtoolbar') &&
+    cssSrc.includes('[data-active-section="library"] .stash-scope-thumb') &&
+    cssSrc.includes('[data-active-tier="global"] .stash-tier-thumb'),
+    'main.css must anchor map-pill left, place shelf drawer & toggle on the right, slide from right edge, and style split section/tier thumbs'
+  );
+  assert.ok(
+    htmlSrc.includes('id="btn-card-styling-library"') &&
+    !htmlSrc.includes('id="btn-elements-trigger"') &&
+    !htmlSrc.includes('id="btn-card-templates-trigger"') &&
+    !htmlSrc.includes('id="btn-effects-library-trigger"') &&
+    htmlSrc.includes('class="el-drawer-tab active" data-el-tab="templates"'),
+    'index.html must replace the 3 separate library triggers with #btn-card-styling-library and default active tab to templates'
+  );
+  assert.ok(
+    toolSrc.includes('is-stash-drawer-open') &&
+    toolSrc.includes('is-stash-right-full-open') &&
+    toolSrc.includes('function syncTopToolbarPosition()') &&
+    toolSrc.includes("CARD_STYLING_TAB_KEY = 'dimensionelle.cardStylingTab.v1'") &&
+    toolSrc.includes("return 'templates'") &&
+    toolSrc.includes('function createNewCardFromTemplateSpec(') &&
+    toolSrc.includes('function updateOpenTemplateDropPreview(') &&
+    cloudSrc.includes('window.syncTopToolbarPosition'),
+    'toolbars.js and cloud-sync.js must keep top toolbar non-occluding, toggle right-side drawer classes, persist active card styling tab (default templates), and support dropping templates onto open Canvas/Page/Mindmap'
+  );
+  assert.ok(
+    !interSrc.includes('clientX >= window.innerWidth - 36') &&
+    interSrc.includes('if (!overToggle)') &&
+    interSrc.includes('e.clientX < drawerRect.left - 8') &&
+    interSrc.includes('st.lastX >= drawerRect.left') &&
+    interSrc.includes('is-template-ghost') &&
+    interSrc.includes('const centerScreenX = sidePad + availW / 2;'),
+    'interactions.js must not auto-open the right drawer along the full right viewport edge (protecting right-side column creation), only over #stash-drawer-toggle, while keeping drag-out, rich template drag ghost, and Focus Stage centering'
+  );
+  assert.ok(
+    htmlSrc.includes('id="btn-studio-home"') &&
+    htmlSrc.includes('id="map-title-input" class="map-title-input map-pill-normal" type="text" readonly tabindex="-1"') &&
+    !htmlSrc.includes('id="btn-maps"') &&
+    !htmlSrc.includes('id="studio-kind-chip"') &&
+    !htmlSrc.includes('id="btn-cloud-auth"') &&
+    !htmlSrc.includes('id="btn-home-cloud-auth"') &&
+    !htmlSrc.includes('id="btn-pop-cloud-auth"') &&
+    htmlSrc.includes('id="btn-help-cloud-auth"') &&
+    !cloudSrc.includes('btn-cloud-auth') &&
+    !cloudSrc.includes('btn-home-cloud-auth') &&
+    !cloudSrc.includes('btn-pop-cloud-auth') &&
+    cloudSrc.includes('btn-help-cloud-auth'),
+    'index.html and cloud-sync.js must keep left pill to Home + readonly project name and restrict Cloud Sign-In strictly to Settings (#help-modal)'
+  );
+  assert.ok(
+    cssSrc.includes('.map-pill {\n      position: fixed;\n      top: 14px;\n      left: 16px;\n      z-index: 44;\n      height: 50px;') &&
+    cssSrc.includes('.toolbar {\n      position: fixed;\n      top: 14px;\n      left: 50%;\n      transform: translateX(-50%);\n      z-index: 45;\n      height: 50px;') &&
+    cssSrc.includes('.stash-drawer-toggle {\n  position: fixed;\n  top: 14px;\n  left: auto;\n  right: 16px;\n  width: 50px;\n  height: 50px;') &&
+    cssSrc.includes('.stash-drawer-toggle[data-drawer-style="minimal"] {\n  top: 14px;\n  left: auto;\n  right: 16px;\n  width: 50px;\n  height: 50px;') &&
+    toolSrc.includes('function beginMapTitleEdit(') &&
+    toolSrc.includes('function finishMapTitleEdit(') &&
+    toolSrc.includes('function syncMapTitleInputWidth(') &&
+    toolSrc.includes("addEventListener('dblclick'"),
+    'main.css must align left pill, center toolbar, and right sidebar toggle at top: 14px / height: 50px, and toolbars.js must handle dblclick flashing-caret project title editing'
+  );
+})();
+
+console.log('Passed: 4-Scope Shelf & Library Isolation, Right-Side Relocation, Non-Occluding Toolbar, Unified Card Styling Library, Open-Workspace Template Drops & Top Bar Alignment.');
+
+// ---------------------------------------------------------------------------
+// 50. Integrated Source Excerpting, Referencing, Annotations & Hierarchical Tags
+// ---------------------------------------------------------------------------
+(function testIntegratedSourceExcerptingReferencingAndAnnotations() {
+  const pathMod = require('path');
+
+  const res = run(`(() => {
+    const prevLib = structuredClone(library);
+    const prevMode = workspaceMode;
+    const prevNodes = structuredClone(nodes);
+    const prevSettings = structuredClone(settings);
+    const prevSources = getSourcesStoreData();
+    const prevDbs = structuredClone(dataBlocksStore);
+    const prevStashItems = structuredClone(stashItems);
+    const prevStashFolders = structuredClone(stashFolders);
+
+    try {
+      stashFolders = createDefaultStashFolders();
+      stashItems = [];
+      applySourcesStoreData({ version: 1, sources: [], marks: [] }, { silent: true });
+
+      // 1. Hierarchical tag normalization, deduplication, tree & ancestor prefix filtering
+      const tNorm = normalizeHierarchicalTag('  Research / Visual Systems //  Grids / ');
+      const tList = normalizeTagList(['Research / Methods', 'research/methods', 'Theory/Spatial/Anchors']);
+      const tree = buildTagHierarchyTree([
+        { tag: 'Research/Methods/Reading', count: 1 },
+        { tag: 'Theory/Spatial', count: 1 },
+        { tag: 'Research/Methods/Diagrams', count: 1 }
+      ]);
+      const matchParent = matchesHierarchicalTagFilter(['Research/Methods/Reading'], 'Research/Methods');
+      const matchRoot = matchesHierarchicalTagFilter(['Research/Methods/Reading'], 'Research');
+      const matchOther = matchesHierarchicalTagFilter(['Theory/Spatial'], 'Research');
+
+      // 2. Zero-duplicate source registration & IDB ref protection
+      const s1 = ensureSourceForMedia({
+        mediaRef: 'idb://mb_source_pdf_001',
+        title: 'Spatial Reading Monograph',
+        kind: 'pdf',
+        pageCount: 2
+      });
+      const s1Dup = ensureSourceForMedia({
+        mediaRef: 'idb://mb_source_pdf_001',
+        title: 'Duplicate Title Ignored',
+        kind: 'pdf'
+      });
+      const dedupedOk = Boolean(s1 && s1Dup && s1.id === s1Dup.id && sourcesStore.sources.length === 1);
+      const protectedBlobs = collectAllReferencedIdbBlobIds();
+      const sourceBlobProtected = protectedBlobs.has('mb_source_pdf_001');
+
+      // 3. Normalized locator preservation (text lines18 + visual24 + region rect)
+      const textMark = upsertSourceMark({
+        sourceId: s1.id,
+        excerptType: 'text',
+        outcome: 'excerpt',
+        text: 'Visual reading order preserves multi-column flow across drop caps.',
+        comment: 'Key invariant for column-aware selection.',
+        tags: ['Research / Reading Order / Multi-Column', 'Architecture/PDF'],
+        loc: {
+          page: 1,
+          pageEnd: 1,
+          lines18: { '1': { rows: [{ x: 0.08, y: 0.22, w: 0.41, h: 0.025, region: 'body' }], first: 0, last: 0 } },
+          visual24: {
+            start: { page: 1, offset: 12, part: 0 },
+            end: { page: 1, offset: 76, part: 0 }
+          }
+        },
+        appearance: { style: 'highlight', color: '#f4d769', opacity: 0.35, gap: 2 }
+      });
+
+      const regionMark = upsertSourceMark({
+        sourceId: s1.id,
+        excerptType: 'image',
+        outcome: 'excerpt',
+        text: 'Figure 1 schematic',
+        tags: ['Research/Diagrams'],
+        image: 'idb://mb_crop_fig1_001',
+        loc: {
+          page: 2,
+          pageEnd: 2,
+          rect: { x: 0.12, y: 0.35, w: 0.72, h: 0.28 }
+        },
+        appearance: { style: 'outline', color: '#2563eb', width: 1.5, pattern: 'solid' }
+      });
+      const cropBlobProtected = collectAllReferencedIdbBlobIds().has('mb_crop_fig1_001');
+
+      // 4. Excerpt into Freeform & Database enrollment
+      const testDb = createWorkspaceDatabase('Literature Evidence');
+      const freeMap = makeBlankFreeformMap('Research Canvas');
+      library.maps = [freeMap];
+      library.activeId = freeMap.id;
+      activateMap(freeMap.id, false);
+
+      const excerptNode = createWorkspaceNodeFromSourceCapture(textMark, {
+        mode: 'excerpt',
+        databaseId: testDb.id,
+        worldPos: { x: 180, y: 160 }
+      });
+      const excerptHiddenTags = getNodeHiddenSourceTags(excerptNode);
+      const excerptShowTagsDefault = Boolean(excerptNode?.sourceExcerpt?.showTags);
+
+      // Render markup with hidden tags by default, then toggled visible
+      layout();
+      const pos = positions[excerptNode.id] || { x: 180, y: 160, width: 280, height: 140 };
+      const htmlHiddenTags = cardMarkup(excerptNode, pos, new Set([excerptNode.id]));
+      toggleNodeSourceTagsVisible(excerptNode.id);
+      const htmlShownTags = cardMarkup(excerptNode, pos, new Set([excerptNode.id]));
+
+      // Database record projection must preserve sourceAnchor and searchable sourceTags
+      const dbRecords = projectWorkspaceRecords();
+      const projectedRec = dbRecords.find(r => r.origin?.nodeId === excerptNode.id);
+
+      // 5. Reference attachment to existing user-authored card without reproducing quote
+      const userCard = normalizeNode({ id: uid(), title: 'My synthesis claim', parent: null, x: 480, y: 180 });
+      nodes.push(userCard);
+      const refEntry = attachSourceRefToNode(userCard.id, {
+        markId: textMark.id,
+        sourceId: s1.id,
+        sourceTitle: s1.title,
+        page: textMark.loc.page,
+        pageEnd: textMark.loc.pageEnd,
+        quote: textMark.text,
+        loc: textMark.loc,
+        tags: textMark.tags
+      });
+      const userCardCites = getNodeSourceCitations(userCard);
+      const userCardTitleUnchanged = userCard.title === 'My synthesis claim';
+
+      // Updating mark boundaries & quote propagates to workspace excerpts/references
+      const updatedMark = updateSourceMark(textMark.id, {
+        text: 'Updated passage after handle resize.',
+        loc: { ...textMark.loc, page: 1, pageEnd: 2 }
+      });
+      const targetsCountBeforeDetach = (updatedMark.targets || []).length;
+      const syncedExcerptPageEnd = excerptNode.sourceExcerpt?.loc?.pageEnd;
+      const syncedRefPageEnd = userCard.sourceRefs?.[0]?.loc?.pageEnd;
+
+      // Search marks across quote, comment, and ancestor hierarchical tag
+      const searchByAncestor = searchSourceMarks('', { tagPath: 'Research/Reading Order' });
+      const searchByComment = searchSourceMarks('column-aware');
+
+      // Detach reference cleanly
+      const detached = detachSourceRefFromNode(userCard.id, refEntry.id);
+      const citesAfterDetach = getNodeSourceCitations(userCard).length;
+      const targetsCountAfterDetach = (updatedMark.targets || []).length;
+
+      // 5b. Native image excerpt + immutable text excerpt -> editable reference conversion
+      const imgExcerptNode = createWorkspaceNodeFromSourceCapture(regionMark, { mode: 'excerpt', x: 520, y: 260 });
+      const imgExcerptNativeOk = Boolean(
+        imgExcerptNode &&
+        imgExcerptNode.media &&
+        imgExcerptNode.media.mediaType === 'image' &&
+        imgExcerptNode.media.cardBg === 'none' &&
+        !isImmutableTextExcerpt(imgExcerptNode)
+      );
+      const excerptVerbatimOk = excerptNode.title === 'Updated passage after handle resize.' && !excerptNode.title.startsWith('“');
+      // Styling (inline titleHtml + card style + customWidth) must persist freely on text excerpts
+      excerptNode.titleHtml = '<b>Updated</b> passage after handle resize.';
+      excerptNode.style = { ...(excerptNode.style || {}), customWidth: 360, fill: '#fef3c7' };
+      updateSourceMark(textMark.id, { tags: [...textMark.tags, 'Research/Styled'] });
+      const excerptStylingPreservedOk =
+        excerptNode.titleHtml === '<b>Updated</b> passage after handle resize.' &&
+        excerptNode.style.customWidth === 360 &&
+        excerptNode.style.fill === '#fef3c7';
+      const excerptImmutableBefore = isImmutableTextExcerpt(excerptNode);
+      const convertedRefOk = convertExcerptToReference(excerptNode.id);
+      const excerptImmutableAfter = isImmutableTextExcerpt(excerptNode);
+      const convertedHasRefAndTags = Boolean(
+        !excerptNode.sourceExcerpt &&
+        Array.isArray(excerptNode.sourceRefs) &&
+        excerptNode.sourceRefs.length === 1 &&
+        excerptNode.sourceRefs[0].markId === textMark.id &&
+        excerptNode.sourceRefs[0].fromExcerpt === true &&
+        excerptNode.sourceRefs[0].tags.includes('Research/Reading Order/Multi-Column')
+      );
+
+      // 5c. Images can never be references, and Shelf Excerpts routing splits Images vs Text (grouping verbatim + adapted text excerpts)
+      const imgConvertBlockedOk = convertExcerptToReference(imgExcerptNode.id) === false && Boolean(imgExcerptNode.sourceExcerpt);
+      const forcedImgExcerpt = createWorkspaceNodeFromSourceCapture(regionMark, { mode: 'reference', x: 560, y: 280 });
+      const imgRefForcedToExcerptOk = Boolean(
+        forcedImgExcerpt &&
+        forcedImgExcerpt.sourceExcerpt &&
+        forcedImgExcerpt.sourceExcerpt.excerptType === 'image' &&
+        (!forcedImgExcerpt.sourceRefs || forcedImgExcerpt.sourceRefs.length === 0)
+      );
+      const verbatimTextNode = createWorkspaceNodeFromSourceCapture(textMark, { mode: 'excerpt', x: 600, y: 260 });
+      const captureRefTextNode = createWorkspaceNodeFromSourceCapture(textMark, { mode: 'reference', x: 640, y: 260 });
+      // Re-attach a citation onto plain userCard to verify user-authored cards with citations stay in Cards
+      attachSourceRefToNode(userCard.id, {
+        markId: textMark.id,
+        sourceId: s1.id,
+        sourceTitle: s1.title,
+        page: textMark.loc.page,
+        quote: textMark.text,
+        loc: textMark.loc
+      });
+      const stashedImgEx = stashNodesFromCanvas([imgExcerptNode.id], { copy: true })[0];
+      const stashedVerbatimEx = stashNodesFromCanvas([verbatimTextNode.id], { copy: true })[0];
+      const stashedConvertedEx = stashNodesFromCanvas([excerptNode.id], { copy: true })[0];
+      const stashedCaptureRefEx = stashNodesFromCanvas([captureRefTextNode.id], { copy: true })[0];
+      const stashedCitedUserCard = stashNodesFromCanvas([userCard.id], { copy: true })[0];
+      const excerptShelfRoutingOk = Boolean(
+        stashedImgEx?.kind === 'excerpt' &&
+        stashedImgEx?.meta?.subType === 'excerpt-image' &&
+        stashedImgEx?.folderId === 'fld_excerpts_images' &&
+        stashedVerbatimEx?.kind === 'excerpt' &&
+        stashedVerbatimEx?.meta?.subType === 'excerpt-text' &&
+        stashedVerbatimEx?.folderId === 'fld_excerpts_text' &&
+        stashedVerbatimEx?.meta?.excerptRole === 'excerpt' &&
+        stashedConvertedEx?.kind === 'excerpt' &&
+        stashedConvertedEx?.meta?.subType === 'excerpt-text' &&
+        stashedConvertedEx?.folderId === 'fld_excerpts_text' &&
+        stashedConvertedEx?.meta?.excerptRole === 'adapted' &&
+        stashedCaptureRefEx?.kind === 'excerpt' &&
+        stashedCaptureRefEx?.meta?.subType === 'excerpt-text' &&
+        stashedCaptureRefEx?.folderId === 'fld_excerpts_text' &&
+        stashedCaptureRefEx?.meta?.excerptRole === 'adapted' &&
+        stashedCitedUserCard?.kind === 'card' &&
+        stashedCitedUserCard?.folderId === 'fld_cards' &&
+        !moveStashItemToFolder(stashedImgEx.id, 'fld_excerpts_text') &&
+        !moveStashItemToFolder(stashedVerbatimEx.id, 'fld_excerpts_images')
+      );
+
+      // 6. Media catalog bridge round-trip for cloud sync (no Firestore rules breakage)
+      const bridgePayload = getSourcesStoreData();
+
+      return {
+        tNorm,
+        tList,
+        treeCount: tree.length,
+        treeResearchCount: tree.find(n => n.fullPath === 'Research')?.totalCount || 0,
+        matchParent,
+        matchRoot,
+        matchOther,
+        dedupedOk,
+        sourceBlobProtected,
+        cropBlobProtected,
+        textMarkLinesOk: Boolean(textMark.loc.lines18 && textMark.loc.lines18['1'] && textMark.loc.lines18['1'].rows.length === 1),
+        textMarkVisualOk: Boolean(textMark.loc.visual24 && textMark.loc.visual24.start.offset === 12),
+        regionRectOk: Boolean(regionMark.loc.rect && regionMark.loc.rect.w === 0.72),
+        excerptHasAnchor: Boolean(excerptNode && (excerptNode.sourceExcerpt || excerptNode.sourceRefs?.[0]) && (excerptNode.sourceExcerpt?.markId === textMark.id || excerptNode.sourceRefs?.[0]?.markId === textMark.id)),
+        excerptHiddenTags,
+        excerptShowTagsDefault,
+        htmlHasCite: htmlHiddenTags.includes('node-source-cite') && htmlHiddenTags.includes('Open source') && htmlHiddenTags.includes('data-open-source-citation="1"'),
+        htmlHidesTagsByDefault: !htmlHiddenTags.includes('node-source-cite-tags'),
+        htmlShowsTagsWhenToggled: htmlShownTags.includes('node-source-cite-tags') && htmlShownTags.includes('Research/Reading Order/Multi-Column'),
+        projectedHasSourceAnchor: Boolean(projectedRec && projectedRec.sourceAnchor && projectedRec.sourceAnchor.sourceId === s1.id),
+        projectedHasSourceTags: Boolean(projectedRec && projectedRec.sourceTags.includes('Research/Reading Order/Multi-Column')),
+        userCardTitleUnchanged,
+        userCardCiteCount: userCardCites.length,
+        syncedExcerptPageEnd,
+        syncedRefPageEnd,
+        updatedTargetsCount: targetsCountBeforeDetach,
+        targetsCountAfterDetach,
+        searchByAncestorCount: searchByAncestor.length,
+        searchByCommentCount: searchByComment.length,
+        detached,
+        citesAfterDetach,
+        imgExcerptNativeOk,
+        excerptVerbatimOk,
+        excerptStylingPreservedOk,
+        excerptImmutableBefore,
+        convertedRefOk,
+        excerptImmutableAfter,
+        convertedHasRefAndTags,
+        imgConvertBlockedOk,
+        imgRefForcedToExcerptOk,
+        excerptShelfRoutingOk,
+        bridgeSourcesCount: bridgePayload.sources.length,
+        bridgeMarksCount: bridgePayload.marks.length
+      };
+    } finally {
+      applySourcesStoreData(prevSources, { silent: true });
+      dataBlocksStore = prevDbs;
+      library = prevLib;
+      workspaceMode = prevMode;
+      nodes = prevNodes;
+      settings = prevSettings;
+      stashItems = prevStashItems;
+      stashFolders = prevStashFolders;
+      layout();
+    }
+  })()`);
+
+  assert.strictEqual(res.tNorm, 'Research/Visual Systems/Grids');
+  assert.deepStrictEqual(res.tList, ['Research/Methods', 'Theory/Spatial/Anchors']);
+  assert.strictEqual(res.treeCount, 2);
+  assert.strictEqual(res.treeResearchCount, 2);
+  assert.strictEqual(res.matchParent, true);
+  assert.strictEqual(res.matchRoot, true);
+  assert.strictEqual(res.matchOther, false);
+  assert.strictEqual(res.dedupedOk, true, 'Opening the same media twice must not duplicate Source records');
+  assert.strictEqual(res.sourceBlobProtected, true, 'Source PDF IDB blob must be protected from GC');
+  assert.strictEqual(res.cropBlobProtected, true, 'Region crop IDB blob must be protected from GC');
+  assert.strictEqual(res.textMarkLinesOk, true, 'Text locator must preserve lines18 normalized rects');
+  assert.strictEqual(res.textMarkVisualOk, true, 'Text locator must preserve visual24 reading-order anchor');
+  assert.strictEqual(res.regionRectOk, true, 'Region locator must preserve normalized rect');
+  assert.strictEqual(res.excerptHasAnchor, true);
+  assert.deepStrictEqual(res.excerptHiddenTags, ['Research/Reading Order/Multi-Column', 'Architecture/PDF']);
+  assert.strictEqual(res.excerptShowTagsDefault, false, 'Tags must stay hidden on workspace cards by default');
+  assert.strictEqual(res.htmlHasCite, true, 'Workspace card must render quiet clickable Open source citation');
+  assert.strictEqual(res.htmlHidesTagsByDefault, true, 'Workspace card must not render tags by default');
+  assert.strictEqual(res.htmlShowsTagsWhenToggled, true, 'Workspace card must render tags when explicitly toggled');
+  assert.strictEqual(res.projectedHasSourceAnchor, true, 'Database projection must preserve sourceAnchor');
+  assert.strictEqual(res.projectedHasSourceTags, true, 'Database projection must preserve searchable hidden sourceTags');
+  assert.strictEqual(res.userCardTitleUnchanged, true, 'Attaching a reference must not overwrite user content');
+  assert.strictEqual(res.userCardCiteCount, 1);
+  assert.strictEqual(res.syncedExcerptPageEnd, 2, 'Boundary edits must propagate to linked excerpts');
+  assert.strictEqual(res.syncedRefPageEnd, 2, 'Boundary edits must propagate to linked references');
+  assert.strictEqual(res.updatedTargetsCount, 2, 'Mark must track bidirectional targets across excerpt & reference');
+  assert.strictEqual(res.targetsCountAfterDetach, 1, 'Detaching a reference must remove its backlink from mark targets');
+  assert.strictEqual(res.searchByAncestorCount, 1, 'Hierarchical tag filter must match descendant paths');
+  assert.strictEqual(res.searchByCommentCount, 1, 'Search must match marginalia comments');
+  assert.strictEqual(res.detached, true);
+  assert.strictEqual(res.citesAfterDetach, 0);
+  assert.strictEqual(res.imgExcerptNativeOk, true, 'Image excerpts must render as native borderless canvas images');
+  assert.strictEqual(res.excerptVerbatimOk, true, 'Text excerpts must store verbatim passage text without forced quotes');
+  assert.strictEqual(res.excerptStylingPreservedOk, true, 'Text excerpts must preserve inline styling, card styling, and custom resize widths');
+  assert.strictEqual(res.excerptImmutableBefore, true, 'Text excerpts must be locked against direct editing');
+  assert.strictEqual(res.convertedRefOk, true, 'convertExcerptToReference must succeed on text excerpts');
+  assert.strictEqual(res.excerptImmutableAfter, false, 'Converted reference must be unlocked for editing');
+  assert.strictEqual(res.convertedHasRefAndTags, true, 'Converted reference must retain exact source anchor and hidden tags');
+  assert.strictEqual(res.imgConvertBlockedOk, true, 'Image excerpts must never be convertible into references');
+  assert.strictEqual(res.imgRefForcedToExcerptOk, true, 'Image region captures must always be created as excerpts, never references');
+  assert.strictEqual(res.excerptShelfRoutingOk, true, 'Shelf must auto-route image excerpts to Excerpts/Images, verbatim & adapted text excerpts to Excerpts/Text, and cited user cards to Cards');
+  assert.strictEqual(res.bridgeSourcesCount, 1);
+  assert.strictEqual(res.bridgeMarksCount, 2);
+
+  // Structural verification across server, HTML, reader, toolbar, databases, CSS, and preserved PDF core
+  const rootDir = pathMod.join(__dirname, '..');
+  const serverSrc = fs.readFileSync(pathMod.join(rootDir, 'server.js'), 'utf8');
+  const htmlSrc = fs.readFileSync(pathMod.join(rootDir, 'public', 'index.html'), 'utf8');
+  const readerSrc = fs.readFileSync(pathMod.join(rootDir, 'public', 'js', 'source-reader.js'), 'utf8');
+  const toolSrc = fs.readFileSync(pathMod.join(rootDir, 'public', 'js', 'toolbars.js'), 'utf8');
+  const dbSrc = fs.readFileSync(pathMod.join(rootDir, 'public', 'js', 'datablocks-ui.js'), 'utf8');
+  const cssSrc = fs.readFileSync(pathMod.join(rootDir, 'public', 'css', 'main.css'), 'utf8');
+
+  assert.ok(fs.existsSync(pathMod.join(rootDir, 'public', 'assets', 'sample-source.pdf')), 'Sample PDF monograph must exist');
+  assert.ok(fs.existsSync(pathMod.join(rootDir, 'public', 'assets', 'aistudio', 'pdf-interaction-core_2a68c075.mjs')), 'Attached PDF interaction core must be preserved intact');
+  assert.ok(serverSrc.includes('/vendor/pdfjs') && serverSrc.includes('/vendor/pdfjs-fonts'), 'server.js must serve local PDF.js build and fonts');
+  assert.ok(
+    !htmlSrc.includes('id="btn-sources-sidebar"') &&
+    htmlSrc.includes('id="stash-scope-sources"') &&
+    htmlSrc.includes('id="stash-tier-project"') &&
+    htmlSrc.includes('id="stash-tier-global"') &&
+    htmlSrc.includes('id="float-btn-source-ref"') &&
+    htmlSrc.includes('id="source-reader-sidebar"') &&
+    htmlSrc.includes('id="sr-capture-bar"') &&
+    htmlSrc.includes('id="sr-mark-inspector"') &&
+    htmlSrc.includes('id="source-ref-popover"') &&
+    htmlSrc.includes('src="js/sources-model.js"') &&
+    htmlSrc.includes('src="js/source-reader.js"') &&
+    htmlSrc.includes('src="js/source-library.js"'),
+    'index.html must mount Source Reader sidebar, Resource Library drawer scopes (replacing top source icon), popovers, and scripts'
+  );
+  assert.ok(
+    readerSrc.includes("from '/assets/aistudio/pdf-interaction-core_2a68c075.mjs'") &&
+    readerSrc.includes('createPdfInteractionCore') &&
+    readerSrc.includes('window.openSourceAtLocation') &&
+    readerSrc.includes('window.openNodeSourceRefPopover') &&
+    readerSrc.includes('state.pdfCore.reveal('),
+    'source-reader.js must integrate the preserved PDF interaction core and expose navigation APIs'
+  );
+  assert.ok(
+    toolSrc.includes('#source-reader-sidebar') &&
+    toolSrc.includes('searchSourceMarks') &&
+    toolSrc.includes('syncFloatSourceRefButton'),
+    'toolbars.js must prevent toolbar occlusion with Source Reader, sync float ref button, and search hidden source tags/marks'
+  );
+  assert.ok(
+    dbSrc.includes('data-db-ov-open-source-id') &&
+    dbSrc.includes('rec.sourceTags'),
+    'datablocks-ui.js must search hidden source tags and expose clickable Open source links'
+  );
+  assert.ok(
+    cssSrc.includes('.source-reader-sidebar') &&
+    cssSrc.includes('.node-source-cite') &&
+    cssSrc.includes('body.is-source-sidebar-open .map-pill'),
+    'main.css must style Source Reader sidebar, inline citations, and non-occluding map-pill shift'
+  );
+})();
+
+console.log('Passed: Integrated Source Excerpting, Referencing, Annotations & Hierarchical Tags.');
+
+// ============================================================================
+// Suite 51: Separate Resource Library (Global & Project), Nested Source Folders,
+//           Zero-Duplication Project Linking, Multi-Format Reader & 8 Views
+// ============================================================================
+(function testResourceLibraryAndMultiViewSystem() {
+  const pathMod = require('path');
+
+  const res = run(`(() => {
+    const prevSources = getSourcesStoreData();
+    try {
+      applySourcesStoreData({ version: 2, folders: [], sources: [], marks: [] }, { silent: true });
+
+      // 1. Nested subject folder hierarchy (Academics -> Biology -> Cell Biology -> Organelles -> Mitochondria)
+      const fAcad = createSourceFolder('Academics', null);
+      const fBio = createSourceFolder('Biology', fAcad.id);
+      const fCell = createSourceFolder('Cell Biology', fBio.id);
+      const fOrg = createSourceFolder('Organelles', fCell.id);
+      const fMito = createSourceFolder('Mitochondria', fOrg.id);
+      const pathNames = getSourceFolderPath(fMito.id).map(f => f.name).join(' > ');
+
+      // Cycle-safe move check: cannot move Academics into its own descendant Mitochondria
+      const cycleBlocked = moveSourceFolder(fAcad.id, fMito.id) === false;
+
+      // 2. Multi-format resources (Textbook, Website, Video, Document)
+      const book = ensureSourceForMedia({
+        mediaRef: 'idb://mb_campbell_bio_001',
+        title: 'Campbell Biology',
+        kind: 'textbook',
+        author: 'Urry, Cain, Wasserman',
+        year: '2021',
+        publisher: 'Pearson',
+        folderId: fBio.id,
+        projectIds: ['proj-bio-101'],
+        tags: ['Biology/General'],
+      });
+      const web = createExternalSource({
+        url: 'https://www.nature.com/articles/mito-dynamics',
+        title: 'Mitochondrial Dynamics Review',
+        author: 'Nunnari',
+        year: '2024',
+        folderId: fMito.id,
+        projectIds: ['proj-bio-101', 'proj-thesis'],
+        tags: ['Biology/Cell/Mitochondria'],
+      });
+      const vid = createExternalSource({
+        url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        title: 'ATP Synthase Animation',
+        author: 'Harvard BioVisions',
+        year: '2023',
+        folderId: fMito.id,
+        projectIds: ['proj-thesis'],
+      });
+      const doc = createExternalSource({
+        title: 'Lab Protocol Notes',
+        kind: 'document',
+        folderId: fCell.id,
+        contentText: 'Oxidative phosphorylation occurs across the inner mitochondrial membrane.',
+      });
+
+      // 3. Zero-duplication multi-project association
+      const catalogCountBeforeLink = getSources().length;
+      associateSourceWithProject(book.id, 'proj-thesis');
+      const catalogCountAfterLink = getSources().length;
+      const projBioSources = getSourcesForProject('proj-bio-101').map(s => s.id);
+      const projThesisSources = getSourcesForProject('proj-thesis').map(s => s.id);
+      dissociateSourceFromProject(web.id, 'proj-bio-101');
+      const projBioAfterUnlink = getSourcesForProject('proj-bio-101').map(s => s.id);
+
+      // 4. Excerpt + timestamp annotation + unified cross-source/excerpt search
+      const mk = upsertSourceMark({
+        sourceId: vid.id,
+        outcome: 'excerpt',
+        excerptType: 'text',
+        text: 'Proton motive force drives rotary catalysis in ATP synthase.',
+        comment: 'Great diagram for lecture 4',
+        tags: ['Bioenergetics/ATP'],
+        loc: { page: 1, timeSec: 85 },
+      });
+      const videoLocLabel = formatSourcePageLabel(mk.loc.page, mk.loc.pageEnd, vid.kind, mk.loc);
+
+      // Dynamic media grouping INSIDE Biology folder (independent of folder hierarchy)
+      const groupedInBio = querySourceLibrary({
+        folderId: fBio.id,
+        includeSubfolders: true,
+        groupBy: 'media',
+        sortBy: 'title',
+        sortDir: 'asc',
+      });
+      const bioGroupKeys = groupedInBio.groups.map(g => g.key);
+
+      // Search sources via excerpt text / hidden mark tags
+      const searchViaExcerpt = querySourceLibrary({ query: 'rotary catalysis' });
+      const searchViaMarkTag = querySourceLibrary({ tagPath: 'Bioenergetics' });
+      const excerptsInBio = querySourceExcerpts({ folderId: fBio.id, includeSubfolders: true, outcome: 'excerpt' });
+
+      // Video embed & timestamp helpers
+      const ytEmbed = extractVideoEmbedInfo('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+      const vimeoEmbed = extractVideoEmbedInfo('https://vimeo.com/123456789');
+      const fmtTime1 = formatSourceTimeSec(85);
+      const fmtTime2 = formatSourceTimeSec(3725);
+
+      // Recursive folder count & folder delete reparenting
+      const bioRecursiveCount = countSourcesInFolder(fBio.id, { recursive: true });
+      deleteSourceFolder(fOrg.id);
+      const mitoParentAfterOrgDelete = getSourceFolders().find(f => f.id === fMito.id)?.parentId || null;
+
+      // 6-scope drawer check
+      const sourcesScopeChecks =
+        isSourcesScope('project_sources') === true &&
+        isSourcesScope('global_sources') === true &&
+        isSourcesScope('project_library') === false &&
+        isSourcesScope('shelf') === false &&
+        VALID_DRAWER_SCOPES.includes('project_sources') &&
+        VALID_DRAWER_SCOPES.includes('global_sources');
+
+      return {
+        pathNames,
+        cycleBlocked,
+        webKind: web.kind,
+        webDomain: web.domain,
+        vidKind: vid.kind,
+        catalogCountBeforeLink,
+        catalogCountAfterLink,
+        bookInBothProjects: projBioSources.includes(book.id) && projThesisSources.includes(book.id),
+        webUnlinkedFromBioOnly: !projBioAfterUnlink.includes(web.id) && getSourcesForProject('proj-thesis').some(s => s.id === web.id),
+        bioRecursiveCount,
+        bioGroupKeys,
+        searchViaExcerptCount: searchViaExcerpt.items.length,
+        searchViaExcerptId: searchViaExcerpt.items[0]?.id || '',
+        vidId: vid.id,
+        searchViaMarkTagCount: searchViaMarkTag.items.length,
+        excerptsInBioCount: excerptsInBio.items.length,
+        mkId: mk.id,
+        videoLocLabel,
+        ytEmbedOk: Boolean(ytEmbed && ytEmbed.provider === 'youtube' && ytEmbed.embedUrl.includes('dQw4w9WgXcQ')),
+        vimeoEmbedOk: Boolean(vimeoEmbed && vimeoEmbed.provider === 'vimeo' && vimeoEmbed.embedUrl.includes('123456789')),
+        fmtTime1,
+        fmtTime2,
+        mitoReparentedToCell: mitoParentAfterOrgDelete === fCell.id,
+        sourcesScopeChecks,
+      };
+    } finally {
+      applySourcesStoreData(prevSources, { silent: true });
+    }
+  })()`);
+
+  assert.strictEqual(res.pathNames, 'Academics > Biology > Cell Biology > Organelles > Mitochondria');
+  assert.strictEqual(res.cycleBlocked, true, 'Moving a folder into its own descendant must be blocked');
+  assert.strictEqual(res.webKind, 'website');
+  assert.strictEqual(res.webDomain, 'nature.com');
+  assert.strictEqual(res.vidKind, 'video');
+  assert.strictEqual(res.catalogCountBeforeLink, 4);
+  assert.strictEqual(res.catalogCountAfterLink, 4, 'Associating a source with multiple projects must not duplicate the source');
+  assert.strictEqual(res.bookInBothProjects, true, 'Single source record must appear in both associated projects');
+  assert.strictEqual(res.webUnlinkedFromBioOnly, true, 'Unlinking from one project must keep source intact in other projects');
+  assert.strictEqual(res.bioRecursiveCount, 4, 'Recursive folder count must aggregate nested descendant folders');
+  assert.ok(
+    res.bioGroupKeys.includes('textbook') &&
+    res.bioGroupKeys.includes('website') &&
+    res.bioGroupKeys.includes('video') &&
+    res.bioGroupKeys.includes('document'),
+    'Dynamic media grouping inside any subject folder must partition sources by media type'
+  );
+  assert.strictEqual(res.searchViaExcerptCount, 1);
+  assert.strictEqual(res.searchViaExcerptId, res.vidId, 'Unified source search must match passages captured in excerpts');
+  assert.strictEqual(res.searchViaMarkTagCount, 1, 'Unified tag filter must match hierarchical tags on source excerpts');
+  assert.strictEqual(res.excerptsInBioCount, 1, 'Excerpt view query must aggregate excerpts across nested folders');
+  assert.strictEqual(res.videoLocLabel, '@ 1:25', 'Video mark location must format timestamp accurately');
+  assert.strictEqual(res.ytEmbedOk, true);
+  assert.strictEqual(res.vimeoEmbedOk, true);
+  assert.strictEqual(res.fmtTime1, '1:25');
+  assert.strictEqual(res.fmtTime2, '1:02:05');
+  assert.strictEqual(res.mitoReparentedToCell, true, 'Deleting an intermediate folder must reparent child folders without losing resources');
+  assert.strictEqual(res.sourcesScopeChecks, true, 'Drawer must recognize project_sources and global_sources as separate Resource Library scopes');
+
+  // Structural verification across HTML, Homepage Source Library, Multi-Mode Reader, Drawer, Toolbars & CSS
+  const rootDir = pathMod.join(__dirname, '..');
+  const htmlSrc = fs.readFileSync(pathMod.join(rootDir, 'public', 'index.html'), 'utf8');
+  const libSrc = fs.readFileSync(pathMod.join(rootDir, 'public', 'js', 'source-library.js'), 'utf8');
+  const readerSrc = fs.readFileSync(pathMod.join(rootDir, 'public', 'js', 'source-reader.js'), 'utf8');
+  const interSrc = fs.readFileSync(pathMod.join(rootDir, 'public', 'js', 'interactions.js'), 'utf8');
+  const toolSrc = fs.readFileSync(pathMod.join(rootDir, 'public', 'js', 'toolbars.js'), 'utf8');
+  const cssSrc = fs.readFileSync(pathMod.join(rootDir, 'public', 'css', 'main.css'), 'utf8');
+
+  assert.ok(
+    htmlSrc.includes('id="home-nav-workspaces"') &&
+    htmlSrc.includes('id="home-nav-sources"') &&
+    htmlSrc.includes('id="home-sources-view"') &&
+    htmlSrc.includes('id="source-lib-modal"') &&
+    htmlSrc.includes('data-sr-display-mode="sidebar"') &&
+    htmlSrc.includes('data-sr-display-mode="window"') &&
+    htmlSrc.includes('data-sr-display-mode="full"') &&
+    htmlSrc.includes('id="sr-rich-root"') &&
+    htmlSrc.includes('id="stash-btn-add-source-url"') &&
+    htmlSrc.includes('id="stash-btn-open-source-lib"'),
+    'index.html must include Homepage Source Library view, modal, 3-mode reader controls, and drawer resource actions'
+  );
+  assert.ok(
+    ['folders', 'media', 'bookshelf', 'gallery', 'list', 'table', 'projects'].every(v => libSrc.includes(`id: '${v}'`)) &&
+    !libSrc.includes("id: 'excerpts'") &&
+    libSrc.includes('renderBookshelfGrouped') &&
+    libSrc.includes('renderTableHTML') &&
+    libSrc.includes('window.openAddSourceUrlModal'),
+    'source-library.js must implement the 7 source-organizing library views (without excerpts tab) and the resource modal'
+  );
+  assert.ok(
+    readerSrc.includes('window.setSourceReaderMode') &&
+    readerSrc.includes('loadWebsiteSource') &&
+    readerSrc.includes('loadVideoSource') &&
+    readerSrc.includes('loadDocumentSource') &&
+    readerSrc.includes('capturePdfCoverThumbnail'),
+    'source-reader.js must support Sidebar/Window/Full modes, multi-format viewers, and PDF cover thumbnails'
+  );
+  assert.ok(
+    interSrc.includes('project_sources') &&
+    interSrc.includes('global_sources') &&
+    interSrc.includes('renderSourceDrawerCard') &&
+    toolSrc.includes('setStudioHomeSection'),
+    'interactions.js and toolbars.js must wire drawer Resource Library scopes and Homepage section switching'
+  );
+  assert.ok(
+    cssSrc.includes('.stash-scope-switch[data-active-section="sources"]') &&
+    cssSrc.includes('.stash-tier-switch[data-active-tier="global"]') &&
+    cssSrc.includes('.source-reader-sidebar[data-sr-mode="window"]') &&
+    cssSrc.includes('.source-reader-sidebar[data-sr-mode="full"]') &&
+    cssSrc.includes('.sl-bookshelf') &&
+    cssSrc.includes('.sl-table'),
+    'main.css must style split drawer dock, floating/full reader modes, bookshelf, and table views'
+  );
+})();
+
+console.log('Passed: Separate Resource Library, Multi-Mode Reader, Nested Folders & 8 Homepage Views.');
+
+// =========================================================================
+// Suite 52: Optional Card Headers (Headerless Cards)
+// =========================================================================
+(() => {
+  const res = run(`(() => {
+    const prevMode = workspaceMode;
+    const prevNodes = nodes;
+    const prevEditing = editingNodeId;
+    const prevEditingSub = editingSubtitle;
+    try {
+      workspaceMode = 'freeform';
+      editingNodeId = null;
+      editingSubtitle = false;
+
+      const bodyCard = {
+        id: 'hdrless-1',
+        parent: null,
+        title: 'COMMENTS',
+        x: 100,
+        y: 100,
+        style: { headerStyle: 'band-tint' },
+        blocks: [{ id: 'tb-1', kind: 'textbox', text: 'Body note without needing a title' }]
+      };
+      const emptyCard = {
+        id: 'hdrless-empty',
+        parent: null,
+        title: '',
+        x: 400,
+        y: 100,
+        style: {}
+      };
+      nodes = [bodyCard, emptyCard];
+
+      const hasBodyBefore = cardHasBodyContent(bodyCard);
+      const isHeaderlessWithTitle = isHeaderlessCard(bodyCard, false);
+      const heightWithTitle = nodeSize(bodyCard).height;
+
+      // Deleting the header block clears title without forcing a fallback title
+      const delOk = deleteCardStructuralBlocks(bodyCard.id, ['head']);
+      const titleAfterDelete = bodyCard.title;
+      const isHeaderlessAfterDelete = isHeaderlessCard(bodyCard, false);
+      const isHeaderlessWhileEditing = isHeaderlessCard(bodyCard, true);
+      const heightHeaderless = nodeSize(bodyCard).height;
+
+      // Markup omits head block & title-only header band when headerless, restores when editing
+      const pos = { x: 100, y: 100, width: 260, height: heightHeaderless, branch: 0, depth: 0 };
+      const htmlHeaderless = cardMarkup(bodyCard, pos, new Set());
+      editingNodeId = bodyCard.id;
+      const htmlWhileEditing = cardMarkup(bodyCard, pos, new Set());
+      editingNodeId = null;
+
+      // Empty card with no body stays visible (not headerless)
+      const emptyCardHeaderless = isHeaderlessCard(emptyCard, false);
+
+      // Extracting head out of a card with body leaves title empty instead of stamping 'New card'
+      const extractCard = {
+        id: 'hdrless-extract',
+        parent: null,
+        title: 'Heading to pull out',
+        x: 100,
+        y: 300,
+        content: { kind: 'text', text: 'Remaining body paragraph' },
+        style: {}
+      };
+      nodes.push(extractCard);
+      const draft = extractCardBlockDraft(nodes, extractCard.id, 'head', null);
+      const srcAfterExtract = draft?.nodes?.find(x => x.id === extractCard.id);
+      const extractedNode = draft?.createdIds?.length ? draft.nodes.find(x => x.id === draft.createdIds[0]) : null;
+      const titleAfterExtract = srcAfterExtract ? srcAfterExtract.title : null;
+
+      return {
+        hasBodyBefore,
+        isHeaderlessWithTitle,
+        delOk,
+        titleAfterDelete,
+        isHeaderlessAfterDelete,
+        isHeaderlessWhileEditing,
+        heightShrank: heightHeaderless < heightWithTitle,
+        omitsHeadMarkup: !htmlHeaderless.includes('data-inner-block="head"') && htmlHeaderless.includes('is-headerless-card') && !htmlHeaderless.includes('has-hdr-band-tint'),
+        restoresHeadWhenEditing: htmlWhileEditing.includes('data-inner-block="head"') && !htmlWhileEditing.includes('is-headerless-card'),
+        emptyCardHeaderless,
+        extractedTitle: extractedNode?.title || '',
+        titleAfterExtract
+      };
+    } finally {
+      editingNodeId = prevEditing;
+      editingSubtitle = prevEditingSub;
+      workspaceMode = prevMode;
+      nodes = prevNodes;
+      layout();
+    }
+  })()`);
+
+  assert.strictEqual(res.hasBodyBefore, true);
+  assert.strictEqual(res.isHeaderlessWithTitle, false);
+  assert.strictEqual(res.delOk, true, 'Deleting the card head structural block must succeed');
+  assert.strictEqual(res.titleAfterDelete, '', 'Clearing/deleting card header must persist empty string');
+  assert.strictEqual(res.isHeaderlessAfterDelete, true, 'Card with body content and empty title must be headerless');
+  assert.strictEqual(res.isHeaderlessWhileEditing, false, 'Header editor must re-appear while editing card title');
+  assert.strictEqual(res.heightShrank, true, 'Headerless card height must collapse reserved header height');
+  assert.strictEqual(res.omitsHeadMarkup, true, 'Headerless card markup must omit empty head block and title-only band classes');
+  assert.strictEqual(res.restoresHeadWhenEditing, true, 'Entering title edit must restore head block markup');
+  assert.strictEqual(res.emptyCardHeaderless, false, 'Empty card with no body content must keep its title slot visible');
+  assert.strictEqual(res.extractedTitle, 'Heading to pull out');
+  assert.strictEqual(res.titleAfterExtract, '', 'Extracting header block must leave source card headerless instead of stamping a fallback title');
+})();
+
+console.log('Passed: Optional Card Headers (Headerless Cards).');
+
+// ============================================================================
+// SUITE 53: Refined Shelf Excerpts & Homepage Excerpts Organisation
+// ============================================================================
+(() => {
+  const res = run(`(() => {
+    const prevStore = getSourcesStoreData();
+    const prevNodes = nodes;
+    const prevLib = typeof library !== 'undefined' ? library : null;
+    try {
+      applySourcesStoreData({ version: 2, folders: [], sources: [], marks: [], excerptOrder: {} }, { silent: true, skipCloudNotify: true });
+      const fBio = createSourceFolder('Biology', null);
+      const fCell = createSourceFolder('Cell Biology', fBio.id);
+      const fHist = createSourceFolder('History', null);
+
+      const srcBio = ensureSourceForMedia({
+        mediaRef: 'https://example.com/bio.pdf',
+        title: 'Campbell Biology',
+        kind: 'textbook',
+        folderId: fCell.id,
+        projectIds: ['proj_A'] // Parent source associated with proj_A
+      });
+      const srcHist = ensureSourceForMedia({
+        mediaRef: 'https://example.com/hist.pdf',
+        title: 'World History',
+        kind: 'pdf',
+        folderId: fHist.id,
+        projectIds: []
+      });
+
+      // Global excerpt created outside a project context (projectIds: [], inGlobalShelf: true)
+      const mkGlobal1 = upsertSourceMark({
+        sourceId: srcBio.id,
+        excerptType: 'text',
+        outcome: 'excerpt',
+        text: 'Beta passage lower on page 2',
+        loc: { page: 2, pageEnd: 2, rect: { x: 0.1, y: 0.65, w: 0.5, h: 0.08 } },
+        tags: ['Cell/Energy'],
+        projectIds: [],
+        inGlobalShelf: true,
+        createdAt: 1000,
+        updatedAt: 5000
+      });
+      // Second passage on page 2 higher up visually (should come BEFORE mkGlobal1 in source-order!)
+      const mkGlobal2 = upsertSourceMark({
+        sourceId: srcBio.id,
+        excerptType: 'image',
+        outcome: 'excerpt',
+        title: 'Mitochondria diagram',
+        text: 'Alpha diagram upper on page 2',
+        image: 'data:image/png;base64,AAAA',
+        loc: { page: 2, pageEnd: 2, rect: { x: 0.1, y: 0.18, w: 0.4, h: 0.25 } },
+        tags: ['Cell/Organelles'],
+        projectIds: [],
+        inGlobalShelf: true,
+        createdAt: 2000,
+        updatedAt: 2000
+      });
+      // Same horizontal band on page 2, further right than mkGlobal2 (left-to-right tie-break)
+      const mkGlobal3 = upsertSourceMark({
+        sourceId: srcBio.id,
+        excerptType: 'text',
+        outcome: 'excerpt',
+        text: 'Gamma note right column page 2',
+        loc: { page: 2, pageEnd: 2, rect: { x: 0.58, y: 0.185, w: 0.3, h: 0.08 } },
+        tags: ['Cell/Energy'],
+        projectIds: ['proj_A'],
+        inGlobalShelf: true,
+        createdAt: 3000,
+        updatedAt: 3000
+      });
+      const mkHist1 = upsertSourceMark({
+        sourceId: srcHist.id,
+        excerptType: 'text',
+        outcome: 'excerpt',
+        text: 'Delta treaty excerpt on page 1',
+        loc: { page: 1, pageEnd: 1, rect: { x: 0.12, y: 0.2, w: 0.5, h: 0.08 } },
+        tags: ['Treaties'],
+        projectIds: ['proj_B'],
+        inGlobalShelf: true,
+        createdAt: 4000,
+        updatedAt: 4000
+      });
+
+      // 1. Strict independence from parent source projectIds:
+      // srcBio is in proj_A, yet mkGlobal1 and mkGlobal2 must NOT appear in proj_A!
+      const projAInit = querySourceExcerpts({ projectId: 'proj_A' });
+      const projAIdsInit = projAInit.items.map(e => e.mark.id);
+
+      // 2. Associating a global excerpt with proj_A does not duplicate marks
+      const markCountBefore = getSourceMarks().length;
+      associateExcerptWithProject(mkGlobal2.id, 'proj_A');
+      const markCountAfterAssoc = getSourceMarks().length;
+      const projAAfterAssoc = querySourceExcerpts({ projectId: 'proj_A' }).items.map(e => e.mark.id);
+
+      // Dissociating from proj_A keeps the global excerpt intact in Global Shelf
+      dissociateExcerptFromProject(mkGlobal2.id, 'proj_A');
+      const stillInGlobal = querySourceExcerpts({ inGlobalShelfOnly: true }).items.some(e => e.mark.id === mkGlobal2.id);
+
+      // 3. Visual reading order within the same page (mkGlobal2 top-left -> mkGlobal3 top-right -> mkGlobal1 bottom)
+      const bioSourceOrder = querySourceExcerpts({
+        sourceId: srcBio.id,
+        sortBy: 'source-order',
+        sortDir: 'asc'
+      }).items.map(e => e.mark.id);
+
+      // 4. Grouping by source: text & images together by default, optional subgrouping by type
+      const grpSourceDefault = querySourceExcerpts({ groupBy: 'source', subgroupByType: false });
+      const bioGrpDefault = grpSourceDefault.groups.find(g => g.key === srcBio.id);
+      const grpSourceSub = querySourceExcerpts({ groupBy: 'source', subgroupByType: true });
+      const bioGrpSub = grpSourceSub.groups.find(g => g.key === srcBio.id);
+
+      // 5. All other groupings: folder, type, tag, project, none
+      const grpFolder = querySourceExcerpts({ groupBy: 'folder' });
+      const grpType = querySourceExcerpts({ groupBy: 'type' });
+      const grpTag = querySourceExcerpts({ groupBy: 'tag' });
+      const grpProj = querySourceExcerpts({ groupBy: 'project' });
+      const grpNone = querySourceExcerpts({ groupBy: 'none' });
+
+      // 6. All other sorts: created, updated, alpha, custom + reorderExcerptInCustomOrder
+      const sortCreatedAsc = querySourceExcerpts({ sortBy: 'created', sortDir: 'asc' }).items.map(e => e.mark.id);
+      const mk1Ref = getSourceMarkById(mkGlobal1.id);
+      if (mk1Ref) mk1Ref.updatedAt = Date.now() + 10000;
+      const sortUpdatedDesc = querySourceExcerpts({ sortBy: 'updated', sortDir: 'desc' }).items.map(e => e.mark.id);
+      const sortAlphaAsc = querySourceExcerpts({ sortBy: 'alpha', sortDir: 'asc' }).items.map(e => e.mark.id);
+      reorderExcerptInCustomOrder('global', mkHist1.id, mkGlobal2.id, false, [mkGlobal2.id, mkGlobal3.id, mkGlobal1.id, mkHist1.id]);
+      const sortCustom = querySourceExcerpts({ sortBy: 'custom', customOrderScope: 'global' }).items.map(e => e.mark.id);
+
+      // 7. Filtering: text/images, folder (with nested subfolders), tag, used/unused in current project
+      nodes = [
+        { id: 'n_used_1', parent: null, title: 'Used excerpt', sourceExcerpt: { markId: mkGlobal3.id, sourceId: srcBio.id, page: 2, excerptType: 'text' } }
+      ];
+      const activeId = (typeof activeMap === 'function' ? activeMap()?.id : '') || 'proj_A';
+      const fltImages = querySourceExcerpts({ excerptType: 'image' }).items.map(e => e.mark.id);
+      const fltText = querySourceExcerpts({ excerptType: 'text' }).items.map(e => e.mark.id);
+      const fltBioFolder = querySourceExcerpts({ folderId: fBio.id, includeSubfolders: true }).items.map(e => e.mark.id);
+      const fltTag = querySourceExcerpts({ tagPath: 'Cell/Energy' }).items.map(e => e.mark.id);
+      const fltUsed = querySourceExcerpts({ usage: 'used', usageProjectId: activeId }).items.map(e => e.mark.id);
+      const fltUnused = querySourceExcerpts({ usage: 'unused', usageProjectId: activeId }).items.map(e => e.mark.id);
+
+      return {
+        projAIdsInit,
+        noDuplication: markCountBefore === markCountAfterAssoc,
+        projAAfterAssoc,
+        stillInGlobal,
+        bioSourceOrder,
+        expectedBioOrder: [mkGlobal2.id, mkGlobal3.id, mkGlobal1.id],
+        defaultCombinedCount: bioGrpDefault?.items?.length || 0,
+        defaultSubgroupsNull: bioGrpDefault?.subgroups === null,
+        subGroupKeys: (bioGrpSub?.subgroups || []).map(s => s.key),
+        folderLabels: grpFolder.groups.map(g => g.label),
+        typeKeys: grpType.groups.map(g => g.key),
+        tagLabels: grpTag.groups.map(g => g.label),
+        projKeys: grpProj.groups.map(g => g.key),
+        noneGroupsLen: grpNone.groups.length,
+        sortCreatedFirst: sortCreatedAsc[0] === mkGlobal1.id && sortCreatedAsc[3] === mkHist1.id,
+        sortUpdatedFirst: sortUpdatedDesc[0] === mkGlobal1.id,
+        sortAlphaFirst: sortAlphaAsc[0] === mkGlobal2.id,
+        sortCustomFirst: sortCustom[0] === mkHist1.id && sortCustom[1] === mkGlobal2.id,
+        fltImages,
+        fltTextLen: fltText.length,
+        fltBioFolderLen: fltBioFolder.length,
+        fltTagLen: fltTag.length,
+        fltUsed,
+        fltUnusedHasGlobal1: fltUnused.includes(mkGlobal1.id) && !fltUnused.includes(mkGlobal3.id),
+        mkGlobal2Id: mkGlobal2.id,
+        mkGlobal3Id: mkGlobal3.id
+      };
+    } finally {
+      nodes = prevNodes;
+      applySourcesStoreData(prevStore, { silent: true, skipCloudNotify: true });
+    }
+  })()`);
+
+  assert.deepStrictEqual(res.projAIdsInit, [res.mkGlobal3Id], 'Associating a parent source with a project must NOT automatically associate its excerpts');
+  assert.strictEqual(res.noDuplication, true, 'Associating a global excerpt with a project must not duplicate the mark record');
+  assert.strictEqual(res.projAAfterAssoc.includes(res.mkGlobal2Id) && res.projAAfterAssoc.includes(res.mkGlobal3Id), true, 'Associated global excerpt must appear in project query');
+  assert.strictEqual(res.stillInGlobal, true, 'Dissociating an excerpt from a project must keep it in Global Shelf');
+  assert.deepStrictEqual(res.bioSourceOrder, res.expectedBioOrder, 'Source order must respect top-to-bottom, left-to-right visual reading order within a page');
+  assert.strictEqual(res.defaultCombinedCount, 3, 'Source grouping must include text and image excerpts together by default');
+  assert.strictEqual(res.defaultSubgroupsNull, true, 'Subgrouping by type must be off by default');
+  assert.deepStrictEqual(res.subGroupKeys, ['text', 'image'], 'Enabling subgroupByType must split source groups into text and image subgroups');
+  assert.strictEqual(res.folderLabels.includes('Biology / Cell Biology') && res.folderLabels.includes('History'), true, 'Folder grouping must reflect source folder hierarchy');
+  assert.deepStrictEqual(res.typeKeys, ['text', 'image'], 'Type grouping must split text and images');
+  assert.strictEqual(res.tagLabels.includes('Cell/Energy') && res.tagLabels.includes('Treaties'), true, 'Tag grouping must group by excerpt tags');
+  assert.strictEqual(res.projKeys.includes('proj_A') && res.projKeys.includes('proj_B') && res.projKeys.includes('__unassigned__'), true, 'Project grouping must use independent excerpt projectIds');
+  assert.strictEqual(res.noneGroupsLen, 1, 'Ungrouped mode must produce a single flat group');
+  assert.strictEqual(res.sortCreatedFirst, true, 'Creation time sort must order by createdAt');
+  assert.strictEqual(res.sortUpdatedFirst, true, 'Last modified sort must order by updatedAt');
+  assert.strictEqual(res.sortAlphaFirst, true, 'Alphabetical sort must order by excerpt text');
+  assert.strictEqual(res.sortCustomFirst, true, 'Custom sort must respect reorderExcerptInCustomOrder');
+  assert.deepStrictEqual(res.fltImages, [res.mkGlobal2Id], 'Image filter must return only image excerpts');
+  assert.strictEqual(res.fltTextLen, 3, 'Text filter must return only text excerpts');
+  assert.strictEqual(res.fltBioFolderLen, 3, 'Folder filter must include nested subfolder sources');
+  assert.strictEqual(res.fltTagLen, 2, 'Tag filter must match excerpt tags');
+  assert.deepStrictEqual(res.fltUsed, [res.mkGlobal3Id], 'Used filter must detect excerpts currently placed in the project');
+  assert.strictEqual(res.fltUnusedHasGlobal1, true, 'Unused filter must exclude excerpts currently placed in the project');
+
+  // Structural checks across UI modules
+  const srSrc = fs.readFileSync('public/js/source-reader.js', 'utf8');
+  const intSrc = fs.readFileSync('public/js/interactions.js', 'utf8');
+  const slSrc = fs.readFileSync('public/js/source-library.js', 'utf8');
+  const cssSrc = fs.readFileSync('public/css/main.css', 'utf8');
+  assert.strictEqual(srSrc.includes('isOutsideProjectContext') && srSrc.includes('Excerpt saved to Global Shelf'), true, 'source-reader must route homepage excerpts to Global Shelf');
+  assert.strictEqual(intSrc.includes('renderShelfExcerptsView') && intSrc.includes('stash-ex-org-popover') && intSrc.includes('stash-ex-global-picker'), true, 'interactions.js must render refined Shelf Excerpts with Organize popover and Global picker');
+  assert.strictEqual(!slSrc.includes("id: 'excerpts'") && !slSrc.includes('data-sl-excerpt-group'), true, 'source-library.js must stay focused on arranging sources without an Excerpts tab');
+  assert.strictEqual(cssSrc.includes('.stash-ex-org-popover') && !cssSrc.includes('.sl-ex-proj-pop'), true, 'main.css must style Shelf excerpt organisation controls without unused Source Library excerpt rules');
+})();
+
+console.log('Passed: Refined Shelf Excerpts & Homepage Excerpts Organisation.');
 
 

@@ -1877,6 +1877,7 @@ function cardShapeSVG(shape, w, h, st, isRoot, attachments = null) {
   let rectRad = null;
   let customFrontBody = null;
   let defsMarkup = '';
+  let underMarkup = '';
 
   const isStdRectShape = baseShape === 'rounded' || baseShape === 'sharp' || baseShape === 'pill' || baseShape === 'notched' || baseShape === 'scoop' || baseShape === 'folded-note';
 
@@ -2543,9 +2544,8 @@ function cardShapeSVG(shape, w, h, st, isRoot, attachments = null) {
     const beige = st.widgetColor || '#e6d7c8';
     const bw = Math.max(24, w - 12), bh = Math.max(24, h - 12);
     mainPath = `M 3 3 L ${(3 + bw).toFixed(1)} 3.6 L ${(2.4 + bw).toFixed(1)} ${(3 + bh).toFixed(1)} L 2.5 ${(2.5 + bh).toFixed(1)} Z`;
-    customFrontBody =
-      `<path d="${mainPath}" fill="${beige}" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round" transform="translate(6.5,6.5)" />` +
-      `<path class="node-shape-main" d="${mainPath}" fill="${fill}" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round" ${dash} />`;
+    underMarkup = `<path d="${mainPath}" fill="${beige}" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round" transform="translate(6.5,6.5)" />`;
+    customFrontBody = `<path class="node-shape-main" d="${mainPath}" fill="${fill}" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round" ${dash} />`;
   } else if (baseShape === 'idea-bulb') {
     const ink = (st.borderColor && st.borderColor !== '#d4d8e0' && st.borderColor !== '#cfd4dc') ? st.borderColor : '#111111';
     const gold = st.widgetColor || '#ffd633';
@@ -2796,7 +2796,6 @@ function cardShapeSVG(shape, w, h, st, isRoot, attachments = null) {
       `<line x1="${midX}" y1="2" x2="${midX}" y2="${h - 2}" stroke="#b8989d" stroke-width="1.2" stroke-dasharray="3 3" />`;
   }
 
-  let underMarkup = '';
   let overMarkup = '';
   let paperMarkup = '';
   let borderExtraMarkup = '';
@@ -3089,8 +3088,15 @@ function cardShapeSVG(shape, w, h, st, isRoot, attachments = null) {
   }
 
   const softFilter = effect === 'soft' ? ' style="filter:drop-shadow(0 8px 18px rgba(15,17,21,0.12));"' : '';
+  const pressDepth = baseShape === 'doodle-offset' ? 6.5 : Math.max(4.5, Math.min(7.5, Number(offShift) || 5.5));
+  const hasUnderAttr = underMarkup ? ' data-has-under="1"' : '';
+  const svgStyle = effect === 'soft'
+    ? ` style="--hlink-press-x:${pressDepth}px;--hlink-press-y:${pressDepth}px;filter:drop-shadow(0 8px 18px rgba(15,17,21,0.12));"`
+    : ` style="--hlink-press-x:${pressDepth}px;--hlink-press-y:${pressDepth}px;"`;
+  const underLayer = underMarkup ? `<g class="node-shape-under">${underMarkup}</g>` : '';
+  const faceLayer = `<g class="node-shape-face">${frontBody}${borderExtraMarkup}${shapeExtras}${frameMountMarkup}${overMarkup}</g>`;
 
-  return `<svg class="node-shape-svg" viewBox="0 0 ${w} ${h}" aria-hidden="true"${softFilter}>${defsMarkup}${underMarkup}${frontBody}${borderExtraMarkup}${shapeExtras}${frameMountMarkup}${overMarkup}</svg>`;
+  return `<svg class="node-shape-svg" viewBox="0 0 ${w} ${h}" aria-hidden="true"${hasUnderAttr}${svgStyle}>${defsMarkup}${underLayer}${faceLayer}</svg>`;
 }
 
 function renderStickerSVG(type, color = '#facc15', ink = '#18181b', accent = '') {
@@ -3205,24 +3211,26 @@ function renderDuotoneNumeralSVG(label) {
   if (/^[0-9]{2}$/.test(txt) && DUOTONE_DIGIT_PATHS[txt[0]] && DUOTONE_DIGIT_PATHS[txt[1]]) {
     const d1 = DUOTONE_DIGIT_PATHS[txt[0]];
     const d2 = DUOTONE_DIGIT_PATHS[txt[1]];
-    return `<svg class="duotone-num-svg" viewBox="0 0 148 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">` +
-      `<g transform="translate(0, 12) scale(0.78)">` +
+    return `<svg class="duotone-num-svg is-multi-digit" viewBox="0 0 154 100" preserveAspectRatio="xMinYMid meet" aria-hidden="true">` +
+      `<g transform="translate(2, 12) scale(0.76)">` +
         `<path class="duotone-num-fill" d="${d1}" fill-rule="evenodd" transform="translate(6.5, 0)" />` +
         `<path class="duotone-num-stroke" d="${d1}" fill-rule="evenodd" />` +
       `</g>` +
-      `<g transform="translate(68, 12) scale(0.78)">` +
+      `<g transform="translate(70, 12) scale(0.76)">` +
         `<path class="duotone-num-fill" d="${d2}" fill-rule="evenodd" transform="translate(6.5, 0)" />` +
         `<path class="duotone-num-stroke" d="${d2}" fill-rule="evenodd" />` +
       `</g>` +
       `</svg>`;
   }
   const len = txt.length;
-  const fontSize = len <= 1 ? 112 : (len === 2 ? 78 : 54);
-  const y = len <= 1 ? 92 : (len === 2 ? 78 : 68);
-  const strokeX = 40;
-  const fillX = 46;
+  const vbW = len <= 1 ? 88 : (len === 2 ? 148 : Math.min(220, 62 * len));
+  const fontSize = len <= 1 ? 104 : (len === 2 ? 78 : 62);
+  const y = len <= 1 ? 90 : (len === 2 ? 78 : 72);
+  const strokeX = Math.round(vbW / 2 - 3);
+  const fillX = Math.round(vbW / 2 + 3);
   const safeTxt = escapeHTML(txt);
-  return `<svg class="duotone-num-svg" viewBox="0 0 88 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">` +
+  const aspect = len >= 2 ? 'xMinYMid meet' : 'xMidYMid meet';
+  return `<svg class="duotone-num-svg${len >= 2 ? ' is-multi-digit' : ''}" viewBox="0 0 ${vbW} 100" preserveAspectRatio="${aspect}" aria-hidden="true">` +
     `<text class="duotone-num-fill" x="${fillX}" y="${y}" text-anchor="middle" font-size="${fontSize}">${safeTxt}</text>` +
     `<text class="duotone-num-stroke" x="${strokeX}" y="${y}" text-anchor="middle" font-size="${fontSize}">${safeTxt}</text>` +
     `</svg>`;

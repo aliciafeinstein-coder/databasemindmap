@@ -1050,6 +1050,10 @@
           rec.body,
           rec.origin?.mapName,
           rec.parentRelation?.title,
+          rec.sourceAnchor?.sourceTitle,
+          rec.sourceAnchor?.quote,
+          ...(rec.sourceTags || []),
+          ...(rec.sourceRefs || []).map(r => `${r.sourceTitle || ''} ${r.quote || ''}`),
           ...Object.entries(rec.fields || {}).map(([k, v]) => `${k} ${v}`)
         ].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
@@ -1098,6 +1102,26 @@
     </div>`;
   }
 
+  function renderRecordSourceLinkHTML(rec, compact = false) {
+    const a = rec && rec.sourceAnchor;
+    if (!a || !a.sourceId) return '';
+    const liveSrc = typeof getSourceById === 'function' ? getSourceById(a.sourceId) : null;
+    const title = (liveSrc && liveSrc.title) || a.sourceTitle || 'Source';
+    const isPdf = !liveSrc || liveSrc.kind === 'pdf';
+    const p1 = (a.loc && a.loc.page) || a.page || 1;
+    const p2 = (a.loc && a.loc.pageEnd) || a.pageEnd || p1;
+    const pageLabel = isPdf && typeof formatSourcePageLabel === 'function'
+      ? formatSourcePageLabel(p1, p2, liveSrc?.kind || 'pdf')
+      : (isPdf && p1 ? `p. ${p1}` : '');
+    const label = compact
+      ? (pageLabel ? `Open source · ${pageLabel}` : 'Open source')
+      : (pageLabel ? `${title} · ${pageLabel}` : title);
+    return `<button type="button" class="db-origin-btn is-source-jump" data-db-ov-open-source-id="${esc(a.sourceId)}" data-db-ov-open-mark-id="${esc(a.markId || '')}" data-db-ov-open-source-page="${Number(p1)}" title="Open source · ${esc(title)}${pageLabel ? ` (${esc(pageLabel)})` : ''}">
+      <span>${esc(label)}</span>
+      <span class="db-origin-arr" aria-hidden="true">↗</span>
+    </button>`;
+  }
+
   function renderCardDeckHTML(filtered, dbs) {
     const dbNameById = new Map(dbs.map(d => [d.id, d.name]));
     const modeLabel = { mindmap: 'Mind Map', freeform: 'Freeform', page: 'Page' };
@@ -1123,6 +1147,7 @@
           ? `<button type="button" class="db-rel-link" data-db-ov-jump-map="${esc(rec.parentRelation.mapId)}" data-db-ov-jump-node="${esc(rec.parentRelation.nodeId)}" title="Jump to parent record">↳ ${esc(rec.parentRelation.title)}</button>`
           : '';
 
+        const sourceLinkHTML = renderRecordSourceLinkHTML(rec, false);
         const originHTML = rec.isUnplaced
           ? `<span class="db-origin-muted">Unplaced · ${esc(rec.origin?.mapName || 'Removed')}</span>
              <button type="button" class="db-origin-del" data-db-ov-del-unplaced="${esc(rec.recordKey)}" title="Delete unplaced record">Delete</button>`
@@ -1145,7 +1170,7 @@
             ${fieldsHTML}
             <button type="button" class="db-add-kv-btn" data-db-ov-add-kv="${esc(rec.recordKey)}" title="Add Key: Value tag">+ tag</button>
           </div>
-          <div class="db-card-foot">${originHTML}</div>
+          <div class="db-card-foot">${originHTML}${sourceLinkHTML}</div>
         </article>`;
       }).join('')}
     </div>`;
@@ -1202,6 +1227,7 @@
                   ${rec.isUnplaced
                     ? `<span class="db-origin-muted">Unplaced</span>`
                     : `<button type="button" class="db-origin-btn" data-db-ov-jump-map="${esc(rec.origin.mapId)}" data-db-ov-jump-node="${esc(rec.origin.nodeId)}">${esc(rec.origin.mapName)} ↗</button>`}
+                  ${renderRecordSourceLinkHTML(rec, true)}
                   ${moveSelectHTML}
                 </div>
               </div>`;
@@ -1249,6 +1275,7 @@
                 ${rec.isUnplaced
                   ? `<span class="db-origin-muted">Unplaced</span> <button type="button" class="db-origin-del" data-db-ov-del-unplaced="${esc(rec.recordKey)}">×</button>`
                   : `<button type="button" class="db-origin-btn" data-db-ov-jump-map="${esc(rec.origin.mapId)}" data-db-ov-jump-node="${esc(rec.origin.nodeId)}">${esc(rec.origin.mapName)} ↗</button>`}
+                ${renderRecordSourceLinkHTML(rec, true)}
               </td>
             </tr>`;
           }).join('')}
@@ -1420,6 +1447,17 @@
         deleteWorkspaceDatabase(did);
         if (ovState.dbFilter === did) ovState.dbFilter = 'all';
         renderDatabasesOverlay();
+        return;
+      }
+      const srcJumpBtn = e.target.closest('[data-db-ov-open-source-id]');
+      if (srcJumpBtn) {
+        const sid = srcJumpBtn.dataset.dbOvOpenSourceId || '';
+        const mid = srcJumpBtn.dataset.dbOvOpenMarkId || '';
+        const page = Number(srcJumpBtn.dataset.dbOvOpenSourcePage) || 1;
+        closeDatabasesOverlay();
+        if (typeof window.openSourceAtLocation === 'function') {
+          window.openSourceAtLocation({ sourceId: sid, markId: mid, loc: mid ? null : { page, pageEnd: page } });
+        }
         return;
       }
       const jumpBtn = e.target.closest('[data-db-ov-jump-node]');
